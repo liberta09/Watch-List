@@ -23,6 +23,7 @@
     <string name="detail_watch_trailer">Watch Trailer</string>
     <string name="detail_watch_on_play">Watch in Play</string>
     <string name="play_not_installed">Play is not installed</string>
+    <string name="play_sync_toast">%d items marked as watched from Play</string>
     <string name="detail_release_date">🎬 Release Date: %1$s</string>
     <string name="detail_score">Average Score: %1$s</string>
 

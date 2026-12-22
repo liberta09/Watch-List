@@ -20,7 +20,11 @@ import com.kaan.watchlist.screens.TrailerScreen
 import com.kaan.watchlist.viewmodel.MediaViewModel
 import com.kaan.watchlist.viewmodel.MediaViewModelFactory
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 @Composable
 fun SetupNavGraph(
@@ -33,6 +37,19 @@ fun SetupNavGraph(
     val traktRepository = remember { com.kaan.watchlist.data.repository.TraktRepository(context, repository) }
     val factory = remember { MediaViewModelFactory(repository, traktRepository) }
     val sharedViewModel: MediaViewModel = viewModel(factory = factory)
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                sharedViewModel.syncPlayWatched()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     LaunchedEffect(initialMediaId) {
         if (initialMediaId != null) {

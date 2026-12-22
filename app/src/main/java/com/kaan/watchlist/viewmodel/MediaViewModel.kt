@@ -497,6 +497,12 @@ class MediaViewModel(
     fun removeSharedList(code: String, onResult: (Boolean) -> Unit) {
         repository.removeSharedList(code, onResult)
     }
+
+    fun syncPlayWatched() {
+        viewModelScope.launch {
+            repository.syncPlayWatched()
+        }
+    }
 }
 
 sealed class ImportState {

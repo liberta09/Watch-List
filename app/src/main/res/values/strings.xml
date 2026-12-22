@@ -23,6 +23,7 @@
     <string name="detail_watch_trailer">Fragmanı İzle</string>
     <string name="detail_watch_on_play">Play\'de İzle</string>
     <string name="play_not_installed">Play kurulu değil</string>
+    <string name="play_sync_toast">Play\'den %d içerik izlendi olarak işaretlendi</string>
     <string name="detail_release_date">🎬 Vizyon tarihi: %1$s</string>
     <string name="detail_score">Ortalama Puan: %1$s</string>
 

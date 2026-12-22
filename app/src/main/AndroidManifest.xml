@@ -23,6 +23,7 @@
             <data android:scheme="tg" />
         </intent>
         <package android:name="org.telegram.messenger" />
+        <provider android:authorities="com.kaan.play.watched" />
     </queries>
 
     <application
