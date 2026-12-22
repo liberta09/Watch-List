@@ -21,6 +21,8 @@
     <string name="detail_add_to_favorite">Add to Favorites</string>
     <string name="detail_in_favorites">In Favorites</string>
     <string name="detail_watch_trailer">Watch Trailer</string>
+    <string name="detail_watch_on_play">Watch in Play</string>
+    <string name="play_not_installed">Play is not installed</string>
     <string name="detail_release_date">🎬 Release Date: %1$s</string>
     <string name="detail_score">Average Score: %1$s</string>
 

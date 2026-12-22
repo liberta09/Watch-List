@@ -21,6 +21,8 @@
     <string name="detail_add_to_favorite">Favoriye Ekle</string>
     <string name="detail_in_favorites">Favorilerde</string>
     <string name="detail_watch_trailer">Fragmanı İzle</string>
+    <string name="detail_watch_on_play">Play\'de İzle</string>
+    <string name="play_not_installed">Play kurulu değil</string>
     <string name="detail_release_date">🎬 Vizyon tarihi: %1$s</string>
     <string name="detail_score">Ortalama Puan: %1$s</string>
 

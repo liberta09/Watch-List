@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,7 +57,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import com.kaan.watchlist.R
+import com.kaan.watchlist.util.PlayLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -364,6 +368,35 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
 
                 Spacer(modifier = Modifier.height(14.dp))
                 
+                val playUrl = PlayLink.build(media.type, media.id)
+                if (playUrl != null) {
+                    val onPlayClick = {
+                        PlayLink.open(context, playUrl)
+                    }
+
+                    Button(
+                        onClick = onPlayClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = onPlayClick),
+                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.detail_watch_on_play),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
                 if (media.videoKey != null) {
                     val onWatchTrailer = {
                         navController.navigate(Screen.Trailer.createRoute(media.videoKey))
@@ -870,6 +903,7 @@ fun TvEpisodesSection(
 ) {
     var selectedSeason by remember(media.id) { mutableStateOf(1) }
     val totalSeasons = media.totalSeasons ?: 1
+    val context = LocalContext.current
 
     LaunchedEffect(media.id, selectedSeason) {
         onSelectSeason(selectedSeason)
@@ -1001,50 +1035,70 @@ fun TvEpisodesSection(
             }
         } else {
             episodes.forEach { ep ->
-            val epNum = ep.episodeNumber ?: 1
-            val epKey = "S${selectedSeason}_E$epNum"
-            val isEpWatched = media.watchedEpisodes.containsKey(epKey)
+                val epNum = ep.episodeNumber ?: 1
+                val epKey = "S${selectedSeason}_E$epNum"
+                val isEpWatched = media.watchedEpisodes.containsKey(epKey)
+                val epPlayUrl = PlayLink.build(media.type, media.id, selectedSeason, epNum)
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(DarkSurface)
-                    .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
-                        onToggleEpisode(selectedSeason, epNum, !isEpWatched)
-                    })
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.detail_episode_format, epNum, ep.name ?: stringResource(R.string.detail_episode_fallback, epNum)),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = LightText
-                    )
-                    if (!ep.airDate.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(DarkSurface)
+                        .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
+                            onToggleEpisode(selectedSeason, epNum, !isEpWatched)
+                        })
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = ep.airDate,
-                            fontSize = 11.sp,
-                            color = LightText.copy(alpha = 0.6f)
+                            text = stringResource(R.string.detail_episode_format, epNum, ep.name ?: stringResource(R.string.detail_episode_fallback, epNum)),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = LightText
                         )
+                        if (!ep.airDate.isNullOrBlank()) {
+                            Text(
+                                text = ep.airDate,
+                                fontSize = 11.sp,
+                                color = LightText.copy(alpha = 0.6f)
+                            )
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (epPlayUrl != null) {
+                            val onPlayClick = { PlayLink.open(context, epPlayUrl) }
+                            IconButton(
+                                onClick = onPlayClick,
+                                modifier = Modifier.tvFocusable(
+                                    shape = CircleShape,
+                                    onClick = onPlayClick
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = stringResource(R.string.detail_watch_on_play),
+                                    tint = BlueAccent
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { onToggleEpisode(selectedSeason, epNum, !isEpWatched) }
+                        ) {
+                            Icon(
+                                imageVector = if (isEpWatched) Icons.Default.CheckCircle else Icons.Default.Add,
+                                contentDescription = "Watched",
+                                tint = if (isEpWatched) BlueAccent else Color.Gray
+                            )
+                        }
                     }
                 }
-
-                IconButton(
-                    onClick = { onToggleEpisode(selectedSeason, epNum, !isEpWatched) }
-                ) {
-                    Icon(
-                        imageVector = if (isEpWatched) Icons.Default.CheckCircle else Icons.Default.Add,
-                        contentDescription = "Watched",
-                        tint = if (isEpWatched) BlueAccent else Color.Gray
-                    )
-                }
             }
-        }
         }
     }
 }
