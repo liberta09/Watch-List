@@ -34,6 +34,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
@@ -139,12 +140,32 @@ class MediaRepository(val context: Context) {
     private var favsListener: ValueEventListener? = null
     private var notesListener: ValueEventListener? = null
 
+    private var myListLoaded = false
+    private var favsLoaded = false
+
+    private fun resetLoadedState() {
+        myListLoaded = false
+        favsLoaded = false
+        _isDataLoaded.value = false
+    }
+
+    private fun checkLoaded() {
+        if (myListLoaded && favsLoaded) {
+            _isDataLoaded.value = true
+        }
+    }
+
+    private val syncMutex = Mutex()
+
     init {
         loadLocalData()
         setupAuthStateListener()
         CoroutineScope(Dispatchers.IO).launch {
-            kotlinx.coroutines.delay(3000)
-            _isDataLoaded.value = true
+            _isDataLoaded.collect { loaded ->
+                if (loaded) {
+                    syncPlayWatched()
+                }
+            }
         }
     }
 
@@ -172,6 +193,7 @@ class MediaRepository(val context: Context) {
     }
 
     private fun detachFirebaseListeners() {
+        resetLoadedState()
         val oldUid = activeUid ?: return
         myListListener?.let { db.getReference("users/$oldUid/myList").removeEventListener(it) }
         favsListener?.let { db.getReference("users/$oldUid/favorites").removeEventListener(it) }
@@ -185,15 +207,8 @@ class MediaRepository(val context: Context) {
     }
 
     private fun attachFirebaseListeners(uid: String) {
+        resetLoadedState()
         Log.d("FirebaseSync", "ATTACH LISTENERS for uid=$uid")
-
-        var myListLoaded = false
-        var favsLoaded = false
-        fun checkLoaded() {
-            if (myListLoaded && favsLoaded) {
-                _isDataLoaded.value = true
-            }
-        }
 
         // 1. My List Listener
         myListListener = object : ValueEventListener {
@@ -220,8 +235,6 @@ class MediaRepository(val context: Context) {
 
             override fun onCancelled(error: DatabaseError) {
                 Log.e("FirebaseSync", "READ ERROR myList: ${error.message}", error.toException())
-                myListLoaded = true
-                checkLoaded()
             }
         }
         db.getReference("users/$uid/myList").addValueEventListener(myListListener!!)
@@ -250,8 +263,6 @@ class MediaRepository(val context: Context) {
 
             override fun onCancelled(error: DatabaseError) {
                 Log.e("FirebaseSync", "READ ERROR favorites: ${error.message}", error.toException())
-                favsLoaded = true
-                checkLoaded()
             }
         }
         db.getReference("users/$uid/favorites").addValueEventListener(favsListener!!)
@@ -1286,64 +1297,87 @@ class MediaRepository(val context: Context) {
     }
 
     suspend fun syncPlayWatched() {
-        withContext(Dispatchers.IO) {
-            try {
-                withTimeoutOrNull(3000) {
-                    _isDataLoaded.first { it }
-                }
-            } catch (e: Exception) {
-                // Ignore timeout
+        if (!syncMutex.tryLock()) {
+            return
+        }
+        try {
+            if (!_isDataLoaded.value) {
+                return
             }
 
-            val playItems = PlayWatchedContentProviderClient.queryPlayWatchedItems(context)
-            if (playItems.isEmpty()) return@withContext
+            withContext(Dispatchers.IO) {
+                val playItems = PlayWatchedContentProviderClient.queryPlayWatchedItems(context)
+                if (playItems.isEmpty()) return@withContext
 
-            val result = PlaySyncManager.processSync(
-                playItems = playItems,
-                currentList = _myList.value,
-                storage = playSyncStorage,
-                fetchTmdbMediaItem = { tmdbId, type ->
-                    try {
-                        val dto = if (type == MediaType.MOVIE) {
-                            tmdbApi.getMovieDetails(tmdbId, apiKey, language = currentLanguage)
-                        } else {
-                            tmdbApi.getTvDetails(tmdbId, apiKey, language = currentLanguage)
+                // Phase 1: Async network phase
+                val payload = PlaySyncManager.prepareSyncPayload(
+                    playItems = playItems,
+                    myList = _myList.value,
+                    favorites = _favorites.value,
+                    storage = playSyncStorage,
+                    fetchTmdbMediaItem = { tmdbId, type ->
+                        try {
+                            val dto = if (type == MediaType.MOVIE) {
+                                tmdbApi.getMovieDetails(tmdbId, apiKey, language = currentLanguage)
+                            } else {
+                                tmdbApi.getTvDetails(tmdbId, apiKey, language = currentLanguage)
+                            }
+                            val rawDate = dto.releaseDate ?: dto.firstAirDate ?: ""
+                            val year = if (rawDate.length >= 4) rawDate.substring(0, 4) else ""
+                            val basicItem = MediaItem(
+                                id = tmdbId,
+                                title = dto.title ?: dto.name ?: "Bilinmeyen",
+                                posterPath = dto.posterPath,
+                                backdropPath = dto.backdropPath,
+                                year = year,
+                                overview = dto.overview ?: "",
+                                type = type
+                            )
+                            fetchMediaDetails(basicItem, persist = false)
+                        } catch (e: Exception) {
+                            null
                         }
-                        val rawDate = dto.releaseDate ?: dto.firstAirDate ?: ""
-                        val year = if (rawDate.length >= 4) rawDate.substring(0, 4) else ""
-                        val basicItem = MediaItem(
-                            id = tmdbId,
-                            title = dto.title ?: dto.name ?: "Bilinmeyen",
-                            posterPath = dto.posterPath,
-                            backdropPath = dto.backdropPath,
-                            year = year,
-                            overview = dto.overview ?: "",
-                            type = type
-                        )
-                        fetchMediaDetails(basicItem, persist = false)
-                    } catch (e: Exception) {
-                        null
+                    }
+                )
+
+                if (payload.playItems.isEmpty()) return@withContext
+
+                // Phase 2: Atomic state update on latest state
+                val syncResult = PlaySyncManager.applySyncPayload(
+                    payload = payload,
+                    latestMyList = _myList.value,
+                    latestFavorites = _favorites.value,
+                    storage = playSyncStorage
+                )
+
+                if (syncResult.newlyMarkedCount > 0) {
+                    _myList.value = syncResult.updatedMyList
+                    _favorites.value = syncResult.updatedFavorites
+
+                    // Item 4: Save local data FIRST
+                    saveLocalData()
+                    updateFirebase()
+
+                    // ONLY AFTER saveLocalData(), mark processed timestamps in storage
+                    for ((key, timestamp) in syncResult.processedKeysToSave) {
+                        playSyncStorage.putLong(key, timestamp)
+                    }
+
+                    if (syncResult.queuedTraktItems.isNotEmpty()) {
+                        enqueueTraktSyncBatch(syncResult.queuedTraktItems)
+                    }
+
+                    withContext(Dispatchers.Main) {
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.play_sync_toast, syncResult.newlyMarkedCount),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
-            )
-
-            if (result.newlyMarkedCount > 0) {
-                _myList.value = result.updatedList
-                saveLocalData()
-                updateFirebase()
-
-                if (result.queuedTraktItems.isNotEmpty()) {
-                    enqueueTraktSyncBatch(result.queuedTraktItems)
-                }
-
-                withContext(Dispatchers.Main) {
-                    android.widget.Toast.makeText(
-                        context,
-                        context.getString(R.string.play_sync_toast, result.newlyMarkedCount),
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
-                }
             }
+        } finally {
+            syncMutex.unlock()
         }
     }
 }
