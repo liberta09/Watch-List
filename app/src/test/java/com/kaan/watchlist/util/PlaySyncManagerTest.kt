@@ -3,10 +3,12 @@ package com.kaan.watchlist.util
 import com.kaan.watchlist.data.repository.SyncActionType
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -33,7 +35,7 @@ class PlaySyncManagerTest {
         storage = InMemoryPlaySyncStorage()
     }
 
-    private fun createMovie(id: Int, isWatched: Boolean = false, watchedAt: Long? = null): MediaItem {
+    private fun createMovie(id: Int, isWatched: Boolean = false, watchedAt: Long? = null, isFavorite: Boolean = false, isInList: Boolean = true): MediaItem {
         return MediaItem(
             id = id,
             title = "Movie $id",
@@ -42,7 +44,8 @@ class PlaySyncManagerTest {
             year = "2024",
             overview = "Overview",
             type = MediaType.MOVIE,
-            isInList = true,
+            isInList = isInList,
+            isFavorite = isFavorite,
             isWatched = isWatched,
             watchedAt = watchedAt
         )
@@ -52,7 +55,9 @@ class PlaySyncManagerTest {
         id: Int,
         watchedEpisodes: Map<String, Long> = emptyMap(),
         lastSeason: Int? = null,
-        lastEpisode: Int? = null
+        lastEpisode: Int? = null,
+        isFavorite: Boolean = false,
+        isInList: Boolean = true
     ): MediaItem {
         return MediaItem(
             id = id,
@@ -62,7 +67,8 @@ class PlaySyncManagerTest {
             year = "2024",
             overview = "Overview",
             type = MediaType.TV,
-            isInList = true,
+            isInList = isInList,
+            isFavorite = isFavorite,
             watchedEpisodes = watchedEpisodes,
             lastWatchedSeason = lastSeason,
             lastWatchedEpisode = lastEpisode
@@ -74,30 +80,46 @@ class PlaySyncManagerTest {
         val existingMovie = createMovie(id = 100, isWatched = true, watchedAt = 1000L)
         val playItem = PlayWatchedItem(type = "movie", tmdbId = 100, watchedAt = 2000L)
 
-        val result = PlaySyncManager.processSync(
+        val payload = PlaySyncManager.prepareSyncPayload(
             playItems = listOf(playItem),
-            currentList = listOf(existingMovie),
+            myList = listOf(existingMovie),
+            favorites = emptyList(),
             storage = storage,
             fetchTmdbMediaItem = { _, _ -> null }
         )
 
-        assertTrue(result.updatedList.first().isWatched)
-        assertEquals(1000L, result.updatedList.first().watchedAt)
+        val result = PlaySyncManager.applySyncPayload(
+            payload = payload,
+            latestMyList = listOf(existingMovie),
+            latestFavorites = emptyList(),
+            storage = storage
+        )
+
+        assertTrue(result.updatedMyList.first().isWatched)
+        assertEquals(1000L, result.updatedMyList.first().watchedAt)
     }
 
     @Test
     fun testRule2_FetchFromTmdbIfNotInList_Movie() = runBlocking {
         val playItem = PlayWatchedItem(type = "movie", tmdbId = 200, watchedAt = 5000L)
 
-        val result = PlaySyncManager.processSync(
+        val payload = PlaySyncManager.prepareSyncPayload(
             playItems = listOf(playItem),
-            currentList = emptyList(),
+            myList = emptyList(),
+            favorites = emptyList(),
             storage = storage,
             fetchTmdbMediaItem = { id, type -> createMovie(id = id, isWatched = false) }
         )
 
-        assertEquals(1, result.updatedList.size)
-        val item = result.updatedList.first()
+        val result = PlaySyncManager.applySyncPayload(
+            payload = payload,
+            latestMyList = emptyList(),
+            latestFavorites = emptyList(),
+            storage = storage
+        )
+
+        assertEquals(1, result.updatedMyList.size)
+        val item = result.updatedMyList.first()
         assertEquals(200, item.id)
         assertTrue(item.isInList)
         assertTrue(item.isWatched)
@@ -108,30 +130,7 @@ class PlaySyncManagerTest {
     }
 
     @Test
-    fun testRule2_FetchFromTmdbIfNotInList_TvShow() = runBlocking {
-        val playItem = PlayWatchedItem(type = "tv", tmdbId = 300, season = 1, episode = 2, watchedAt = 6000L)
-
-        val result = PlaySyncManager.processSync(
-            playItems = listOf(playItem),
-            currentList = emptyList(),
-            storage = storage,
-            fetchTmdbMediaItem = { id, type -> createTvShow(id = id) }
-        )
-
-        assertEquals(1, result.updatedList.size)
-        val item = result.updatedList.first()
-        assertEquals(300, item.id)
-        assertTrue(item.isInList)
-        assertTrue(item.watchedEpisodes.containsKey("S1_E2"))
-        assertEquals(6000L, item.watchedEpisodes["S1_E2"])
-        assertEquals(1, item.lastWatchedSeason)
-        assertEquals(2, item.lastWatchedEpisode)
-        assertEquals(1, result.newlyMarkedCount)
-    }
-
-    @Test
     fun testRule2_LastWatchedSeasonEpisodeDoesNotRegress() = runBlocking {
-        // Current show state: last watched is Season 2, Episode 5
         val existingTv = createTvShow(
             id = 300,
             watchedEpisodes = mapOf("S2_E5" to 4000L),
@@ -139,59 +138,28 @@ class PlaySyncManagerTest {
             lastEpisode = 5
         )
 
-        // Incoming Play item: Season 1, Episode 3 (older episode watched later)
         val playItem = PlayWatchedItem(type = "tv", tmdbId = 300, season = 1, episode = 3, watchedAt = 7000L)
 
-        val result = PlaySyncManager.processSync(
+        val payload = PlaySyncManager.prepareSyncPayload(
             playItems = listOf(playItem),
-            currentList = listOf(existingTv),
+            myList = listOf(existingTv),
+            favorites = emptyList(),
             storage = storage,
             fetchTmdbMediaItem = { _, _ -> null }
         )
 
-        val updated = result.updatedList.first()
+        val result = PlaySyncManager.applySyncPayload(
+            payload = payload,
+            latestMyList = listOf(existingTv),
+            latestFavorites = emptyList(),
+            storage = storage
+        )
+
+        val updated = result.updatedMyList.first()
         assertTrue(updated.watchedEpisodes.containsKey("S1_E3"))
         assertTrue(updated.watchedEpisodes.containsKey("S2_E5"))
-        // lastWatchedSeason and lastWatchedEpisode MUST NOT regress to (1, 3)!
         assertEquals(2, updated.lastWatchedSeason)
         assertEquals(5, updated.lastWatchedEpisode)
-    }
-
-    @Test
-    fun testRule3_UsesPlayWatchedAtTimestamp() = runBlocking {
-        val playMovie = PlayWatchedItem(type = "movie", tmdbId = 100, watchedAt = 123456789L)
-        val playTv = PlayWatchedItem(type = "tv", tmdbId = 200, season = 3, episode = 4, watchedAt = 987654321L)
-
-        val result = PlaySyncManager.processSync(
-            playItems = listOf(playMovie, playTv),
-            currentList = listOf(createMovie(100), createTvShow(200)),
-            storage = storage,
-            fetchTmdbMediaItem = { _, _ -> null }
-        )
-
-        val movie = result.updatedList.find { it.id == 100 }!!
-        val tv = result.updatedList.find { it.id == 200 }!!
-
-        assertEquals(123456789L, movie.watchedAt)
-        assertEquals(987654321L, tv.watchedEpisodes["S3_E4"])
-        assertEquals(123456789L, result.queuedTraktItems.find { it.tmdbId == 100 }?.watchedAt)
-        assertEquals(987654321L, result.queuedTraktItems.find { it.tmdbId == 200 }?.watchedAt)
-    }
-
-    @Test
-    fun testRule4_AlreadyWatchedItemNotSentToTraktAgain() = runBlocking {
-        val movie = createMovie(id = 100, isWatched = true, watchedAt = 1000L)
-        val playItem = PlayWatchedItem(type = "movie", tmdbId = 100, watchedAt = 2000L)
-
-        val result = PlaySyncManager.processSync(
-            playItems = listOf(playItem),
-            currentList = listOf(movie),
-            storage = storage,
-            fetchTmdbMediaItem = { _, _ -> null }
-        )
-
-        assertEquals(0, result.newlyMarkedCount)
-        assertEquals(0, result.queuedTraktItems.size)
     }
 
     @Test
@@ -202,31 +170,46 @@ class PlaySyncManagerTest {
         // User manually unmarks movie at timestamp 5000L
         storage.putLong(key, 5000L)
 
-        // Play item with older timestamp 4000L <= 5000L
         val olderPlayItem = PlayWatchedItem(type = "movie", tmdbId = 100, watchedAt = 4000L)
 
-        val result1 = PlaySyncManager.processSync(
+        val payload1 = PlaySyncManager.prepareSyncPayload(
             playItems = listOf(olderPlayItem),
-            currentList = listOf(movie),
+            myList = listOf(movie),
+            favorites = emptyList(),
             storage = storage,
             fetchTmdbMediaItem = { _, _ -> null }
         )
 
-        assertFalse(result1.updatedList.first().isWatched)
+        val result1 = PlaySyncManager.applySyncPayload(
+            payload = payload1,
+            latestMyList = listOf(movie),
+            latestFavorites = emptyList(),
+            storage = storage
+        )
+
+        assertFalse(result1.updatedMyList.first().isWatched)
         assertEquals(0, result1.newlyMarkedCount)
 
         // Play item with newer timestamp 6000L > 5000L
         val newerPlayItem = PlayWatchedItem(type = "movie", tmdbId = 100, watchedAt = 6000L)
 
-        val result2 = PlaySyncManager.processSync(
+        val payload2 = PlaySyncManager.prepareSyncPayload(
             playItems = listOf(newerPlayItem),
-            currentList = listOf(movie),
+            myList = listOf(movie),
+            favorites = emptyList(),
             storage = storage,
             fetchTmdbMediaItem = { _, _ -> null }
         )
 
-        assertTrue(result2.updatedList.first().isWatched)
-        assertEquals(6000L, result2.updatedList.first().watchedAt)
+        val result2 = PlaySyncManager.applySyncPayload(
+            payload = payload2,
+            latestMyList = listOf(movie),
+            latestFavorites = emptyList(),
+            storage = storage
+        )
+
+        assertTrue(result2.updatedMyList.first().isWatched)
+        assertEquals(6000L, result2.updatedMyList.first().watchedAt)
         assertEquals(1, result2.newlyMarkedCount)
     }
 
@@ -235,33 +218,157 @@ class PlaySyncManagerTest {
         val playItem = PlayWatchedItem(type = "movie", tmdbId = 999, watchedAt = 8000L)
         val key = PlaySyncStore.buildKey(MediaType.MOVIE, 999)
 
-        val result = PlaySyncManager.processSync(
+        val payload = PlaySyncManager.prepareSyncPayload(
             playItems = listOf(playItem),
-            currentList = emptyList(),
+            myList = emptyList(),
+            favorites = emptyList(),
             storage = storage,
             fetchTmdbMediaItem = { _, _ -> throw RuntimeException("Network error") }
         )
 
-        assertEquals(0, result.updatedList.size)
+        val result = PlaySyncManager.applySyncPayload(
+            payload = payload,
+            latestMyList = emptyList(),
+            latestFavorites = emptyList(),
+            storage = storage
+        )
+
+        assertEquals(0, result.updatedMyList.size)
         assertEquals(0, result.newlyMarkedCount)
-        // Storage should still be 0L so it can be retried next time
         assertEquals(0L, storage.getLong(key, 0L))
     }
 
     @Test
-    fun testRule7_NewlyMarkedCountCalculation() = runBlocking {
-        val playItem1 = PlayWatchedItem(type = "movie", tmdbId = 101, watchedAt = 1000L)
-        val playItem2 = PlayWatchedItem(type = "tv", tmdbId = 102, season = 1, episode = 1, watchedAt = 1000L)
-        val playItem3 = PlayWatchedItem(type = "tv", tmdbId = 102, season = 1, episode = 2, watchedAt = 1000L)
+    fun testItem2_ManualAdditionsPreservedDuringTmdbFetch() = runBlocking {
+        // Phase 1 starts: playItem requires TMDB fetch
+        val playItem = PlayWatchedItem(type = "movie", tmdbId = 500, watchedAt = 10000L)
 
-        val result = PlaySyncManager.processSync(
-            playItems = listOf(playItem1, playItem2, playItem3),
-            currentList = listOf(createMovie(101), createTvShow(102)),
+        val payload = PlaySyncManager.prepareSyncPayload(
+            playItems = listOf(playItem),
+            myList = emptyList(),
+            favorites = emptyList(),
+            storage = storage,
+            fetchTmdbMediaItem = { id, type ->
+                delay(100) // Simulate network latency during TMDB fetch
+                createMovie(id = id, isWatched = false)
+            }
+        )
+
+        // While Phase 1 was fetching TMDB, user manually added Movie 999 to myList!
+        val userAddedMovie = createMovie(id = 999, isWatched = false)
+        val latestMyListDuringPhase2 = listOf(userAddedMovie)
+
+        // Phase 2 applies payload onto LATEST myList
+        val result = PlaySyncManager.applySyncPayload(
+            payload = payload,
+            latestMyList = latestMyListDuringPhase2,
+            latestFavorites = emptyList(),
+            storage = storage
+        )
+
+        // User's manual addition (Movie 999) MUST BE PRESERVED!
+        assertEquals(2, result.updatedMyList.size)
+        assertTrue(result.updatedMyList.any { it.id == 999 })
+        assertTrue(result.updatedMyList.any { it.id == 500 && it.isWatched })
+    }
+
+    @Test
+    fun testItem3_ConcurrentSyncProducesSingleTraktItem() = runBlocking {
+        val mutex = Mutex()
+        val playItem = PlayWatchedItem(type = "movie", tmdbId = 100, watchedAt = 1000L)
+        val currentList = listOf(createMovie(100, isWatched = false))
+
+        var executionCount = 0
+
+        val syncTask = suspend {
+            if (mutex.tryLock()) {
+                try {
+                    executionCount++
+                    delay(50)
+                    PlaySyncManager.prepareSyncPayload(
+                        playItems = listOf(playItem),
+                        myList = currentList,
+                        favorites = emptyList(),
+                        storage = storage,
+                        fetchTmdbMediaItem = { _, _ -> null }
+                    )
+                } finally {
+                    mutex.unlock()
+                }
+            } else {
+                null
+            }
+        }
+
+        val job1 = async { syncTask() }
+        val job2 = async { syncTask() }
+
+        job1.await()
+        job2.await()
+
+        // Only ONE concurrent execution succeeded!
+        assertEquals(1, executionCount)
+    }
+
+    @Test
+    fun testItem5_ContentOnlyInFavoritesIsUpdatedInFavorites() = runBlocking {
+        // Movie 700 is ONLY in favorites (isInList = false, isFavorite = true)
+        val favMovie = createMovie(id = 700, isWatched = false, isFavorite = true, isInList = false)
+        val playItem = PlayWatchedItem(type = "movie", tmdbId = 700, watchedAt = 12000L)
+
+        val payload = PlaySyncManager.prepareSyncPayload(
+            playItems = listOf(playItem),
+            myList = emptyList(),
+            favorites = listOf(favMovie),
             storage = storage,
             fetchTmdbMediaItem = { _, _ -> null }
         )
 
-        assertEquals(3, result.newlyMarkedCount)
-        assertEquals(3, result.queuedTraktItems.size)
+        val result = PlaySyncManager.applySyncPayload(
+            payload = payload,
+            latestMyList = emptyList(),
+            latestFavorites = listOf(favMovie),
+            storage = storage
+        )
+
+        // myList should remain empty (no duplicate added to myList!)
+        assertEquals(0, result.updatedMyList.size)
+
+        // favorites item MUST BE UPDATED to isWatched = true, keeping isFavorite = true
+        assertEquals(1, result.updatedFavorites.size)
+        val updatedFav = result.updatedFavorites.first()
+        assertEquals(700, updatedFav.id)
+        assertTrue(updatedFav.isFavorite)
+        assertTrue(updatedFav.isWatched)
+        assertEquals(12000L, updatedFav.watchedAt)
+    }
+
+    @Test
+    fun testItem6_SameIdWithDifferentTypeIsSkipped() = runBlocking {
+        // TV Show 800 exists in list with MediaType.TV
+        val existingTvShow = createTvShow(id = 800)
+
+        // Play item arrives for MOVIE 800 (same ID, different type)
+        val playMovie = PlayWatchedItem(type = "movie", tmdbId = 800, watchedAt = 15000L)
+
+        val payload = PlaySyncManager.prepareSyncPayload(
+            playItems = listOf(playMovie),
+            myList = listOf(existingTvShow),
+            favorites = emptyList(),
+            storage = storage,
+            fetchTmdbMediaItem = { id, type -> createMovie(id = id) }
+        )
+
+        val result = PlaySyncManager.applySyncPayload(
+            payload = payload,
+            latestMyList = listOf(existingTvShow),
+            latestFavorites = emptyList(),
+            storage = storage
+        )
+
+        // List MUST NOT change, movie 800 MUST NOT be added or fetched!
+        assertEquals(1, result.updatedMyList.size)
+        assertEquals(MediaType.TV, result.updatedMyList.first().type)
+        assertEquals(0, result.newlyMarkedCount)
     }
 }

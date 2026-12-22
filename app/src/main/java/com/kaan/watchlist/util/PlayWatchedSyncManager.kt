@@ -23,7 +23,7 @@ interface PlaySyncStorage {
 
 class PrefsPlaySyncStorage(context: Context) : PlaySyncStorage {
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("play_sync_prefs", Context.MODE_PRIVATE)
+        context.getSharedPreferences("play_sync_prefs_v2", Context.MODE_PRIVATE)
 
     override fun getLong(key: String, defaultValue: Long): Long {
         return prefs.getLong(key, defaultValue)
@@ -112,91 +112,159 @@ object PlayWatchedContentProviderClient {
     }
 }
 
+data class PlaySyncPayload(
+    val playItems: List<PlayWatchedItem>,
+    val fetchedTmdbItems: Map<Pair<Int, MediaType>, MediaItem>
+)
+
 data class PlaySyncResult(
-    val updatedList: List<MediaItem>,
+    val updatedMyList: List<MediaItem>,
+    val updatedFavorites: List<MediaItem>,
     val newlyMarkedCount: Int,
-    val queuedTraktItems: List<SyncQueueItem>
+    val queuedTraktItems: List<SyncQueueItem>,
+    val processedKeysToSave: List<Pair<String, Long>>
 )
 
 object PlaySyncManager {
 
-    suspend fun processSync(
+    /**
+     * Phase 1: Async / Network phase.
+     * Identifies pending play items and fetches details from TMDB for items not present in myList or favorites.
+     */
+    suspend fun prepareSyncPayload(
         playItems: List<PlayWatchedItem>,
-        currentList: List<MediaItem>,
+        myList: List<MediaItem>,
+        favorites: List<MediaItem>,
         storage: PlaySyncStorage,
         fetchTmdbMediaItem: suspend (tmdbId: Int, type: MediaType) -> MediaItem?
-    ): PlaySyncResult {
-        val workingList = currentList.toMutableList()
-        var newlyMarkedCount = 0
-        val queuedTraktItems = mutableListOf<SyncQueueItem>()
+    ): PlaySyncPayload {
+        val pendingItems = mutableListOf<PlayWatchedItem>()
+        val fetchedTmdbItems = mutableMapOf<Pair<Int, MediaType>, MediaItem>()
 
         for (playItem in playItems) {
             val isMovie = playItem.type.equals("movie", ignoreCase = true)
             val mediaType = if (isMovie) MediaType.MOVIE else MediaType.TV
-            val key = PlaySyncStore.buildKey(playItem.type, playItem.tmdbId, playItem.season, playItem.episode)
+            val tmdbId = playItem.tmdbId
+            val key = PlaySyncStore.buildKey(playItem.type, tmdbId, playItem.season, playItem.episode)
             val lastProcessed = storage.getLong(key, 0L)
 
-            // Rule 5: Skip if watchedAt is not newer than lastProcessed/unmarked time
             if (playItem.watchedAt <= lastProcessed) {
                 continue
             }
 
-            var index = workingList.indexOfFirst { it.id == playItem.tmdbId }
-            var item: MediaItem? = if (index != -1) workingList[index] else null
+            val existsInMyList = myList.any { it.id == tmdbId && it.type == mediaType }
+            val existsInFavs = favorites.any { it.id == tmdbId && it.type == mediaType }
 
-            // Rule 2: If item not in list, fetch details from TMDB
-            if (item == null) {
-                val fetched = try {
-                    fetchTmdbMediaItem(playItem.tmdbId, mediaType)
-                } catch (e: Exception) {
-                    null
-                }
-                if (fetched == null) {
-                    // Rule 6: TMDB request failed -> do not mark processed, skip for retry next time
+            if (!existsInMyList && !existsInFavs) {
+                val hasDifferentTypeInList = myList.any { it.id == tmdbId && it.type != mediaType }
+                val hasDifferentTypeInFavs = favorites.any { it.id == tmdbId && it.type != mediaType }
+                if (hasDifferentTypeInList || hasDifferentTypeInFavs) {
                     continue
                 }
-                item = fetched.copy(isInList = true)
-                workingList.add(item)
-                index = workingList.lastIndex
+
+                val cacheKey = tmdbId to mediaType
+                if (!fetchedTmdbItems.containsKey(cacheKey)) {
+                    val fetched = try {
+                        fetchTmdbMediaItem(tmdbId, mediaType)
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (fetched != null) {
+                        fetchedTmdbItems[cacheKey] = fetched
+                        pendingItems.add(playItem)
+                    }
+                } else {
+                    pendingItems.add(playItem)
+                }
+            } else {
+                pendingItems.add(playItem)
+            }
+        }
+
+        return PlaySyncPayload(
+            playItems = pendingItems,
+            fetchedTmdbItems = fetchedTmdbItems
+        )
+    }
+
+    /**
+     * Phase 2: Synchronous / Thread-safe state update phase.
+     * Applies updates onto the LATEST myList and favorites state without suspension points.
+     */
+    fun applySyncPayload(
+        payload: PlaySyncPayload,
+        latestMyList: List<MediaItem>,
+        latestFavorites: List<MediaItem>,
+        storage: PlaySyncStorage
+    ): PlaySyncResult {
+        val workingMyList = latestMyList.toMutableList()
+        val workingFavorites = latestFavorites.toMutableList()
+        var newlyMarkedCount = 0
+        val queuedTraktItems = mutableListOf<SyncQueueItem>()
+        val processedKeysToSave = mutableListOf<Pair<String, Long>>()
+
+        for (playItem in payload.playItems) {
+            val isMovie = playItem.type.equals("movie", ignoreCase = true)
+            val mediaType = if (isMovie) MediaType.MOVIE else MediaType.TV
+            val tmdbId = playItem.tmdbId
+            val key = PlaySyncStore.buildKey(playItem.type, tmdbId, playItem.season, playItem.episode)
+            val lastProcessed = storage.getLong(key, 0L)
+
+            if (playItem.watchedAt <= lastProcessed) {
+                continue
             }
 
+            var listIndex = workingMyList.indexOfFirst { it.id == tmdbId && it.type == mediaType }
+            val favIndex = workingFavorites.indexOfFirst { it.id == tmdbId && it.type == mediaType }
+
+            if (listIndex == -1 && favIndex == -1) {
+                val hasDifferentTypeInList = workingMyList.any { it.id == tmdbId && it.type != mediaType }
+                val hasDifferentTypeInFavs = workingFavorites.any { it.id == tmdbId && it.type != mediaType }
+                if (hasDifferentTypeInList || hasDifferentTypeInFavs) {
+                    continue
+                }
+
+                val fetched = payload.fetchedTmdbItems[tmdbId to mediaType] ?: continue
+                val newItem = fetched.copy(isInList = true)
+                workingMyList.add(newItem)
+                listIndex = workingMyList.lastIndex
+            }
+
+            val targetItem = if (listIndex != -1) workingMyList[listIndex] else workingFavorites[favIndex]
+
             if (isMovie) {
-                if (item.isWatched) {
-                    // Rule 4: Already watched -> do not touch, do not send to Trakt again
-                    storage.putLong(key, maxOf(lastProcessed, playItem.watchedAt))
+                if (targetItem.isWatched) {
+                    processedKeysToSave.add(key to playItem.watchedAt)
                 } else {
-                    // Rule 2 & 3: Mark movie as watched using Play's watchedAt
-                    val updated = item.copy(
-                        isInList = true,
+                    val updated = targetItem.copy(
                         isWatched = true,
                         watchedAt = playItem.watchedAt,
-                        addedAt = item.addedAt ?: playItem.watchedAt
+                        addedAt = targetItem.addedAt ?: playItem.watchedAt
                     )
-                    workingList[index] = updated
+                    if (listIndex != -1) workingMyList[listIndex] = updated
+                    if (favIndex != -1) workingFavorites[favIndex] = updated
+
                     newlyMarkedCount++
                     queuedTraktItems.add(
                         SyncQueueItem(
                             actionType = SyncActionType.WATCHED_MOVIE,
                             mediaType = MediaType.MOVIE,
-                            tmdbId = playItem.tmdbId,
+                            tmdbId = tmdbId,
                             watchedAt = playItem.watchedAt
                         )
                     )
-                    storage.putLong(key, playItem.watchedAt)
+                    processedKeysToSave.add(key to playItem.watchedAt)
                 }
             } else {
                 val epKey = "S${playItem.season}_E${playItem.episode}"
-                if (item.watchedEpisodes.containsKey(epKey)) {
-                    // Rule 4: Already watched episode -> do not touch, do not send to Trakt again
-                    storage.putLong(key, maxOf(lastProcessed, playItem.watchedAt))
+                if (targetItem.watchedEpisodes.containsKey(epKey)) {
+                    processedKeysToSave.add(key to playItem.watchedAt)
                 } else {
-                    // Rule 2 & 3: Mark episode as watched using Play's watchedAt
-                    val newWatchedEpisodes = item.watchedEpisodes.toMutableMap()
+                    val newWatchedEpisodes = targetItem.watchedEpisodes.toMutableMap()
                     newWatchedEpisodes[epKey] = playItem.watchedAt
 
-                    // Rule 2: Ensure lastWatchedSeason and lastWatchedEpisode do not regress
-                    val curSeason = item.lastWatchedSeason
-                    val curEp = item.lastWatchedEpisode
+                    val curSeason = targetItem.lastWatchedSeason
+                    val curEp = targetItem.lastWatchedEpisode
                     val (newSeason, newEp) = if (curSeason == null || curEp == null) {
                         playItem.season to playItem.episode
                     } else if (playItem.season > curSeason || (playItem.season == curSeason && playItem.episode > curEp)) {
@@ -205,34 +273,37 @@ object PlaySyncManager {
                         curSeason to curEp
                     }
 
-                    val updated = item.copy(
-                        isInList = true,
+                    val updated = targetItem.copy(
                         watchedEpisodes = newWatchedEpisodes,
                         lastWatchedSeason = newSeason,
                         lastWatchedEpisode = newEp,
-                        addedAt = item.addedAt ?: playItem.watchedAt
+                        addedAt = targetItem.addedAt ?: playItem.watchedAt
                     )
-                    workingList[index] = updated
+                    if (listIndex != -1) workingMyList[listIndex] = updated
+                    if (favIndex != -1) workingFavorites[favIndex] = updated
+
                     newlyMarkedCount++
                     queuedTraktItems.add(
                         SyncQueueItem(
                             actionType = SyncActionType.WATCHED_EPISODES,
                             mediaType = MediaType.TV,
-                            tmdbId = playItem.tmdbId,
+                            tmdbId = tmdbId,
                             season = playItem.season,
                             episode = playItem.episode,
                             watchedAt = playItem.watchedAt
                         )
                     )
-                    storage.putLong(key, playItem.watchedAt)
+                    processedKeysToSave.add(key to playItem.watchedAt)
                 }
             }
         }
 
         return PlaySyncResult(
-            updatedList = workingList,
+            updatedMyList = workingMyList,
+            updatedFavorites = workingFavorites,
             newlyMarkedCount = newlyMarkedCount,
-            queuedTraktItems = queuedTraktItems
+            queuedTraktItems = queuedTraktItems,
+            processedKeysToSave = processedKeysToSave
         )
     }
 }
