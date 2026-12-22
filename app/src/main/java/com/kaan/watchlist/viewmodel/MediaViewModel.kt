@@ -145,6 +145,13 @@ class MediaViewModel(
         loadHomeData()
         checkForUpdates()
         loadAnnouncement()
+        viewModelScope.launch {
+            repository.isDataLoaded.collect { loaded ->
+                if (loaded) {
+                    repository.syncPlayWatched()
+                }
+            }
+        }
     }
 
     fun loadHomeData() {

@@ -344,6 +344,24 @@ class PlaySyncManagerTest {
     }
 
     @Test
+    fun testLoadingGate_GuestUserIsReady() {
+        // Guest/logged-out user (isLoggedInUser = false) -> ready immediately
+        assertTrue(PlaySyncLoadingGate.isDataReady(isLoggedInUser = false, myListLoaded = false, favsLoaded = false))
+    }
+
+    @Test
+    fun testLoadingGate_LoggedInUserOnlyMyListNotReady() {
+        // Logged-in user + only myList loaded -> not ready
+        assertFalse(PlaySyncLoadingGate.isDataReady(isLoggedInUser = true, myListLoaded = true, favsLoaded = false))
+    }
+
+    @Test
+    fun testLoadingGate_LoggedInUserBothLoadedIsReady() {
+        // Logged-in user + both myList and favs loaded -> ready
+        assertTrue(PlaySyncLoadingGate.isDataReady(isLoggedInUser = true, myListLoaded = true, favsLoaded = true))
+    }
+
+    @Test
     fun testItem6_SameIdWithDifferentTypeIsSkipped() = runBlocking {
         // TV Show 800 exists in list with MediaType.TV
         val existingTvShow = createTvShow(id = 800)

@@ -36,6 +36,16 @@ class PrefsPlaySyncStorage(context: Context) : PlaySyncStorage {
     }
 }
 
+object PlaySyncLoadingGate {
+    fun isDataReady(isLoggedInUser: Boolean, myListLoaded: Boolean, favsLoaded: Boolean): Boolean {
+        return if (!isLoggedInUser) {
+            true
+        } else {
+            myListLoaded && favsLoaded
+        }
+    }
+}
+
 object PlaySyncStore {
     fun buildKey(type: String, tmdbId: Int, season: Int = 0, episode: Int = 0): String {
         return if (type.equals("movie", ignoreCase = true)) {
@@ -127,10 +137,6 @@ data class PlaySyncResult(
 
 object PlaySyncManager {
 
-    /**
-     * Phase 1: Async / Network phase.
-     * Identifies pending play items and fetches details from TMDB for items not present in myList or favorites.
-     */
     suspend fun prepareSyncPayload(
         playItems: List<PlayWatchedItem>,
         myList: List<MediaItem>,
@@ -187,10 +193,6 @@ object PlaySyncManager {
         )
     }
 
-    /**
-     * Phase 2: Synchronous / Thread-safe state update phase.
-     * Applies updates onto the LATEST myList and favorites state without suspension points.
-     */
     fun applySyncPayload(
         payload: PlaySyncPayload,
         latestMyList: List<MediaItem>,

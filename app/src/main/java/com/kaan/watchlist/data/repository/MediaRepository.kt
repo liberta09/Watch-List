@@ -20,6 +20,7 @@ import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.util.PlaySyncLoadingGate
 import com.kaan.watchlist.util.PlaySyncManager
 import com.kaan.watchlist.util.PlaySyncStore
 import com.kaan.watchlist.util.PlayWatchedContentProviderClient
@@ -27,7 +28,6 @@ import com.kaan.watchlist.util.PrefsPlaySyncStorage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -36,7 +36,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -150,23 +149,15 @@ class MediaRepository(val context: Context) {
     }
 
     private fun checkLoaded() {
-        if (myListLoaded && favsLoaded) {
+        val isLoggedInUser = activeUid != null
+        if (PlaySyncLoadingGate.isDataReady(isLoggedInUser, myListLoaded, favsLoaded)) {
             _isDataLoaded.value = true
         }
     }
 
-    private val syncMutex = Mutex()
-
     init {
         loadLocalData()
         setupAuthStateListener()
-        CoroutineScope(Dispatchers.IO).launch {
-            _isDataLoaded.collect { loaded ->
-                if (loaded) {
-                    syncPlayWatched()
-                }
-            }
-        }
     }
 
     private fun setupAuthStateListener() {
@@ -185,8 +176,12 @@ class MediaRepository(val context: Context) {
                 } else {
                     // Logged out or anonymous
                     loadLocalData()
-                    _isDataLoaded.value = true
+                    checkLoaded()
                 }
+            } else if (newUid == null && !_isDataLoaded.value) {
+                // Initial call when user is not logged in / anonymous (activeUid is null and newUid is null)
+                loadLocalData()
+                checkLoaded()
             }
         }
         auth.addAuthStateListener(authListener!!)
@@ -1301,19 +1296,23 @@ class MediaRepository(val context: Context) {
             return
         }
         try {
-            if (!_isDataLoaded.value) {
-                return
-            }
+            // Snapshot current lists on Dispatchers.Main before async IO phase
+            val (snapshotMyList, snapshotFavorites) = withContext(Dispatchers.Main) {
+                if (!_isDataLoaded.value) {
+                    return@withContext null
+                }
+                _myList.value to _favorites.value
+            } ?: return
 
-            withContext(Dispatchers.IO) {
+            // Phase 1: Async network phase on Dispatchers.IO
+            val payload = withContext(Dispatchers.IO) {
                 val playItems = PlayWatchedContentProviderClient.queryPlayWatchedItems(context)
-                if (playItems.isEmpty()) return@withContext
+                if (playItems.isEmpty()) return@withContext null
 
-                // Phase 1: Async network phase
-                val payload = PlaySyncManager.prepareSyncPayload(
+                PlaySyncManager.prepareSyncPayload(
                     playItems = playItems,
-                    myList = _myList.value,
-                    favorites = _favorites.value,
+                    myList = snapshotMyList,
+                    favorites = snapshotFavorites,
                     storage = playSyncStorage,
                     fetchTmdbMediaItem = { tmdbId, type ->
                         try {
@@ -1339,10 +1338,15 @@ class MediaRepository(val context: Context) {
                         }
                     }
                 )
+            } ?: return
 
-                if (payload.playItems.isEmpty()) return@withContext
+            if (payload.playItems.isEmpty()) return
 
-                // Phase 2: Atomic state update on latest state
+            // Phase 2: Atomic state update on Dispatchers.Main (no suspension points)
+            withContext(Dispatchers.Main) {
+                if (!_isDataLoaded.value) {
+                    return@withContext
+                }
                 val syncResult = PlaySyncManager.applySyncPayload(
                     payload = payload,
                     latestMyList = _myList.value,
@@ -1367,17 +1371,19 @@ class MediaRepository(val context: Context) {
                         enqueueTraktSyncBatch(syncResult.queuedTraktItems)
                     }
 
-                    withContext(Dispatchers.Main) {
-                        android.widget.Toast.makeText(
-                            context,
-                            context.getString(R.string.play_sync_toast, syncResult.newlyMarkedCount),
-                            android.widget.Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.play_sync_toast, syncResult.newlyMarkedCount),
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         } finally {
             syncMutex.unlock()
         }
+    }
+
+    companion object {
+        private val syncMutex = Mutex()
     }
 }
