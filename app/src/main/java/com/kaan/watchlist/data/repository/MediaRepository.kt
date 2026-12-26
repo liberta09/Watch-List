@@ -20,6 +20,8 @@ import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.util.PlayBridgeClient
+import com.kaan.watchlist.util.PlayFavoritesSync
 import com.kaan.watchlist.util.PlaySyncLoadingGate
 import com.kaan.watchlist.util.PlaySyncManager
 import com.kaan.watchlist.util.PlaySyncStore
@@ -575,6 +577,8 @@ class MediaRepository(val context: Context) {
         val exists = currentFavs.find { it.id == item.id }
         if (exists != null) {
             currentFavs.remove(exists)
+            // Elle çıkarılan favori Play'den geri eklenmesin.
+            PlayFavoritesSync.markRemoved(playSyncStorage, exists.type, exists.id)
             val stillInList = _myList.value.any { it.id == item.id }
             if (!stillInList) {
                 removeNote(item.id)
@@ -1296,6 +1300,96 @@ class MediaRepository(val context: Context) {
             return
         }
         try {
+            syncPlayWatchedLocked()
+            syncPlayFavoritesLocked()
+        } finally {
+            syncMutex.unlock()
+        }
+    }
+
+    /** Play'den gelen TMDB kaydı (izlenenler ve favoriler ortak); ağ hatasında null. */
+    private suspend fun fetchPlayMediaItem(tmdbId: Int, type: MediaType): MediaItem? =
+        try {
+            val dto = if (type == MediaType.MOVIE) {
+                tmdbApi.getMovieDetails(tmdbId, apiKey, language = currentLanguage)
+            } else {
+                tmdbApi.getTvDetails(tmdbId, apiKey, language = currentLanguage)
+            }
+            val rawDate = dto.releaseDate ?: dto.firstAirDate ?: ""
+            val year = if (rawDate.length >= 4) rawDate.substring(0, 4) else ""
+            val basicItem = MediaItem(
+                id = tmdbId,
+                title = dto.title ?: dto.name ?: "Bilinmeyen",
+                posterPath = dto.posterPath,
+                backdropPath = dto.backdropPath,
+                year = year,
+                overview = dto.overview ?: "",
+                type = type
+            )
+            fetchMediaDetails(basicItem, persist = false)
+        } catch (e: Exception) {
+            null
+        }
+
+    /**
+     * Play favorilerini yalnızca EKLER. İzlenenlerle aynı korumalar: bulut yüklenmeden yazma yok, ortak Mutex (çağıran
+     * tutar), ağ aşaması IO'da, uygulama Main'de güncel liste üzerinde, id + tür eşleştirme, işlendi kaydı
+     * saveLocalData()'dan sonra. Elle çıkarılan favori geri eklenmez ([PlayFavoritesSync.markRemoved]).
+     */
+    private suspend fun syncPlayFavoritesLocked() {
+        val (snapshotMyList, snapshotFavorites) = withContext(Dispatchers.Main) {
+            if (!_isDataLoaded.value) {
+                return@withContext null
+            }
+            _myList.value to _favorites.value
+        } ?: return
+
+        val payload = withContext(Dispatchers.IO) {
+            val playFavorites = PlayBridgeClient.queryFavorites(context)
+            if (playFavorites.isNullOrEmpty()) return@withContext null
+            PlayFavoritesSync.preparePayload(
+                playFavorites = playFavorites,
+                myList = snapshotMyList,
+                favorites = snapshotFavorites,
+                storage = playSyncStorage,
+                fetchTmdbMediaItem = { tmdbId, type -> fetchPlayMediaItem(tmdbId, type) }
+            )
+        } ?: return
+
+        if (payload.playFavorites.isEmpty()) return
+
+        withContext(Dispatchers.Main) {
+            if (!_isDataLoaded.value) {
+                return@withContext
+            }
+            val result = PlayFavoritesSync.applyPayload(
+                payload = payload,
+                latestMyList = _myList.value,
+                latestFavorites = _favorites.value,
+                storage = playSyncStorage
+            )
+            if (result.addedCount > 0) {
+                _myList.value = result.updatedMyList
+                _favorites.value = result.updatedFavorites
+                saveLocalData()
+                updateFirebase()
+            }
+            // İşlendi kaydı ancak yerel kayıttan SONRA (eklenen yoksa veri değişmedi).
+            for ((key, timestamp) in result.processedKeysToSave) {
+                playSyncStorage.putLong(key, timestamp)
+            }
+            if (result.addedCount > 0) {
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(R.string.play_favorites_sync_toast, result.addedCount),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private suspend fun syncPlayWatchedLocked() {
+        run {
             // Snapshot current lists on Dispatchers.Main before async IO phase
             val (snapshotMyList, snapshotFavorites) = withContext(Dispatchers.Main) {
                 if (!_isDataLoaded.value) {
@@ -1314,29 +1408,7 @@ class MediaRepository(val context: Context) {
                     myList = snapshotMyList,
                     favorites = snapshotFavorites,
                     storage = playSyncStorage,
-                    fetchTmdbMediaItem = { tmdbId, type ->
-                        try {
-                            val dto = if (type == MediaType.MOVIE) {
-                                tmdbApi.getMovieDetails(tmdbId, apiKey, language = currentLanguage)
-                            } else {
-                                tmdbApi.getTvDetails(tmdbId, apiKey, language = currentLanguage)
-                            }
-                            val rawDate = dto.releaseDate ?: dto.firstAirDate ?: ""
-                            val year = if (rawDate.length >= 4) rawDate.substring(0, 4) else ""
-                            val basicItem = MediaItem(
-                                id = tmdbId,
-                                title = dto.title ?: dto.name ?: "Bilinmeyen",
-                                posterPath = dto.posterPath,
-                                backdropPath = dto.backdropPath,
-                                year = year,
-                                overview = dto.overview ?: "",
-                                type = type
-                            )
-                            fetchMediaDetails(basicItem, persist = false)
-                        } catch (e: Exception) {
-                            null
-                        }
-                    }
+                    fetchTmdbMediaItem = { tmdbId, type -> fetchPlayMediaItem(tmdbId, type) }
                 )
             } ?: return
 
@@ -1378,8 +1450,6 @@ class MediaRepository(val context: Context) {
                     ).show()
                 }
             }
-        } finally {
-            syncMutex.unlock()
         }
     }
 

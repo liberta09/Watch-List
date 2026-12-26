@@ -24,6 +24,10 @@
     <string name="detail_watch_on_play">Watch in Play</string>
     <string name="play_not_installed">Play is not installed</string>
     <string name="play_sync_toast">%d items marked as watched from Play</string>
+    <string name="play_favorites_sync_toast">%d favorites added from Play</string>
+    <string name="discover_continue_in_play">Continue in Play</string>
+    <string name="play_progress_movie">%1$d%%</string>
+    <string name="play_progress_episode">S%1$d E%2$d · %3$d%%</string>
     <string name="detail_release_date">🎬 Release Date: %1$s</string>
     <string name="detail_score">Average Score: %1$s</string>
 

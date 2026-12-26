@@ -65,6 +65,7 @@ fun DiscoverTab(viewModel: MediaViewModel, onMediaClick: (MediaItem) -> Unit) {
     val recommendationReasons by viewModel.recommendationReasons.collectAsState()
     val myList by viewModel.myList.collectAsState()
     val favorites by viewModel.favorites.collectAsState()
+    val playProgress by viewModel.playProgress.collectAsState()
     
     val isLoading by viewModel.isDiscoverLoading.collectAsState()
     val error by viewModel.discoverError.collectAsState()
@@ -188,6 +189,29 @@ fun DiscoverTab(viewModel: MediaViewModel, onMediaClick: (MediaItem) -> Unit) {
             }
         }
         
+        if (playProgress.isNotEmpty()) {
+            item {
+                SectionTitle(stringResource(R.string.discover_continue_in_play))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(playProgress, key = { "play-${it.type}-${it.tmdbId}" }) { progress ->
+                        com.kaan.watchlist.ui.components.PlayProgressCard(
+                            item = progress,
+                            onClick = {
+                                com.kaan.watchlist.util.PlayLink.open(
+                                    context,
+                                    com.kaan.watchlist.util.PlayProgressRules.playLink(progress)
+                                )
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+
         if (upcomingForUser.isNotEmpty()) {
             item {
                 SectionTitle("📅 " + stringResource(R.string.discover_upcoming))

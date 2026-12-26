@@ -24,6 +24,10 @@
     <string name="detail_watch_on_play">Play\'de İzle</string>
     <string name="play_not_installed">Play kurulu değil</string>
     <string name="play_sync_toast">Play\'den %d içerik izlendi olarak işaretlendi</string>
+    <string name="play_favorites_sync_toast">Play\'den %d favori eklendi</string>
+    <string name="discover_continue_in_play">Play\'de devam et</string>
+    <string name="play_progress_movie">%%%1$d</string>
+    <string name="play_progress_episode">S%1$d B%2$d · %%%3$d</string>
     <string name="detail_release_date">🎬 Vizyon tarihi: %1$s</string>
     <string name="detail_score">Ortalama Puan: %1$s</string>
 

@@ -510,6 +510,22 @@ class MediaViewModel(
             repository.syncPlayWatched()
         }
     }
+
+    // Play'de devam et: Play'den canlı okunur; listeye, yerel kayda, buluta ve Trakt'a YAZILMAZ.
+    private val _playProgress = MutableStateFlow<List<com.kaan.watchlist.util.PlayProgressItem>>(emptyList())
+    val playProgress: StateFlow<List<com.kaan.watchlist.util.PlayProgressItem>> = _playProgress.asStateFlow()
+    private var playProgressJob: Job? = null
+
+    /** Uygulama öne gelince çağrılır; Play yok/eski/hata ise sıra boş kalır (görünmez). */
+    fun refreshPlayProgress() {
+        playProgressJob?.cancel()
+        playProgressJob = viewModelScope.launch {
+            val items = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.kaan.watchlist.util.PlayBridgeClient.queryProgress(repository.context)
+            }
+            _playProgress.value = items.orEmpty()
+        }
+    }
 }
 
 sealed class ImportState {

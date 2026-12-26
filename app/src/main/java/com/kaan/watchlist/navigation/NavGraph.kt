@@ -43,6 +43,7 @@ fun SetupNavGraph(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 sharedViewModel.syncPlayWatched()
+                sharedViewModel.refreshPlayProgress()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
