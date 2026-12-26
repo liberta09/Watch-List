@@ -24,6 +24,8 @@
         </intent>
         <package android:name="org.telegram.messenger" />
         <provider android:authorities="com.kaan.play.watched" />
+        <!-- Play'e salt okunur izlenecekler: çağıranın imzası doğrulanır (WatchListItemsProvider). -->
+        <package android:name="com.kaan.play" />
     </queries>
 
     <application
@@ -62,6 +64,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- Play'e salt okunur izlenecekler (yalnızca com.kaan.play + imza). -->
+        <provider
+            android:name=".provider.WatchListItemsProvider"
+            android:authorities="com.kaan.watchlist.list"
+            android:exported="true" />
+
         <receiver
             android:name=".widget.WatchListWidgetReceiver"
             android:exported="true">
