@@ -20,12 +20,24 @@ import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.util.PlayBridgeClient
+import com.kaan.watchlist.util.PlayFavoritesSync
+import com.kaan.watchlist.util.PlaySyncLoadingGate
+import com.kaan.watchlist.util.PlaySyncManager
+import com.kaan.watchlist.util.PlaySyncStore
+import com.kaan.watchlist.util.PlayWatchedContentProviderClient
+import com.kaan.watchlist.util.PrefsPlaySyncStorage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -110,6 +122,11 @@ class MediaRepository(val context: Context) {
     private val _notificationsEnabled = MutableStateFlow(true)
     val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
 
+    private val _isDataLoaded = MutableStateFlow(false)
+    val isDataLoaded: StateFlow<Boolean> = _isDataLoaded.asStateFlow()
+
+    val playSyncStorage by lazy { PrefsPlaySyncStorage(context) }
+
     var isLoggedIn: Boolean
         get() = prefs.getBoolean("is_logged_in", false)
         set(value) = prefs.edit().putBoolean("is_logged_in", value).apply()
@@ -123,6 +140,22 @@ class MediaRepository(val context: Context) {
     private var myListListener: ValueEventListener? = null
     private var favsListener: ValueEventListener? = null
     private var notesListener: ValueEventListener? = null
+
+    private var myListLoaded = false
+    private var favsLoaded = false
+
+    private fun resetLoadedState() {
+        myListLoaded = false
+        favsLoaded = false
+        _isDataLoaded.value = false
+    }
+
+    private fun checkLoaded() {
+        val isLoggedInUser = activeUid != null
+        if (PlaySyncLoadingGate.isDataReady(isLoggedInUser, myListLoaded, favsLoaded)) {
+            _isDataLoaded.value = true
+        }
+    }
 
     init {
         loadLocalData()
@@ -145,13 +178,19 @@ class MediaRepository(val context: Context) {
                 } else {
                     // Logged out or anonymous
                     loadLocalData()
+                    checkLoaded()
                 }
+            } else if (newUid == null && !_isDataLoaded.value) {
+                // Initial call when user is not logged in / anonymous (activeUid is null and newUid is null)
+                loadLocalData()
+                checkLoaded()
             }
         }
         auth.addAuthStateListener(authListener!!)
     }
 
     private fun detachFirebaseListeners() {
+        resetLoadedState()
         val oldUid = activeUid ?: return
         myListListener?.let { db.getReference("users/$oldUid/myList").removeEventListener(it) }
         favsListener?.let { db.getReference("users/$oldUid/favorites").removeEventListener(it) }
@@ -165,6 +204,7 @@ class MediaRepository(val context: Context) {
     }
 
     private fun attachFirebaseListeners(uid: String) {
+        resetLoadedState()
         Log.d("FirebaseSync", "ATTACH LISTENERS for uid=$uid")
 
         // 1. My List Listener
@@ -186,6 +226,8 @@ class MediaRepository(val context: Context) {
                         db.getReference("users/$uid/myList").setValue(_myList.value)
                     }
                 }
+                myListLoaded = true
+                checkLoaded()
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -212,6 +254,8 @@ class MediaRepository(val context: Context) {
                         db.getReference("users/$uid/favorites").setValue(_favorites.value)
                     }
                 }
+                favsLoaded = true
+                checkLoaded()
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -533,6 +577,8 @@ class MediaRepository(val context: Context) {
         val exists = currentFavs.find { it.id == item.id }
         if (exists != null) {
             currentFavs.remove(exists)
+            // Elle çıkarılan favori Play'den geri eklenmesin.
+            PlayFavoritesSync.markRemoved(playSyncStorage, exists.type, exists.id)
             val stillInList = _myList.value.any { it.id == item.id }
             if (!stillInList) {
                 removeNote(item.id)
@@ -547,6 +593,50 @@ class MediaRepository(val context: Context) {
         updateFirebase()
     }
 
+    private fun enqueueTraktSyncBatch(items: List<SyncQueueItem>) {
+        if (items.isEmpty()) return
+        val traktRepo = TraktRepository(context, this)
+        if (!traktRepo.isConnected()) {
+            traktRepo.setLastEnqueueStatus("SKIPPED_NOT_CONNECTED")
+            return
+        }
+        if (!traktRepo.isAutoPushEnabled()) {
+            traktRepo.setLastEnqueueStatus("SKIPPED_AUTO_PUSH_OFF")
+            return
+        }
+
+        CoroutineScope(Dispatchers.IO).launch {
+            val filteredItems = mutableListOf<SyncQueueItem>()
+            for (item in items) {
+                val key = when (item.actionType) {
+                    SyncActionType.WATCHED_MOVIE -> TraktPushedStore.movieKey(item.tmdbId)
+                    SyncActionType.WATCHED_EPISODES -> {
+                        if (item.season != null && item.episode != null) {
+                            TraktPushedStore.episodeKey(item.tmdbId, item.season, item.episode)
+                        } else null
+                    }
+                    else -> null
+                }
+                if (key == null || !TraktPushedStore.isPushed(context, key)) {
+                    filteredItems.add(item)
+                }
+            }
+            if (filteredItems.isNotEmpty()) {
+                for (item in filteredItems) {
+                    TraktSyncQueue.enqueue(context, item)
+                }
+                traktRepo.setLastEnqueueStatus("QUEUED")
+                com.kaan.watchlist.util.TraktSyncWorker.enqueue(context)
+            } else {
+                traktRepo.setLastEnqueueStatus("SKIPPED_ALREADY_PUSHED")
+            }
+        }
+    }
+
+    private fun enqueueTraktSync(item: SyncQueueItem) {
+        enqueueTraktSyncBatch(listOf(item))
+    }
+
     fun toggleList(item: MediaItem) {
         val currentList = _myList.value.toMutableList()
         val exists = currentList.find { it.id == item.id }
@@ -559,6 +649,13 @@ class MediaRepository(val context: Context) {
         } else {
             val now = System.currentTimeMillis()
             currentList.add(item.copy(isInList = true, isWatched = false, addedAt = item.addedAt ?: now))
+            enqueueTraktSync(
+                SyncQueueItem(
+                    actionType = SyncActionType.WATCHLIST,
+                    mediaType = item.type,
+                    tmdbId = item.id
+                )
+            )
         }
         _myList.value = currentList
         saveLocalData()
@@ -597,12 +694,37 @@ class MediaRepository(val context: Context) {
 
         saveLocalData()
         updateFirebase()
+
+        if (watched) {
+            if (item.type == MediaType.MOVIE) {
+                enqueueTraktSync(
+                    SyncQueueItem(
+                        actionType = SyncActionType.WATCHED_MOVIE,
+                        mediaType = MediaType.MOVIE,
+                        tmdbId = item.id,
+                        watchedAt = now
+                    )
+                )
+            }
+        } else {
+            enqueueTraktSync(
+                SyncQueueItem(
+                    actionType = SyncActionType.WATCHLIST,
+                    mediaType = item.type,
+                    tmdbId = item.id
+                )
+            )
+        }
     }
 
     fun toggleWatchedStatus(item: MediaItem) {
         val newWatchedStatus = !item.isWatched
         val now = System.currentTimeMillis()
         val newWatchedAt = if (newWatchedStatus) now else null
+
+        if (!newWatchedStatus) {
+            PlaySyncStore.markUnmarked(playSyncStorage, item.type, item.id)
+        }
 
         val currentList = _myList.value.toMutableList()
         val listIndex = currentList.indexOfFirst { it.id == item.id }
@@ -626,6 +748,19 @@ class MediaRepository(val context: Context) {
 
         saveLocalData()
         updateFirebase()
+
+        if (newWatchedStatus) {
+            if (item.type == MediaType.MOVIE) {
+                enqueueTraktSync(
+                    SyncQueueItem(
+                        actionType = SyncActionType.WATCHED_MOVIE,
+                        mediaType = MediaType.MOVIE,
+                        tmdbId = item.id,
+                        watchedAt = now
+                    )
+                )
+            }
+        }
     }
 
     fun setUserRating(item: MediaItem, rating: Int?) {
@@ -653,6 +788,18 @@ class MediaRepository(val context: Context) {
 
         saveLocalData()
         updateFirebase()
+
+        if (rating != null) {
+            enqueueTraktSync(
+                SyncQueueItem(
+                    actionType = SyncActionType.RATING,
+                    mediaType = item.type,
+                    tmdbId = item.id,
+                    rating = rating,
+                    ratedAt = now
+                )
+            )
+        }
     }
 
     fun setEpisodeWatched(item: MediaItem, season: Int, episode: Int, watched: Boolean) {
@@ -661,12 +808,17 @@ class MediaRepository(val context: Context) {
             addToList(item, watched = false)
         }
 
+        if (!watched) {
+            PlaySyncStore.markUnmarked(playSyncStorage, MediaType.TV, item.id, season, episode)
+        }
+
         val key = "S${season}_E${episode}"
         val targetItem = _myList.value.find { it.id == item.id } ?: item
         val newEpisodes = targetItem.watchedEpisodes.toMutableMap()
+        val now = System.currentTimeMillis()
 
         if (watched) {
-            newEpisodes[key] = System.currentTimeMillis()
+            newEpisodes[key] = now
         } else {
             newEpisodes.remove(key)
         }
@@ -681,12 +833,31 @@ class MediaRepository(val context: Context) {
         updateFavIfNecessary(item.id, isInList = true, updatedItem = updatedItem)
         saveLocalData()
         updateFirebase()
+
+        if (watched) {
+            enqueueTraktSync(
+                SyncQueueItem(
+                    actionType = SyncActionType.WATCHED_EPISODES,
+                    mediaType = MediaType.TV,
+                    tmdbId = item.id,
+                    season = season,
+                    episode = episode,
+                    watchedAt = now
+                )
+            )
+        }
     }
 
     fun setSeasonWatched(item: MediaItem, season: Int, episodeCount: Int, watched: Boolean) {
         val inList = _myList.value.any { it.id == item.id }
         if (!inList) {
             addToList(item, watched = false)
+        }
+
+        if (!watched) {
+            for (ep in 1..episodeCount) {
+                PlaySyncStore.markUnmarked(playSyncStorage, MediaType.TV, item.id, season, ep)
+            }
         }
 
         val targetItem = _myList.value.find { it.id == item.id } ?: item
@@ -712,6 +883,28 @@ class MediaRepository(val context: Context) {
         updateFavIfNecessary(item.id, isInList = true, updatedItem = updatedItem)
         saveLocalData()
         updateFirebase()
+
+        if (watched) {
+            val syncItems = mutableListOf<SyncQueueItem>()
+            for (ep in 1..episodeCount) {
+                val epKey = "S${season}_E${ep}"
+                if (!targetItem.watchedEpisodes.containsKey(epKey)) {
+                    syncItems.add(
+                        SyncQueueItem(
+                            actionType = SyncActionType.WATCHED_EPISODES,
+                            mediaType = MediaType.TV,
+                            tmdbId = item.id,
+                            season = season,
+                            episode = ep,
+                            watchedAt = now
+                        )
+                    )
+                }
+            }
+            if (syncItems.isNotEmpty()) {
+                enqueueTraktSyncBatch(syncItems)
+            }
+        }
     }
     
     private fun updateListIfNecessary(id: Int, isFavorite: Boolean? = null, isInList: Boolean? = null, updatedItem: MediaItem? = null) {
@@ -1100,5 +1293,167 @@ class MediaRepository(val context: Context) {
         
         saveLocalData()
         updateFirebase()
+    }
+
+    suspend fun syncPlayWatched() {
+        if (!syncMutex.tryLock()) {
+            return
+        }
+        try {
+            syncPlayWatchedLocked()
+            syncPlayFavoritesLocked()
+        } finally {
+            syncMutex.unlock()
+        }
+    }
+
+    /** Play'den gelen TMDB kaydı (izlenenler ve favoriler ortak); ağ hatasında null. */
+    private suspend fun fetchPlayMediaItem(tmdbId: Int, type: MediaType): MediaItem? =
+        try {
+            val dto = if (type == MediaType.MOVIE) {
+                tmdbApi.getMovieDetails(tmdbId, apiKey, language = currentLanguage)
+            } else {
+                tmdbApi.getTvDetails(tmdbId, apiKey, language = currentLanguage)
+            }
+            val rawDate = dto.releaseDate ?: dto.firstAirDate ?: ""
+            val year = if (rawDate.length >= 4) rawDate.substring(0, 4) else ""
+            val basicItem = MediaItem(
+                id = tmdbId,
+                title = dto.title ?: dto.name ?: "Bilinmeyen",
+                posterPath = dto.posterPath,
+                backdropPath = dto.backdropPath,
+                year = year,
+                overview = dto.overview ?: "",
+                type = type
+            )
+            fetchMediaDetails(basicItem, persist = false)
+        } catch (e: Exception) {
+            null
+        }
+
+    /**
+     * Play favorilerini yalnızca EKLER. İzlenenlerle aynı korumalar: bulut yüklenmeden yazma yok, ortak Mutex (çağıran
+     * tutar), ağ aşaması IO'da, uygulama Main'de güncel liste üzerinde, id + tür eşleştirme, işlendi kaydı
+     * saveLocalData()'dan sonra. Elle çıkarılan favori geri eklenmez ([PlayFavoritesSync.markRemoved]).
+     */
+    private suspend fun syncPlayFavoritesLocked() {
+        val (snapshotMyList, snapshotFavorites) = withContext(Dispatchers.Main) {
+            if (!_isDataLoaded.value) {
+                return@withContext null
+            }
+            _myList.value to _favorites.value
+        } ?: return
+
+        val payload = withContext(Dispatchers.IO) {
+            val playFavorites = PlayBridgeClient.queryFavorites(context)
+            if (playFavorites.isNullOrEmpty()) return@withContext null
+            PlayFavoritesSync.preparePayload(
+                playFavorites = playFavorites,
+                myList = snapshotMyList,
+                favorites = snapshotFavorites,
+                storage = playSyncStorage,
+                fetchTmdbMediaItem = { tmdbId, type -> fetchPlayMediaItem(tmdbId, type) }
+            )
+        } ?: return
+
+        if (payload.playFavorites.isEmpty()) return
+
+        withContext(Dispatchers.Main) {
+            if (!_isDataLoaded.value) {
+                return@withContext
+            }
+            val result = PlayFavoritesSync.applyPayload(
+                payload = payload,
+                latestMyList = _myList.value,
+                latestFavorites = _favorites.value,
+                storage = playSyncStorage
+            )
+            if (result.addedCount > 0) {
+                _myList.value = result.updatedMyList
+                _favorites.value = result.updatedFavorites
+                saveLocalData()
+                updateFirebase()
+            }
+            // İşlendi kaydı ancak yerel kayıttan SONRA (eklenen yoksa veri değişmedi).
+            for ((key, timestamp) in result.processedKeysToSave) {
+                playSyncStorage.putLong(key, timestamp)
+            }
+            if (result.addedCount > 0) {
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(R.string.play_favorites_sync_toast, result.addedCount),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private suspend fun syncPlayWatchedLocked() {
+        run {
+            // Snapshot current lists on Dispatchers.Main before async IO phase
+            val (snapshotMyList, snapshotFavorites) = withContext(Dispatchers.Main) {
+                if (!_isDataLoaded.value) {
+                    return@withContext null
+                }
+                _myList.value to _favorites.value
+            } ?: return
+
+            // Phase 1: Async network phase on Dispatchers.IO
+            val payload = withContext(Dispatchers.IO) {
+                val playItems = PlayWatchedContentProviderClient.queryPlayWatchedItems(context)
+                if (playItems.isEmpty()) return@withContext null
+
+                PlaySyncManager.prepareSyncPayload(
+                    playItems = playItems,
+                    myList = snapshotMyList,
+                    favorites = snapshotFavorites,
+                    storage = playSyncStorage,
+                    fetchTmdbMediaItem = { tmdbId, type -> fetchPlayMediaItem(tmdbId, type) }
+                )
+            } ?: return
+
+            if (payload.playItems.isEmpty()) return
+
+            // Phase 2: Atomic state update on Dispatchers.Main (no suspension points)
+            withContext(Dispatchers.Main) {
+                if (!_isDataLoaded.value) {
+                    return@withContext
+                }
+                val syncResult = PlaySyncManager.applySyncPayload(
+                    payload = payload,
+                    latestMyList = _myList.value,
+                    latestFavorites = _favorites.value,
+                    storage = playSyncStorage
+                )
+
+                if (syncResult.newlyMarkedCount > 0) {
+                    _myList.value = syncResult.updatedMyList
+                    _favorites.value = syncResult.updatedFavorites
+
+                    // Item 4: Save local data FIRST
+                    saveLocalData()
+                    updateFirebase()
+
+                    // ONLY AFTER saveLocalData(), mark processed timestamps in storage
+                    for ((key, timestamp) in syncResult.processedKeysToSave) {
+                        playSyncStorage.putLong(key, timestamp)
+                    }
+
+                    if (syncResult.queuedTraktItems.isNotEmpty()) {
+                        enqueueTraktSyncBatch(syncResult.queuedTraktItems)
+                    }
+
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.play_sync_toast, syncResult.newlyMarkedCount),
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    companion object {
+        private val syncMutex = Mutex()
     }
 }

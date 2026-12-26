@@ -21,6 +21,13 @@
     <string name="detail_add_to_favorite">Add to Favorites</string>
     <string name="detail_in_favorites">In Favorites</string>
     <string name="detail_watch_trailer">Watch Trailer</string>
+    <string name="detail_watch_on_play">Watch in Play</string>
+    <string name="play_not_installed">Play is not installed</string>
+    <string name="play_sync_toast">%d items marked as watched from Play</string>
+    <string name="play_favorites_sync_toast">%d favorites added from Play</string>
+    <string name="discover_continue_in_play">Continue in Play</string>
+    <string name="play_progress_movie">%1$d%%</string>
+    <string name="play_progress_episode">S%1$d E%2$d · %3$d%%</string>
     <string name="detail_release_date">🎬 Release Date: %1$s</string>
     <string name="detail_score">Average Score: %1$s</string>
 
@@ -354,4 +361,24 @@
     <string name="update_err_no_apk">New %1$s version found, but no APK download link was found.</string>
     <string name="update_err_check_failed">Could not check for updates. Please check your internet connection.</string>
     <string name="stats_missing_movie_runtime">%1$d movies missing duration info</string>
+    <!-- Trakt Auto Push & Sync Status -->
+    <string name="settings_trakt_auto_push">Auto-push to Trakt</string>
+    <string name="settings_trakt_pending">Pending: %1$d</string>
+    <string name="settings_trakt_last_sync_success">Last synced: %1$s</string>
+    <string name="settings_trakt_never_synced">None yet</string>
+    <string name="settings_trakt_last_status">Last status: %1$s</string>
+    <string name="settings_trakt_last_action">Last action: %1$s</string>
+    <string name="settings_trakt_sync_now">Sync Now</string>
+
+    <string name="settings_trakt_status_ok">OK</string>
+    <string name="settings_trakt_status_not_connected">Not Connected</string>
+    <string name="settings_trakt_status_auto_push_off">Auto-Push Off</string>
+    <string name="settings_trakt_auth_expired">Session Expired</string>
+    <string name="settings_trakt_no_permission">No Permission</string>
+    <string name="settings_trakt_status_rate_limit">Rate Limit Exceeded</string>
+
+    <string name="settings_trakt_enqueue_queued">Queued</string>
+    <string name="settings_trakt_enqueue_skipped_not_connected">Skipped (Not Connected)</string>
+    <string name="settings_trakt_enqueue_skipped_auto_push_off">Skipped (Auto-Push Off)</string>
+    <string name="settings_trakt_enqueue_skipped_already_pushed">Skipped (Already Pushed)</string>
 </resources>

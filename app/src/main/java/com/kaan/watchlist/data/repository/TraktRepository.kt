@@ -22,6 +22,8 @@ import com.kaan.watchlist.data.api.DeviceCodeResponse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 
 data class ImportResult(
     val itemsAdded: Int,
@@ -39,7 +41,7 @@ class TraktRepository(private val context: Context, private val mediaRepository:
 
     private val tokenMutex = Mutex()
 
-    private val traktApi: TraktApi by lazy {
+    internal val traktApi: TraktApi by lazy {
         val logging = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
         }
@@ -78,6 +80,30 @@ class TraktRepository(private val context: Context, private val mediaRepository:
         return getAccessToken() != null
     }
 
+    fun isAutoPushEnabled(): Boolean = prefs.getBoolean("trakt_auto_push", false)
+
+    fun setAutoPush(enabled: Boolean) {
+        prefs.edit().putBoolean("trakt_auto_push", enabled).apply()
+    }
+
+    fun getLastSyncSuccessAt(): Long = prefs.getLong("last_sync_success_at", 0L)
+
+    fun setLastSyncSuccessAt(timeMs: Long) {
+        prefs.edit().putLong("last_sync_success_at", timeMs).apply()
+    }
+
+    fun getLastSyncStatus(): String? = prefs.getString("last_sync_status", null)
+
+    fun setLastSyncStatus(status: String) {
+        prefs.edit().putString("last_sync_status", status).apply()
+    }
+
+    fun getLastEnqueueStatus(): String? = prefs.getString("last_enqueue_status", null)
+
+    fun setLastEnqueueStatus(status: String) {
+        prefs.edit().putString("last_enqueue_status", status).apply()
+    }
+
     private fun getAccessToken(): String? = prefs.getString("access_token", null)
     private fun getRefreshToken(): String? = prefs.getString("refresh_token", null)
     private fun getExpiresAt(): Long = prefs.getLong("expires_at", 0)
@@ -92,6 +118,10 @@ class TraktRepository(private val context: Context, private val mediaRepository:
 
     fun disconnect() {
         prefs.edit().clear().apply()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            TraktSyncQueue.clear(context)
+            TraktPushedStore.clear(context)
+        }
     }
 
     suspend fun startDeviceAuth(): DeviceCodeResponse? {
@@ -229,9 +259,12 @@ class TraktRepository(private val context: Context, private val mediaRepository:
         sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
         fun parseDate(dateStr: String?): Long? = try { dateStr?.let { sdf.parse(it)?.time } } catch (e: Exception) { null }
 
+        val pushedKeys = mutableListOf<String>()
+
         watchedMovies.forEach { item: com.kaan.watchlist.data.api.TraktWatchedMovie ->
             val tmdbId = item.movie.ids.tmdb?.toInt()
             if (tmdbId == null) { unmatchedCount++; return@forEach }
+            pushedKeys.add(TraktPushedStore.movieKey(tmdbId))
             val builder = getOrPut(com.kaan.watchlist.domain.model.MediaType.MOVIE, tmdbId, item.movie.title, item.movie.year)
             builder.isWatched = true
             builder.watchedAt = parseDate(item.last_watched_at)
@@ -248,6 +281,7 @@ class TraktRepository(private val context: Context, private val mediaRepository:
             
             item.seasons?.forEach { season: com.kaan.watchlist.data.api.TraktWatchedSeason ->
                 season.episodes?.forEach { episode: com.kaan.watchlist.data.api.TraktWatchedEpisode ->
+                    pushedKeys.add(TraktPushedStore.episodeKey(tmdbId, season.number, episode.number))
                     val epTime = parseDate(episode.last_watched_at) ?: System.currentTimeMillis()
                     builder.watchedEpisodes["S${season.number}_E${episode.number}"] = epTime
                     totalEpisodesAdded++
@@ -263,6 +297,10 @@ class TraktRepository(private val context: Context, private val mediaRepository:
                 builder.lastWatchedSeason = lastS
                 builder.lastWatchedEpisode = lastE
             }
+        }
+
+        if (pushedKeys.isNotEmpty()) {
+            TraktPushedStore.markPushed(context, pushedKeys)
         }
 
         watchlistMovies.forEach { item: com.kaan.watchlist.data.api.TraktWatchlistMovie ->
