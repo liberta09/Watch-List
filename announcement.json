@@ -1,10 +1,10 @@
 {
   "enabled": true,
-  "id": "announcement_008",
-  "title": "🌍 Watch List 1.1.20",
-  "message": "Artık Watch List İngilizce de konuşuyor! Ayarlar > Dil bölümünden Türkçe veya English seçebilirsin.",
+  "id": "announcement_009",
+  "title": "Watch List 1.1.26",
+  "message": "Yeni: \"Play'de İzle\" düğmesi, Play'de izlediklerinin ve favorilerinin Watch List'e aktarılması ve \"Play'de devam et\" sırası. Bu özellikler Play 1.4.3 gerektirir (Play > Ayarlar'da Watch List profili seçili olmalı).",
   "buttonText": "Harika!",
-  "titleEn": "🌍 Watch List 1.1.20",
-  "messageEn": "Watch List now speaks English! Choose Turkish or English in Settings > Language.",
+  "titleEn": "Watch List 1.1.26",
+  "messageEn": "New: a \"Watch in Play\" button, your Play watched titles and favorites carried over to Watch List, and a \"Continue in Play\" row. These features need Play 1.4.3 (pick the Watch List profile in Play > Settings).",
   "buttonTextEn": "Great!"
 }
