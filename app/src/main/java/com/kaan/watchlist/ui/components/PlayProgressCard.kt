@@ -16,21 +16,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kaan.watchlist.ui.theme.Shapes
-import com.kaan.watchlist.ui.theme.TextMuted
 import com.kaan.watchlist.ui.theme.TextPrimary
+import com.kaan.watchlist.ui.theme.TextSecondary
 import com.kaan.watchlist.util.PlayProgressItem
 import com.kaan.watchlist.util.UiText
 
 /** "Play'de devam et" kartı: geniş görsel + ilerleme çizgisi, ad, kalan süre (dizide sezon/bölüm). */
 @Composable
-fun PlayProgressCard(item: PlayProgressItem, backdropPath: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.width(214.dp).tvFocusable(shape = Shapes.wideCard, onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().height(120.dp).clip(Shapes.wideCard)) {
+fun PlayProgressCard(item: PlayProgressItem, backdropPath: String?, onClick: () -> Unit, modifier: Modifier = Modifier, large: Boolean = false) {
+    Column(modifier = modifier.width(if (large) 272.dp else 214.dp).tvFocusable(shape = Shapes.wideCard, onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().height(if (large) 153.dp else 120.dp).clip(Shapes.wideCard)) {
             Artwork(UiText.backdropUrl(backdropPath) ?: item.posterUrl, item.title, Modifier.fillMaxSize(), Shapes.wideCard)
             ProgressLine(item.percent / 100f, Modifier.align(Alignment.BottomCenter), minShown = 0.08f)
         }
         Spacer(Modifier.height(8.dp))
         Text(item.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(UiText.playProgress(item, withType = true), style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(UiText.playProgress(item, withType = true), style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -5,18 +5,20 @@ import android.content.Intent
 import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -27,35 +29,38 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.focusGroup
-import com.kaan.watchlist.ui.components.leaveWithDpad
-import com.kaan.watchlist.ui.components.rememberIsTv
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -70,7 +75,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.kaan.watchlist.R
@@ -83,9 +90,7 @@ import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.NextEpisode
 import com.kaan.watchlist.domain.model.NextEpisodeRules
 import com.kaan.watchlist.navigation.Screen
-import com.kaan.watchlist.ui.components.scrollWithDpad
-import com.kaan.watchlist.ui.components.scrolledPastTop
-import com.kaan.watchlist.ui.components.StatusBarShade
+import com.kaan.watchlist.ui.components.Backdrop
 import com.kaan.watchlist.ui.components.CheckMark
 import com.kaan.watchlist.ui.components.DialogText
 import com.kaan.watchlist.ui.components.MediaCard
@@ -99,31 +104,45 @@ import com.kaan.watchlist.ui.components.RoundIconButton
 import com.kaan.watchlist.ui.components.SecondaryButton
 import com.kaan.watchlist.ui.components.SectionTitle
 import com.kaan.watchlist.ui.components.SkeletonBox
+import com.kaan.watchlist.ui.components.StatusBarShade
 import com.kaan.watchlist.ui.components.TextAction
+import com.kaan.watchlist.ui.components.WindowSize
 import com.kaan.watchlist.ui.components.WlDialog
 import com.kaan.watchlist.ui.components.WlIcon
 import com.kaan.watchlist.ui.components.WlSheet
 import com.kaan.watchlist.ui.components.WlTextField
 import com.kaan.watchlist.ui.components.heroScrim
+import com.kaan.watchlist.ui.components.leaveWithDpad
+import com.kaan.watchlist.ui.components.rememberIsTv
+import com.kaan.watchlist.ui.components.rememberWindowSize
+import com.kaan.watchlist.ui.components.scrim
+import com.kaan.watchlist.ui.components.scrollWithDpad
+import com.kaan.watchlist.ui.components.scrolledPastTop
+import com.kaan.watchlist.ui.components.sideScrim
 import com.kaan.watchlist.ui.components.skeletonColor
 import com.kaan.watchlist.ui.components.tvFocusable
+import com.kaan.watchlist.ui.components.wideTitle
 import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.AppBackground
+import com.kaan.watchlist.ui.theme.DetailPanel
+import com.kaan.watchlist.ui.theme.EpisodeTrack
 import com.kaan.watchlist.ui.theme.ErrorText
 import com.kaan.watchlist.ui.theme.Hairline
 import com.kaan.watchlist.ui.theme.OnButtonLight
 import com.kaan.watchlist.ui.theme.OverlayRound
-import com.kaan.watchlist.ui.theme.ScreenPadding
 import com.kaan.watchlist.ui.theme.SelectedSurface
 import com.kaan.watchlist.ui.theme.Shapes
 import com.kaan.watchlist.ui.theme.TextMuted
+import com.kaan.watchlist.ui.theme.TextOnImage
 import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.ui.theme.TextSecondary
+import com.kaan.watchlist.ui.theme.TextSoft
 import com.kaan.watchlist.ui.theme.WarmAccent
 import com.kaan.watchlist.util.DateUtils
 import com.kaan.watchlist.util.PlayLink
 import com.kaan.watchlist.util.UiText
 import com.kaan.watchlist.viewmodel.MediaViewModel
+import kotlinx.coroutines.flow.first
 
 private const val NOTE_LIMIT = 500
 private val ContentWidth = 800.dp
@@ -138,6 +157,7 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
     val message by viewModel.message.collectAsState()
     val listState = rememberLazyListState()
     val back: () -> Unit = { navController.popBackStack() }
+    val window = rememberWindowSize()
     val isTv = rememberIsTv()
     val contentFocus = remember { FocusRequester() }
     val undoFocus = remember { FocusRequester() }
@@ -182,7 +202,13 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
             description = stringResource(R.string.general_back),
             onClick = back,
             background = OverlayRound,
-            modifier = Modifier.statusBarsPadding().padding(start = 14.dp, top = 6.dp)
+            modifier = Modifier.statusBarsPadding().padding(start = if (window.isPhone) 12.dp else window.side - 2.dp, top = if (window.isPhone || window.isShort) 6.dp else 12.dp)
+                // Düğme içeriğin üstünde yüzer; yön araması altındaki sayfayı kendiliğinden bulamıyor.
+                .onPreviewKeyEvent { event ->
+                    if (event.key != Key.DirectionDown && event.key != Key.DirectionRight) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) runCatching { contentFocus.requestFocus() }
+                    true
+                }
         )
         MessageBar(
             message = message,
@@ -245,92 +271,121 @@ private fun DetailContent(
     RequestTvFocus(playFocus, media.id to media.type)
 
     val addedText = stringResource(R.string.msg_added_to_list, media.title)
+    val window = rememberWindowSize()
 
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().scrollWithDpad(listState), contentPadding = PaddingValues(bottom = 60.dp)) {
-        item(key = "head") {
-            DetailHead(media, onRate = { showRating = true })
-        }
-
-        item(key = "actions") {
-            Centered {
-                // Bağlantı koşulu eskisiyle aynı; dizide emin olunan sıradaki bölüm varsa o açılır.
-                val playUrl = next?.let { PlayLink.build(media.type, media.id, it.season, it.episode) } ?: PlayLink.build(media.type, media.id)
-                if (playUrl != null) {
-                    PrimaryButton(
-                        text = next?.let { stringResource(R.string.detail_watch_on_play_episode, it.season, it.episode) }
-                            ?: stringResource(R.string.detail_watch_on_play),
-                        onClick = { PlayLink.open(context, playUrl) },
-                        icon = R.drawable.ic_wl_play,
-                        minHeight = 52.dp,
-                        focusRequester = playFocus,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(12.dp))
+    val actions: @Composable (Modifier) -> Unit = { modifier ->
+        Row(modifier) {
+            ActionIcon(
+                icon = if (media.isInList) R.drawable.ic_wl_bookmark_fill else R.drawable.ic_wl_plus,
+                text = stringResource(if (media.isInList) R.string.detail_in_list else R.string.detail_add),
+                active = media.isInList,
+                modifier = Modifier.weight(1f)
+            ) { if (media.isInList) viewModel.toggleList(media) else showAddDialog = true }
+            ActionIcon(
+                icon = if (media.isFavorite) R.drawable.ic_wl_heart_fill else R.drawable.ic_wl_heart,
+                text = stringResource(R.string.detail_favorite),
+                active = media.isFavorite,
+                modifier = Modifier.weight(1f)
+            ) { viewModel.toggleFavorite(media) }
+            media.videoKey?.let { key ->
+                ActionIcon(R.drawable.ic_wl_trailer, stringResource(R.string.detail_trailer), false, Modifier.weight(1f)) {
+                    navController.navigate(Screen.Trailer.createRoute(key))
                 }
-                Row(Modifier.fillMaxWidth()) {
-                    ActionIcon(
-                        icon = if (media.isInList) R.drawable.ic_wl_bookmark_fill else R.drawable.ic_wl_plus,
-                        text = stringResource(if (media.isInList) R.string.detail_in_list else R.string.detail_add),
-                        active = media.isInList,
-                        modifier = Modifier.weight(1f)
-                    ) { if (media.isInList) viewModel.toggleList(media) else showAddDialog = true }
-                    ActionIcon(
-                        icon = if (media.isFavorite) R.drawable.ic_wl_heart_fill else R.drawable.ic_wl_heart,
-                        text = stringResource(R.string.detail_favorite),
-                        active = media.isFavorite,
-                        modifier = Modifier.weight(1f)
-                    ) { viewModel.toggleFavorite(media) }
-                    media.videoKey?.let { key ->
-                        ActionIcon(R.drawable.ic_wl_trailer, stringResource(R.string.detail_trailer), false, Modifier.weight(1f)) {
-                            navController.navigate(Screen.Trailer.createRoute(key))
-                        }
-                    }
-                    ActionIcon(
-                        icon = if (currentNote != null) R.drawable.ic_wl_pencil_fill else R.drawable.ic_wl_pencil,
-                        text = stringResource(R.string.detail_note),
-                        active = currentNote != null,
-                        modifier = Modifier.weight(1f)
-                    ) { showNote = true }
-                }
-                Spacer(Modifier.height(16.dp))
-                Overview(media)
-                Spacer(Modifier.height(28.dp))
             }
+            ActionIcon(
+                icon = if (currentNote != null) R.drawable.ic_wl_pencil_fill else R.drawable.ic_wl_pencil,
+                text = stringResource(R.string.detail_note),
+                active = currentNote != null,
+                modifier = Modifier.weight(1f)
+            ) { showNote = true }
         }
-
-        if (media.type == MediaType.TV) {
-            val loaded = seasonDetails.takeIf { currentSeasonKey == "${media.id}_$season" }
-            episodeItems(
-                media = media,
-                season = season,
-                details = loaded,
-                failed = seasonError && nextReady,
-                onRetry = { viewModel.loadTvSeasonDetails(media.id, season) },
-                onPickSeason = { showSeasons = true },
-                onToggleEpisode = { ep, watched -> viewModel.setEpisodeWatched(media, season, ep, watched) },
-                onToggleSeason = { count, watched -> viewModel.setSeasonWatched(media, season, count, watched) }
+    }
+    // Bağlantı koşulu eskisiyle aynı; dizide emin olunan sıradaki bölüm varsa o açılır.
+    val playUrl = next?.let { PlayLink.build(media.type, media.id, it.season, it.episode) } ?: PlayLink.build(media.type, media.id)
+    val playButton: @Composable (Modifier) -> Unit = { modifier ->
+        if (playUrl != null) {
+            PrimaryButton(
+                text = next?.let { stringResource(R.string.detail_watch_on_play_episode, it.season, it.episode) }
+                    ?: stringResource(R.string.detail_watch_on_play),
+                onClick = { PlayLink.open(context, playUrl) },
+                icon = R.drawable.ic_wl_play,
+                minHeight = 52.dp,
+                focusRequester = playFocus,
+                modifier = modifier
             )
         }
+    }
+    val episodes: LazyListScope.(Frame) -> Unit = { frame ->
+        episodeItems(
+            media = media,
+            season = season,
+            details = seasonDetails.takeIf { currentSeasonKey == "${media.id}_$season" },
+            failed = seasonError && nextReady,
+            frame = frame,
+            onRetry = { viewModel.loadTvSeasonDetails(media.id, season) },
+            onPickSeason = { showSeasons = true },
+            onToggleEpisode = { ep, watched -> viewModel.setEpisodeWatched(media, season, ep, watched) },
+            onToggleSeason = { count, watched -> viewModel.setSeasonWatched(media, season, count, watched) }
+        )
+    }
+    val people: @Composable () -> Unit = {
+        if (!media.director.isNullOrBlank()) InfoBlock(stringResource(R.string.director), media.director)
+        if (media.cast.isNotEmpty()) InfoBlock(stringResource(R.string.cast), media.cast.joinToString(", "))
+    }
+    val hasPeople = !media.director.isNullOrBlank() || media.cast.isNotEmpty()
 
-        item(key = "providers") { Centered { WatchProviders(watchProviders) } }
-
-        if (!media.director.isNullOrBlank() || media.cast.isNotEmpty()) {
-            item(key = "people") {
-                Centered {
-                    if (!media.director.isNullOrBlank()) InfoBlock(stringResource(R.string.director), media.director)
-                    if (media.cast.isNotEmpty()) InfoBlock(stringResource(R.string.cast), media.cast.joinToString(", "))
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().scrollWithDpad(listState), contentPadding = PaddingValues(bottom = 60.dp)) {
+        if (window.isWide) {
+            item(key = "head") {
+                WideHead(
+                    media = media, window = window, onRate = { showRating = true }, playButton = playButton, hasPlay = playUrl != null, actions = actions,
+                    panel = {
+                        if (media.type == MediaType.TV) {
+                            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp)) { episodes(PanelFrame) }
+                        } else {
+                            Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 24.dp)) {
+                                WatchProviders(watchProviders)
+                                people()
+                            }
+                        }
+                    }
+                )
+            }
+            if (media.type == MediaType.TV) {
+                item(key = "info") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = window.side), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+                        Column(Modifier.weight(1f)) { WatchProviders(watchProviders) }
+                        if (hasPeople) Column(Modifier.weight(1f)) { people() }
+                    }
                 }
             }
+        } else {
+            item(key = "head") { DetailHead(media, onRate = { showRating = true }) }
+            item(key = "actions") {
+                Centered {
+                    playButton(Modifier.fillMaxWidth())
+                    if (playUrl != null) Spacer(Modifier.height(12.dp))
+                    actions(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(16.dp))
+                    Overview(media)
+                    Spacer(Modifier.height(28.dp))
+                }
+            }
+            if (media.type == MediaType.TV) episodes(PageFrame)
+            item(key = "providers") { Centered { WatchProviders(watchProviders) } }
+            if (hasPeople) item(key = "people") { Centered { people() } }
         }
 
         if (recommendations.isNotEmpty()) {
             item(key = "similar") {
-                SectionTitle(stringResource(R.string.detail_similar))
-                LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionTitle(stringResource(R.string.detail_similar), side = window.side)
+                LazyRow(contentPadding = PaddingValues(horizontal = window.side), horizontalArrangement = Arrangement.spacedBy(if (window.isPhone) 12.dp else 16.dp)) {
                     items(recommendations) { rec ->
                         val userMedia = viewModel.withUserState(rec, myList, favorites)
                         MediaCard(
                             media = userMedia,
+                            width = if (window.isPhone) 124.dp else 150.dp,
+                            large = !window.isPhone,
                             onClick = { navController.navigate(Screen.Detail.createRoute(userMedia.type, userMedia.id)) },
                             onToggleWatched = { viewModel.toggleWatchedOrAdd(it) },
                             onToggleList = { if (!it.isInList) viewModel.addToList(it, watched = false) else viewModel.toggleList(it) }
@@ -387,11 +442,74 @@ private fun DetailContent(
     }
 }
 
-/** Geniş ekranda okunur genişlikte ortalanan içerik. */
+/** Bölüm listesinin satırlarını saran düzen: sayfada ortalanır, geniş ekrandaki panelde paneli doldurur. */
+private typealias Frame = @Composable (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) -> Unit
+
+private val PageFrame: Frame = { content -> Centered(content) }
+private val PanelFrame: Frame = { content -> Column(Modifier.fillMaxWidth(), content = content) }
+
+/**
+ * Geniş ekranın üst bölümü: solda başlık, puanlar ve düğmeler, sağda panel (dizide bölümler, filmde nerede izlenir
+ * ve oyuncular). Pencereden biraz kısa durur; altında devamı olduğu görünür.
+ */
+@Composable
+private fun WideHead(
+    media: MediaItem,
+    window: WindowSize,
+    onRate: () -> Unit,
+    playButton: @Composable (Modifier) -> Unit,
+    hasPlay: Boolean,
+    actions: @Composable (Modifier) -> Unit,
+    panel: @Composable () -> Unit
+) {
+    val roomy = window.width >= 1100.dp
+    val height = (window.height - 44.dp).coerceIn(460.dp, 900.dp)
+    Box(Modifier.fillMaxWidth()) {
+        Backdrop(
+            media.backdropUrl.ifEmpty { media.posterUrl }, (height - 56.dp).coerceAtMost(620.dp),
+            sideScrim(0f to 0.9f, 0.4f to 0.55f, 0.62f to 0.1f), scrim(0f to 0.3f, 0.4f to 0.1f, 1f to 1f)
+        )
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = window.side, end = window.side, top = if (window.isShort) 8.dp else 28.dp, bottom = 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (roomy) 72.dp else 32.dp)
+        ) {
+            val inner = height - if (window.isShort) 40.dp else 84.dp
+            Column(Modifier.weight(1f).heightIn(min = inner).padding(top = 64.dp, bottom = if (roomy) 16.dp else 0.dp), verticalArrangement = Arrangement.Bottom) {
+                Text(media.title, style = wideTitle(window, media.title, max = 80), color = TextPrimary)
+                Spacer(Modifier.height(8.dp))
+                Text(UiText.detailMeta(media), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp), color = TextOnImage)
+                StatusLine(media)
+                Ratings(media, large = true, onRate)
+                Spacer(Modifier.height(4.dp))
+                Column(Modifier.widthIn(max = 540.dp)) { Overview(media, large = true) }
+                Spacer(Modifier.height(18.dp))
+                if (roomy) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (hasPlay) {
+                            playButton(Modifier.widthIn(min = 230.dp))
+                            Spacer(Modifier.width(20.dp))
+                        }
+                        actions(Modifier.width(320.dp))
+                    }
+                } else {
+                    playButton(Modifier.fillMaxWidth())
+                    if (hasPlay) Spacer(Modifier.height(8.dp))
+                    actions(Modifier.fillMaxWidth())
+                }
+            }
+            Box(
+                Modifier.width(if (roomy) 460.dp else 380.dp).height(inner)
+                    .clip(RoundedCornerShape(24.dp)).background(DetailPanel).padding(horizontal = 24.dp)
+            ) { panel() }
+        }
+    }
+}
+
+/** Okunur genişlikte ortalanan içerik. */
 @Composable
 private fun Centered(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(horizontal = ScreenPadding), content = content)
+        Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(horizontal = rememberWindowSize().side), content = content)
     }
 }
 
@@ -405,43 +523,53 @@ private fun DetailHead(media: MediaItem, onRate: () -> Unit) {
             }
             Box(Modifier.fillMaxSize().background(heroScrim()))
         }
-        Column(Modifier.padding(top = 232.dp)) {
+        Column(Modifier.padding(top = 242.dp)) {
             Centered {
                 Text(media.title, style = MaterialTheme.typography.displaySmall, color = TextPrimary)
                 Spacer(Modifier.height(8.dp))
-                Text(UiText.detailMeta(media), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                Text(UiText.detailMeta(media), style = MaterialTheme.typography.bodyMedium, color = TextSoft)
                 StatusLine(media)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    media.voteAverage?.takeIf { it > 0 }?.let {
-                        Text(ratingText(UiText.rating(it), "TMDB", TextPrimary), style = MaterialTheme.typography.bodyMedium, color = TextMuted)
-                        Spacer(Modifier.width(16.dp))
-                    }
-                    Box(
-                        Modifier
-                            .tvFocusable(shape = Shapes.small, onClick = onRate)
-                            .semantics { role = Role.Button }
-                            .heightIn(min = 44.dp)
-                            .padding(horizontal = 6.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        if (media.userRating != null) {
-                            Text(
-                                ratingText(media.userRating.toString(), stringResource(R.string.detail_your_rating), WarmAccent),
-                                style = MaterialTheme.typography.bodyMedium, color = TextMuted
-                            )
-                        } else {
-                            Text(stringResource(R.string.rate), style = MaterialTheme.typography.labelMedium, color = AccentText)
-                        }
-                    }
-                }
+                Ratings(media, large = false, onRate)
                 Spacer(Modifier.height(6.dp))
             }
         }
     }
 }
 
-private fun ratingText(value: String, label: String, color: androidx.compose.ui.graphics.Color) = buildAnnotatedString {
-    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color)) { append(value) }
+/** TMDB puanı ve kullanıcının puanı; kendi puanına basınca puan penceresi açılır. */
+@Composable
+private fun Ratings(media: MediaItem, large: Boolean, onRate: () -> Unit) {
+    val style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (large) 16.sp else 14.sp)
+    val labelColor = if (large) TextSoft else TextSecondary
+    val valueSize = if (large) 24.sp else 18.sp
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        media.voteAverage?.takeIf { it > 0 }?.let {
+            Text(ratingText(UiText.rating(it), "TMDB", TextPrimary, valueSize), style = style, color = labelColor)
+            Spacer(Modifier.width(if (large) 22.dp else 16.dp))
+        }
+        Box(
+            Modifier
+                .minimumInteractiveComponentSize()
+                .tvFocusable(shape = Shapes.small, onClick = onRate)
+                .semantics { role = Role.Button }
+                .heightIn(min = 44.dp)
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (media.userRating != null) {
+                Text(
+                    ratingText(media.userRating.toString(), stringResource(R.string.detail_your_rating), WarmAccent, valueSize),
+                    style = style, color = labelColor
+                )
+            } else {
+                Text(stringResource(R.string.rate), style = MaterialTheme.typography.labelMedium, color = AccentText)
+            }
+        }
+    }
+}
+
+private fun ratingText(value: String, label: String, color: androidx.compose.ui.graphics.Color, size: TextUnit) = buildAnnotatedString {
+    withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, color = color, fontSize = size)) { append(value) }
     append(" ")
     append(label)
 }
@@ -494,13 +622,13 @@ private fun ActionIcon(@DrawableRes icon: Int, text: String, active: Boolean, mo
 }
 
 @Composable
-private fun Overview(media: MediaItem) {
+private fun Overview(media: MediaItem, large: Boolean = false) {
     var expanded by rememberSaveable(media.id, media.type) { mutableStateOf(false) }
     var overflows by remember(media.id, media.type) { mutableStateOf(false) }
     Text(
         media.overview.ifBlank { stringResource(R.string.detail_no_overview) },
-        style = MaterialTheme.typography.bodyMedium,
-        color = TextSecondary,
+        style = if (large) MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 26.sp) else MaterialTheme.typography.bodyMedium,
+        color = if (large) TextOnImage else TextSoft,
         maxLines = if (expanded) Int.MAX_VALUE else 4,
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow }
@@ -515,6 +643,7 @@ private fun LazyListScope.episodeItems(
     season: Int,
     details: TvSeasonResponseDto?,
     failed: Boolean,
+    frame: Frame,
     onRetry: () -> Unit,
     onPickSeason: () -> Unit,
     onToggleEpisode: (Int, Boolean) -> Unit,
@@ -524,11 +653,12 @@ private fun LazyListScope.episodeItems(
     val isWatched = { ep: EpisodeDto -> "S${season}_E${ep.episodeNumber}" in media.watchedEpisodes }
 
     item(key = "episodes_head") {
-        Centered {
+        frame {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.detail_episodes), style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f))
                 Row(
                     Modifier
+                        .minimumInteractiveComponentSize()
                         .tvFocusable(shape = Shapes.small, onClick = onPickSeason)
                         .semantics { role = Role.DropdownList }
                         .heightIn(min = 44.dp)
@@ -543,7 +673,7 @@ private fun LazyListScope.episodeItems(
             if (episodes.isNotEmpty()) {
                 val watchedInSeason = episodes.count(isWatched)
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ProgressLine(watchedInSeason.toFloat() / episodes.size, Modifier.weight(1f).clip(Shapes.small).background(SelectedSurface))
+                    ProgressLine(watchedInSeason.toFloat() / episodes.size, Modifier.weight(1f).clip(Shapes.small), track = EpisodeTrack)
                     Spacer(Modifier.width(12.dp))
                     Text(stringResource(R.string.detail_season_progress, watchedInSeason, episodes.size), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
@@ -566,7 +696,7 @@ private fun LazyListScope.episodeItems(
 
     if (details == null) {
         item(key = "episodes_loading") {
-            Centered {
+            frame {
                 if (failed) {
                     DialogText(stringResource(R.string.detail_episodes_failed))
                     TextAction(stringResource(R.string.general_retry), onRetry)
@@ -578,7 +708,7 @@ private fun LazyListScope.episodeItems(
         }
     }
     items(episodes) { ep ->
-        Centered { EpisodeRow(media, season, ep, isWatched(ep)) { onToggleEpisode(ep.episodeNumber ?: 1, !isWatched(ep)) } }
+        frame { EpisodeRow(media, season, ep, isWatched(ep)) { onToggleEpisode(ep.episodeNumber ?: 1, !isWatched(ep)) } }
     }
     item(key = "episodes_end") { Spacer(Modifier.height(28.dp)) }
 }
@@ -657,6 +787,7 @@ private fun ProviderRow(title: String, items: List<WatchProviderItemDto>, link: 
                 contentDescription = item.providerName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .size(44.dp)
                     .tvFocusable(shape = Shapes.chip, onClick = {
                         if (!link.isNullOrBlank()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
@@ -765,16 +896,25 @@ private fun NoteSheet(note: String?, onDismiss: () -> Unit, onSave: (String) -> 
 @Composable
 private fun DetailSkeleton() {
     val color = skeletonColor()
-    Column(Modifier.fillMaxSize()) {
-        Spacer(Modifier.height(240.dp))
-        Centered {
-            SkeletonBox(color, Modifier.width(240.dp).height(38.dp))
-            Spacer(Modifier.height(12.dp))
-            SkeletonBox(color, Modifier.width(180.dp).height(16.dp))
-            Spacer(Modifier.height(24.dp))
-            SkeletonBox(color, Modifier.fillMaxWidth().height(52.dp))
-            Spacer(Modifier.height(24.dp))
-            repeat(4) { SkeletonBox(color, Modifier.padding(vertical = 5.dp).fillMaxWidth().height(14.dp)) }
+    val window = rememberWindowSize()
+    val lines: @Composable () -> Unit = {
+        SkeletonBox(color, Modifier.width(240.dp).height(38.dp))
+        Spacer(Modifier.height(12.dp))
+        SkeletonBox(color, Modifier.width(180.dp).height(16.dp))
+        Spacer(Modifier.height(24.dp))
+        SkeletonBox(color, Modifier.fillMaxWidth().height(52.dp))
+        Spacer(Modifier.height(24.dp))
+        repeat(4) { SkeletonBox(color, Modifier.padding(vertical = 5.dp).fillMaxWidth().height(14.dp)) }
+    }
+    if (window.isWide) {
+        Row(Modifier.fillMaxSize().padding(horizontal = window.side, vertical = 40.dp), horizontalArrangement = Arrangement.spacedBy(56.dp)) {
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) { lines() }
+            SkeletonBox(color, Modifier.weight(0.8f).fillMaxHeight())
+        }
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.height(240.dp))
+            Centered { lines() }
         }
     }
 }

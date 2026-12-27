@@ -2,6 +2,7 @@ package com.kaan.watchlist.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -34,21 +34,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kaan.watchlist.R
 import com.kaan.watchlist.ui.components.PosterCollage
 import com.kaan.watchlist.ui.components.WlIcon
+import com.kaan.watchlist.ui.components.rememberWindowSize
 import com.kaan.watchlist.ui.theme.AppBackground
 import com.kaan.watchlist.ui.theme.OutlineColor
 import com.kaan.watchlist.ui.theme.Shapes
 import com.kaan.watchlist.ui.theme.SurfaceColor
 import com.kaan.watchlist.ui.theme.TextPrimary
-import com.kaan.watchlist.ui.theme.TextSecondary
+import com.kaan.watchlist.ui.theme.TextSoft
 import com.kaan.watchlist.ui.theme.WarmAccent
 import com.kaan.watchlist.viewmodel.MediaViewModel
+import kotlinx.coroutines.flow.first
 
 /**
- * Giriş ve kayıt ekranının ortak düzeni: üstte (geniş ekranda solda) afişler, altında form. Klavye açılınca afişler
- * çekilir, form bütün alanı kullanır. Afişler ana sayfa verisinden gelir; form onları beklemez.
+ * Giriş ve kayıt ekranının ortak düzeni: telefonda üstte afişler, altta form; geniş ekranda form solda, afişler sağda.
+ * Telefonda klavye açılınca afişler çekilir. Afişler ana sayfa verisinden gelir; form onları beklemez.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -61,26 +64,25 @@ fun AuthLayout(viewModel: MediaViewModel, form: @Composable ColumnScope.() -> Un
     }
     val imeVisible = WindowInsets.isImeVisible
 
+    val window = rememberWindowSize()
+
     BoxWithConstraints(Modifier.fillMaxSize().background(AppBackground)) {
-        val screenHeight = maxHeight
-        if (maxWidth > maxHeight && maxWidth >= 720.dp) {
-            Row(Modifier.fillMaxSize()) {
-                PosterCollage(posters, Modifier.weight(1f).fillMaxHeight())
-                Box(Modifier.weight(1f).fillMaxHeight().systemBarsPadding().imePadding(), contentAlignment = Alignment.Center) {
-                    Column(
-                        Modifier.widthIn(max = 440.dp).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
-                        content = form
-                    )
-                }
+        if (!window.isPhone) {
+            PosterCollage(posters, wide = true, Modifier.fillMaxSize())
+            Box(
+                Modifier.fillMaxHeight().systemBarsPadding().imePadding()
+                    .padding(start = if (window.width >= 1100.dp) 88.dp else window.side),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Column(Modifier.width(if (window.isWide) 400.dp else 340.dp).verticalScroll(rememberScrollState()).padding(vertical = 20.dp), content = form)
             }
         } else {
-            if (!imeVisible) PosterCollage(posters, Modifier.fillMaxWidth().height(screenHeight * 0.49f))
-            Column(
-                modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Spacer(Modifier.height(if (imeVisible) 16.dp else (screenHeight * 0.46f).coerceAtMost(screenHeight - 460.dp).coerceAtLeast(64.dp)))
-                Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), content = form)
+            if (!imeVisible) PosterCollage(posters, wide = false, Modifier.fillMaxSize())
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding(), verticalArrangement = Arrangement.Bottom) {
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+                    content = form
+                )
             }
         }
     }
@@ -110,8 +112,10 @@ fun GuestNote(viewModel: MediaViewModel) {
 
 @Composable
 fun AuthTitle(title: String, subtitle: String) {
-    Text(title, style = MaterialTheme.typography.displayLarge, color = TextPrimary)
-    Spacer(Modifier.height(4.dp))
-    Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-    Spacer(Modifier.height(22.dp))
+    val window = rememberWindowSize()
+    val large = window.isWide && !window.isShort
+    Text(title, style = MaterialTheme.typography.displayLarge.copy(fontSize = if (large) 56.sp else 42.sp, lineHeight = if (large) 60.sp else 46.sp), color = TextPrimary)
+    Spacer(Modifier.height(6.dp))
+    Text(subtitle, style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 22.sp), color = TextSoft)
+    Spacer(Modifier.height(24.dp))
 }

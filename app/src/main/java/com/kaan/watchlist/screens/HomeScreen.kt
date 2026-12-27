@@ -183,6 +183,12 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
                 selectedRoute = currentRoute,
                 onSelect = { openTab(it.route) },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = navigationBar + 20.dp)
+                    // Menü içeriğin üstünde yüzer; yön araması altındaki sayfayı kendiliğinden bulamıyor.
+                    .onPreviewKeyEvent { event ->
+                        if (event.key != Key.DirectionUp) return@onPreviewKeyEvent false
+                        if (event.type == KeyEventType.KeyDown) runCatching { contentFocus.requestFocus() }
+                        true
+                    }
             )
         } else {
             SideMenu(
