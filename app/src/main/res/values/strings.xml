@@ -212,23 +212,23 @@
     <!-- Widget -->
     <string name="widget_empty_upcoming">Bu hafta takip ettiğin bir şey yok</string>
     <string name="widget_empty_continue">Henüz bölüm işaretlemedin</string>
-    <string name="widget_this_week">📅 Bu Hafta</string>
-    <string name="widget_continue_watching">▶️ Kaldığın Yer</string>
+    <string name="widget_this_week">Bu Hafta</string>
+    <string name="widget_continue_watching">Kaldığın Yer</string>
 
     <!-- Notifications -->
     <string name="notification_test_body">Bildirimler başarıyla çalışıyor.</string>
     <string name="update_download_completed">İndirme tamamlandı</string>
     <string name="update_ready_to_install">Güncelleme dosyası hazır. Kuruluma geçiliyor...</string>
 
-    <string name="notify_new_season_today">🎉 Yeni sezon bugün başlıyor</string>
-    <string name="notify_new_season_started">🎉 Yeni sezon başladı</string>
+    <string name="notify_new_season_today">Yeni sezon bugün başlıyor</string>
+    <string name="notify_new_season_started">Yeni sezon başladı</string>
     <string name="notify_new_season_body">%1$s · %2$d. Sezon</string>
-    <string name="notify_new_episode_today">📺 Bugün yeni bölüm</string>
-    <string name="notify_new_episode_started">📺 Yeni bölüm çıktı</string>
+    <string name="notify_new_episode_today">Bugün yeni bölüm</string>
+    <string name="notify_new_episode_started">Yeni bölüm çıktı</string>
     <string name="notify_new_episode_body">%1$s · S%2$d B%3$d</string>
-    <string name="notify_new_season_7days">📅 Yeni sezon 1 hafta sonra</string>
+    <string name="notify_new_season_7days">Yeni sezon 1 hafta sonra</string>
     <string name="notify_new_season_7days_body">%1$s · %2$d. Sezon · %3$s</string>
-    <string name="notify_movie_today">🎬 Bugün vizyonda</string>
+    <string name="notify_movie_today">Bugün vizyonda</string>
     <!-- Media Card -->
     <string name="card_new">Yeni</string>
     <string name="card_no_description">Açıklama bulunmuyor.</string>

@@ -212,23 +212,23 @@
     <!-- Widget -->
     <string name="widget_empty_upcoming">Nothing upcoming this week</string>
     <string name="widget_empty_continue">You haven\'t marked any episodes</string>
-    <string name="widget_this_week">📅 This Week</string>
-    <string name="widget_continue_watching">▶️ Continue Watching</string>
+    <string name="widget_this_week">This Week</string>
+    <string name="widget_continue_watching">Continue Watching</string>
 
     <!-- Notifications -->
     <string name="notification_test_body">Notifications are working successfully.</string>
     <string name="update_download_completed">Download completed</string>
     <string name="update_ready_to_install">Update file is ready. Starting installation...</string>
 
-    <string name="notify_new_season_today">🎉 New season starts today</string>
-    <string name="notify_new_season_started">🎉 New season has started</string>
+    <string name="notify_new_season_today">New season starts today</string>
+    <string name="notify_new_season_started">New season has started</string>
     <string name="notify_new_season_body">%1$s · Season %2$d</string>
-    <string name="notify_new_episode_today">📺 New episode today</string>
-    <string name="notify_new_episode_started">📺 New episode is out</string>
+    <string name="notify_new_episode_today">New episode today</string>
+    <string name="notify_new_episode_started">New episode is out</string>
     <string name="notify_new_episode_body">%1$s · S%2$d E%3$d</string>
-    <string name="notify_new_season_7days">📅 New season in 1 week</string>
+    <string name="notify_new_season_7days">New season in 1 week</string>
     <string name="notify_new_season_7days_body">%1$s · Season %2$d · %3$s</string>
-    <string name="notify_movie_today">🎬 Out today</string>
+    <string name="notify_movie_today">Out today</string>
     <!-- Media Card -->
     <string name="card_new">New</string>
     <string name="card_no_description">No description available.</string>
