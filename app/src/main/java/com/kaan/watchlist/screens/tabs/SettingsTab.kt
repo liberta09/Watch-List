@@ -60,7 +60,9 @@ import androidx.core.os.LocaleListCompat
 import com.kaan.watchlist.BuildConfig
 import com.kaan.watchlist.R
 import com.kaan.watchlist.data.repository.UpdateStatus
+import com.kaan.watchlist.domain.model.OpenShareResult
 import com.kaan.watchlist.domain.model.ShareFilter
+import com.kaan.watchlist.domain.model.ShareResult
 import com.kaan.watchlist.domain.model.SharedListInfo
 import com.kaan.watchlist.ui.components.DialogButtons
 import com.kaan.watchlist.ui.components.DialogText
@@ -411,11 +413,12 @@ private fun ShareDialog(viewModel: MediaViewModel, onClose: () -> Unit) {
                 confirmEnabled = !loading,
                 onConfirm = {
                     loading = true
-                    viewModel.shareList(title, filter) { code ->
+                    viewModel.shareList(title, filter) { result ->
                         loading = false
-                        onClose()
-                        if (code != null) sendShareCode(context, code)
-                        else Toast.makeText(context, context.getString(R.string.toast_share_list_failed), Toast.LENGTH_LONG).show()
+                        when (result) {
+                            is ShareResult.Shared -> { onClose(); sendShareCode(context, result.code) }
+                            is ShareResult.Failed -> Toast.makeText(context, context.getString(result.error.message), Toast.LENGTH_LONG).show()
+                        }
                     }
                 },
                 dismissText = stringResource(R.string.general_cancel),
@@ -454,13 +457,12 @@ private fun OpenCodeDialog(viewModel: MediaViewModel, onOpen: (String) -> Unit, 
                 confirmEnabled = code.length == 8 && !loading,
                 onConfirm = {
                     loading = true
-                    viewModel.fetchSharedList(code) { list ->
+                    viewModel.fetchSharedList(code) { result ->
                         loading = false
-                        if (list != null) {
-                            onClose()
-                            onOpen(code)
-                        } else {
-                            Toast.makeText(context, context.getString(R.string.toast_invalid_share_code), Toast.LENGTH_SHORT).show()
+                        when (result) {
+                            is OpenShareResult.Found -> { onClose(); onOpen(code) }
+                            is OpenShareResult.NotFound -> Toast.makeText(context, context.getString(R.string.toast_invalid_share_code), Toast.LENGTH_SHORT).show()
+                            is OpenShareResult.Failed -> Toast.makeText(context, context.getString(result.error.message), Toast.LENGTH_LONG).show()
                         }
                     }
                 },
@@ -479,7 +481,7 @@ private fun MySharesDialog(viewModel: MediaViewModel, onClose: () -> Unit) {
     var shares by remember { mutableStateOf<List<SharedListInfo>?>(null) }
     val focus = remember { FocusRequester() }
     RequestTvFocus(focus)
-    LaunchedEffect(Unit) { viewModel.getMySharedLists { shares = it } }
+    LaunchedEffect(Unit) { viewModel.getMySharedLists { shares = it.orEmpty() } }
     WlDialog(
         onDismissRequest = onClose,
         title = stringResource(R.string.settings_share_my_shares),
@@ -497,7 +499,7 @@ private fun MySharesDialog(viewModel: MediaViewModel, onClose: () -> Unit) {
                         TextAction(stringResource(R.string.settings_share_btn), { sendShareCode(context, share.code) })
                         TextAction(
                             stringResource(R.string.settings_stop_sharing),
-                            { viewModel.removeSharedList(share.code) { viewModel.getMySharedLists { shares = it } } },
+                            { viewModel.removeSharedList(share.code) { viewModel.getMySharedLists { shares = it.orEmpty() } } },
                             color = ErrorText
                         )
                     }

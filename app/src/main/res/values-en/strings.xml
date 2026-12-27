@@ -106,7 +106,6 @@
     <string name="toast_notification_permission_denied">Notification permission denied.</string>
     <string name="toast_notifications_disabled">Notifications are disabled. Please enable them first.</string>
     <string name="toast_check_started">Check started</string>
-    <string name="toast_share_list_failed">Failed to share list (Only logged in users can share)</string>
     <string name="toast_invalid_share_code">This code is invalid or the share is closed</string>
     <string name="toast_app_up_to_date">App is up to date.</string>
     <string name="toast_login_required">You must sign in.</string>
@@ -425,4 +424,11 @@
     <string name="sort_name_short">Name</string>
     <string name="sort_title">Sort and filter</string>
     <string name="stats_episodes">Episodes</string>
+
+    <!-- 1.2.1 -->
+    <string name="share_err_signed_out">Sign in to your account to share.</string>
+    <string name="share_err_empty">There is nothing to share in this selection.</string>
+    <string name="share_err_denied">Sharing is currently turned off on the server. Your list is fine, please try again later.</string>
+    <string name="share_err_network">Could not reach the server. Check your connection and try again.</string>
+    <string name="share_err_unknown">Sharing could not be completed. Please try again shortly.</string>
 </resources>

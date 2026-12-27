@@ -106,7 +106,6 @@
     <string name="toast_notification_permission_denied">Bildirim izni reddedildi.</string>
     <string name="toast_notifications_disabled">Bildirimler kapalı. Lütfen önce bildirimleri açın.</string>
     <string name="toast_check_started">Kontrol başlatıldı</string>
-    <string name="toast_share_list_failed">Liste paylaşılamadı (Sadece giriş yapan kullanıcılar paylaşabilir)</string>
     <string name="toast_invalid_share_code">Bu kod geçersiz veya paylaşım kapatılmış</string>
     <string name="toast_app_up_to_date">Uygulamanız güncel.</string>
     <string name="toast_login_required">Oturum açmanız gerekiyor.</string>
@@ -424,4 +423,11 @@
     <string name="sort_name_short">Ada göre</string>
     <string name="sort_title">Sırala ve filtrele</string>
     <string name="stats_episodes">Bölüm</string>
+
+    <!-- 1.2.1 -->
+    <string name="share_err_signed_out">Paylaşmak için hesabına giriş yapmalısın.</string>
+    <string name="share_err_empty">Bu seçimde paylaşılacak bir yapım yok.</string>
+    <string name="share_err_denied">Paylaşım şu an sunucuda kapalı. Listende bir sorun yok, daha sonra tekrar dene.</string>
+    <string name="share_err_network">Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.</string>
+    <string name="share_err_unknown">Paylaşım tamamlanamadı. Biraz sonra tekrar dene.</string>
 </resources>

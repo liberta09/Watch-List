@@ -28,6 +28,7 @@ import androidx.navigation.NavController
 import com.kaan.watchlist.R
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.OpenShareResult
 import com.kaan.watchlist.domain.model.SharedList
 import com.kaan.watchlist.domain.model.SharedMediaItem
 import com.kaan.watchlist.domain.model.hasMedia
@@ -61,6 +62,7 @@ fun SharedListScreen(navController: NavController, viewModel: MediaViewModel, co
     val myList by viewModel.myList.collectAsState()
     val favorites by viewModel.favorites.collectAsState()
     var sharedList by remember { mutableStateOf<SharedList?>(null) }
+    var loadError by remember { mutableStateOf(R.string.shared_list_not_found) }
     var loading by remember { mutableStateOf(true) }
     var attempt by remember { mutableStateOf(0) }
     val backFocus = remember { FocusRequester() }
@@ -68,8 +70,9 @@ fun SharedListScreen(navController: NavController, viewModel: MediaViewModel, co
 
     LaunchedEffect(code, attempt) {
         loading = true
-        viewModel.fetchSharedList(code) { list ->
-            sharedList = list
+        viewModel.fetchSharedList(code) { result ->
+            sharedList = (result as? OpenShareResult.Found)?.list
+            loadError = (result as? OpenShareResult.Failed)?.error?.message ?: R.string.shared_list_not_found
             loading = false
         }
     }
@@ -86,7 +89,7 @@ fun SharedListScreen(navController: NavController, viewModel: MediaViewModel, co
         when {
             loading -> SkeletonGrid(Modifier.padding(horizontal = ScreenPadding))
             list == null -> MessagePane(
-                stringResource(R.string.shared_list_not_found),
+                stringResource(loadError),
                 actionText = stringResource(R.string.general_retry),
                 onAction = { attempt++ }
             )

@@ -21,7 +21,14 @@ import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.OpenShareResult
 import com.kaan.watchlist.domain.model.RemovedRecord
+import com.kaan.watchlist.domain.model.ShareError
+import com.kaan.watchlist.domain.model.ShareFilter
+import com.kaan.watchlist.domain.model.ShareResult
+import com.kaan.watchlist.domain.model.SharedList
+import com.kaan.watchlist.domain.model.SharedListInfo
+import com.kaan.watchlist.domain.model.SharedMediaItem
 import com.kaan.watchlist.domain.model.UndoRules
 import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
@@ -1331,23 +1338,44 @@ class MediaRepository(val context: Context) {
         return (1..8).map { chars.random() }.joinToString("")
     }
 
-    fun shareList(title: String, filter: com.kaan.watchlist.domain.model.ShareFilter, onResult: (String?) -> Unit) {
+    /** Sunucu yanıt vermezse (internet yok) istek sonsuza dek beklemesin; [onResult] yalnızca bir kez çağrılır. */
+    private fun <T> answerOnce(onTimeout: T, onResult: (T) -> Unit): (T) -> Unit {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var answered = false
+        val answer: (T) -> Unit = { result ->
+            if (!answered) {
+                answered = true
+                handler.removeCallbacksAndMessages(null)
+                onResult(result)
+            }
+        }
+        handler.postDelayed({ answer(onTimeout) }, SHARE_TIMEOUT_MS)
+        return answer
+    }
+
+    private fun shareError(error: DatabaseError?): ShareError = when (error?.code) {
+        DatabaseError.PERMISSION_DENIED -> ShareError.DENIED
+        DatabaseError.DISCONNECTED, DatabaseError.NETWORK_ERROR, DatabaseError.UNAVAILABLE -> ShareError.NETWORK
+        else -> ShareError.UNKNOWN
+    }
+
+    fun shareList(title: String, filter: ShareFilter, onResult: (ShareResult) -> Unit) {
         val user = auth.currentUser
         if (user == null || user.isAnonymous) {
-            onResult(null)
+            onResult(ShareResult.Failed(ShareError.SIGNED_OUT))
             return
         }
 
         val filteredItems = _myList.value.filter { item ->
             when (filter) {
-                com.kaan.watchlist.domain.model.ShareFilter.ALL -> true
-                com.kaan.watchlist.domain.model.ShareFilter.WATCHLIST -> !item.isWatched
-                com.kaan.watchlist.domain.model.ShareFilter.WATCHED -> item.isWatched
-                com.kaan.watchlist.domain.model.ShareFilter.MOVIES -> item.type == MediaType.MOVIE
-                com.kaan.watchlist.domain.model.ShareFilter.SHOWS -> item.type == MediaType.TV
+                ShareFilter.ALL -> true
+                ShareFilter.WATCHLIST -> !item.isWatched
+                ShareFilter.WATCHED -> item.isWatched
+                ShareFilter.MOVIES -> item.type == MediaType.MOVIE
+                ShareFilter.SHOWS -> item.type == MediaType.TV
             }
         }.map {
-            com.kaan.watchlist.domain.model.SharedMediaItem(
+            SharedMediaItem(
                 tmdbId = it.id,
                 type = it.type.name,
                 title = it.title,
@@ -1357,10 +1385,15 @@ class MediaRepository(val context: Context) {
                 isWatched = it.isWatched
             )
         }
+        // Firebase boş listeyi hiç yazmaz; kural da "items" istediği için boş paylaşım reddedilir.
+        if (filteredItems.isEmpty()) {
+            onResult(ShareResult.Failed(ShareError.EMPTY))
+            return
+        }
 
         val code = generateShareCode()
         val now = System.currentTimeMillis()
-        val sharedList = com.kaan.watchlist.domain.model.SharedList(
+        val sharedList = SharedList(
             ownerUid = user.uid,
             ownerName = user.displayName ?: context.getString(R.string.default_user_name),
             title = title,
@@ -1369,107 +1402,121 @@ class MediaRepository(val context: Context) {
             items = filteredItems
         )
 
-        db.getReference("shared/$code").setValue(sharedList).addOnCompleteListener { task ->
-            if (task.isSuccessful) {
+        val answer = answerOnce<ShareResult>(ShareResult.Failed(ShareError.NETWORK), onResult)
+        db.getReference("shared/$code").setValue(sharedList) { error, _ ->
+            if (error == null) {
                 db.getReference("users/${user.uid}/sharedCodes/$code").setValue(true)
-                onResult(code)
+                answer(ShareResult.Shared(code))
             } else {
-                onResult(null)
+                Log.e("FirebaseSync", "SHARE FAILURE: ${error.message}")
+                answer(ShareResult.Failed(shareError(error)))
             }
         }
     }
 
-    fun fetchSharedList(code: String, onResult: (com.kaan.watchlist.domain.model.SharedList?) -> Unit) {
+    fun fetchSharedList(code: String, onResult: (OpenShareResult) -> Unit) {
+        val answer = answerOnce<OpenShareResult>(OpenShareResult.Failed(ShareError.NETWORK), onResult)
         db.getReference("shared/$code").addListenerForSingleValueEvent(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                try {
-                    val ownerUid = snapshot.child("ownerUid").getValue(String::class.java) ?: ""
-                    val ownerName = snapshot.child("ownerName").getValue(String::class.java) ?: ""
-                    val title = snapshot.child("title").getValue(String::class.java) ?: ""
-                    val createdAt = snapshot.child("createdAt").getValue(Long::class.java) ?: 0L
-                    val updatedAt = snapshot.child("updatedAt").getValue(Long::class.java) ?: 0L
-                    
-                    val items = mutableListOf<com.kaan.watchlist.domain.model.SharedMediaItem>()
-                    for (itemSnapshot in snapshot.child("items").children) {
-                        val tmdbId = itemSnapshot.child("tmdbId").getValue(Int::class.java) ?: 0
-                        val type = itemSnapshot.child("type").getValue(String::class.java) ?: ""
-                        val itemTitle = itemSnapshot.child("title").getValue(String::class.java) ?: ""
-                        val posterPath = itemSnapshot.child("posterPath").getValue(String::class.java)
-                        val releaseDate = itemSnapshot.child("releaseDate").getValue(String::class.java)
-                        val userRating = itemSnapshot.child("userRating").getValue(Int::class.java)
-                        val isWatched = itemSnapshot.child("isWatched").getValue(Boolean::class.java) ?: false
-                        
-                        items.add(
-                            com.kaan.watchlist.domain.model.SharedMediaItem(
-                                tmdbId = tmdbId, type = type, title = itemTitle, posterPath = posterPath,
-                                releaseDate = releaseDate, userRating = userRating, isWatched = isWatched
-                            )
-                        )
-                    }
-                    
-                    if (ownerUid.isBlank() && items.isEmpty()) {
-                        onResult(null)
-                    } else {
-                        onResult(com.kaan.watchlist.domain.model.SharedList(ownerUid, ownerName, title, createdAt, updatedAt, items))
-                    }
+                val list = try {
+                    readSharedList(snapshot)
                 } catch (e: Exception) {
-                    onResult(null)
+                    Log.e("FirebaseSync", "Paylaşılan liste okunamadı", e)
+                    null
                 }
+                answer(if (list == null) OpenShareResult.NotFound else OpenShareResult.Found(list))
             }
+
             override fun onCancelled(error: DatabaseError) {
-                onResult(null)
+                answer(OpenShareResult.Failed(shareError(error)))
             }
         })
     }
 
-    fun getMySharedLists(onResult: (List<com.kaan.watchlist.domain.model.SharedListInfo>) -> Unit) {
+    private fun readSharedList(snapshot: DataSnapshot): SharedList? {
+        val items = snapshot.child("items").children.map { item ->
+            SharedMediaItem(
+                tmdbId = item.child("tmdbId").getValue(Int::class.java) ?: 0,
+                type = item.child("type").getValue(String::class.java) ?: "",
+                title = item.child("title").getValue(String::class.java) ?: "",
+                posterPath = item.child("posterPath").getValue(String::class.java),
+                releaseDate = item.child("releaseDate").getValue(String::class.java),
+                userRating = item.child("userRating").getValue(Int::class.java),
+                // 1.2.0 ve öncesi bu alanı "watched" adıyla yazıyordu.
+                isWatched = item.child("isWatched").getValue(Boolean::class.java)
+                    ?: item.child("watched").getValue(Boolean::class.java) ?: false
+            )
+        }
+        val ownerUid = snapshot.child("ownerUid").getValue(String::class.java) ?: ""
+        if (ownerUid.isBlank() && items.isEmpty()) return null
+        return SharedList(
+            ownerUid = ownerUid,
+            ownerName = snapshot.child("ownerName").getValue(String::class.java) ?: "",
+            title = snapshot.child("title").getValue(String::class.java) ?: "",
+            createdAt = snapshot.child("createdAt").getValue(Long::class.java) ?: 0L,
+            updatedAt = snapshot.child("updatedAt").getValue(Long::class.java) ?: 0L,
+            items = items
+        )
+    }
+
+    /** Hesabın etkin paylaşımları, yeniden eskiye; alınamadıysa null. */
+    fun getMySharedLists(onResult: (List<SharedListInfo>?) -> Unit) {
         val user = auth.currentUser
         if (user == null || user.isAnonymous) {
             onResult(emptyList())
             return
         }
-        
+
+        val answer = answerOnce<List<SharedListInfo>?>(null, onResult)
         db.getReference("users/${user.uid}/sharedCodes").addListenerForSingleValueEvent(object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val codes = snapshot.children.mapNotNull { it.key }
                 if (codes.isEmpty()) {
-                    onResult(emptyList())
+                    answer(emptyList())
                     return
                 }
-                
-                val results = mutableListOf<com.kaan.watchlist.domain.model.SharedListInfo>()
+
+                val results = mutableListOf<SharedListInfo>()
+                var failed = 0
                 var pending = codes.size
-                
+                fun finishOne() {
+                    pending--
+                    if (pending == 0) answer(if (failed == codes.size) null else results.sortedByDescending { it.createdAt })
+                }
+
                 codes.forEach { code ->
                     db.getReference("shared/$code").addListenerForSingleValueEvent(object : ValueEventListener {
                         override fun onDataChange(shareSnapshot: DataSnapshot) {
                             val title = shareSnapshot.child("title").getValue(String::class.java)
                             val createdAt = shareSnapshot.child("createdAt").getValue(Long::class.java)
                             val updatedAt = shareSnapshot.child("updatedAt").getValue(Long::class.java)
-                            
+
                             if (title != null && createdAt != null && updatedAt != null) {
-                                results.add(com.kaan.watchlist.domain.model.SharedListInfo(code, title, createdAt, updatedAt))
+                                val items = shareSnapshot.child("items")
+                                results.add(
+                                    SharedListInfo(
+                                        code, title, createdAt, updatedAt,
+                                        itemCount = items.childrenCount.toInt(),
+                                        posterPath = items.children.firstNotNullOfOrNull { it.child("posterPath").getValue(String::class.java) }
+                                    )
+                                )
                             } else {
                                 // If shared list doesn't exist anymore, remove from user's codes
                                 db.getReference("users/${user.uid}/sharedCodes/$code").removeValue()
                             }
-                            
-                            pending--
-                            if (pending == 0) {
-                                onResult(results.sortedByDescending { it.createdAt })
-                            }
+                            finishOne()
                         }
+
                         override fun onCancelled(error: DatabaseError) {
-                            pending--
-                            if (pending == 0) {
-                                onResult(results.sortedByDescending { it.createdAt })
-                            }
+                            failed++
+                            finishOne()
                         }
                     })
                 }
             }
+
             override fun onCancelled(error: DatabaseError) {
-                onResult(emptyList())
+                answer(null)
             }
         })
     }
@@ -1480,14 +1527,11 @@ class MediaRepository(val context: Context) {
             onResult(false)
             return
         }
-        
-        db.getReference("shared/$code").removeValue().addOnCompleteListener { task ->
-            if (task.isSuccessful) {
-                db.getReference("users/${user.uid}/sharedCodes/$code").removeValue()
-                onResult(true)
-            } else {
-                onResult(false)
-            }
+
+        val answer = answerOnce(false, onResult)
+        db.getReference("shared/$code").removeValue { error, _ ->
+            if (error == null) db.getReference("users/${user.uid}/sharedCodes/$code").removeValue()
+            answer(error == null)
         }
     }
 
@@ -1685,5 +1729,6 @@ class MediaRepository(val context: Context) {
         private val syncMutex = Mutex()
         private val ownerLock = Any()
         private const val KEY_GUEST_MERGED = "guest_merged_keys"
+        private const val SHARE_TIMEOUT_MS = 15_000L
     }
 }

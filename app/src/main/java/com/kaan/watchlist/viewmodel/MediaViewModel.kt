@@ -706,7 +706,7 @@ class MediaViewModel(
     }
 
     // --- Sharing ---
-    fun shareList(title: String, filter: com.kaan.watchlist.domain.model.ShareFilter, onResult: (String?) -> Unit) {
+    fun shareList(title: String, filter: com.kaan.watchlist.domain.model.ShareFilter, onResult: (com.kaan.watchlist.domain.model.ShareResult) -> Unit) {
         repository.shareList(title, filter, onResult)
     }
 
@@ -727,11 +727,11 @@ class MediaViewModel(
         }
     }
 
-    fun fetchSharedList(code: String, onResult: (com.kaan.watchlist.domain.model.SharedList?) -> Unit) {
+    fun fetchSharedList(code: String, onResult: (com.kaan.watchlist.domain.model.OpenShareResult) -> Unit) {
         repository.fetchSharedList(code, onResult)
     }
 
-    fun getMySharedLists(onResult: (List<com.kaan.watchlist.domain.model.SharedListInfo>) -> Unit) {
+    fun getMySharedLists(onResult: (List<com.kaan.watchlist.domain.model.SharedListInfo>?) -> Unit) {
         repository.getMySharedLists(onResult)
     }
 
