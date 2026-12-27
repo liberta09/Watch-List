@@ -530,4 +530,25 @@
     <string name="favorites_best">Your highest score</string>
     <string name="favorites_best_score">Your highest score, %1$d</string>
     <string name="favorites_your_score">your score %1$d</string>
+
+    <!-- 1.2.2 -->
+    <string name="delete_account">Delete my account</string>
+    <string name="delete_account_title">Delete your account</string>
+    <string name="delete_account_what">Your list, favorites, ratings, notes, watch history, shared codes and account will be deleted.</string>
+    <string name="delete_account_irreversible">This cannot be undone.</string>
+    <string name="delete_account_password">Your password</string>
+    <string name="delete_account_running">Deleting</string>
+    <string name="delete_account_done">Your account has been deleted.</string>
+    <string name="delete_account_unfinished">Deletion was not completed. Try again to finish it.</string>
+    <string name="delete_err_password">Wrong password. Nothing was deleted.</string>
+    <string name="delete_err_too_many">Too many attempts. Nothing was deleted, try again a little later.</string>
+    <string name="delete_err_network">No internet connection or the server could not be reached. Nothing was deleted.</string>
+    <string name="delete_err_network_resumed">The server could not be reached. The earlier deletion is still unfinished and your account still exists. Check your connection and try again.</string>
+    <string name="delete_err_unknown">Your password could not be verified. Nothing was deleted, try again a little later.</string>
+    <string name="delete_err_shares">Shared codes deleted: %1$d, not deleted: %2$d. Your list and account still exist. You can try again.</string>
+    <string name="delete_err_list_kept">Your shared codes were deleted. Your list, favorites, ratings, notes and account could not be deleted and still exist. You can try again.</string>
+    <string name="delete_err_list_unknown">Your shared codes were deleted. We could not confirm that your list was deleted, and your account still exists. The list on this device will not be uploaded again. Try again.</string>
+    <string name="delete_err_account_left">Your shared codes and list were deleted from the cloud, but your account could not be deleted. The list on this device will not be uploaded again. Try again.</string>
+    <string name="login_account_gone">This account has been deleted. You have been signed out.</string>
+    <string name="login_session_ended">Your session has ended. Sign in again.</string>
 </resources>

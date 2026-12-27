@@ -53,6 +53,7 @@ fun SetupNavGraph(
             if (event == Lifecycle.Event.ON_RESUME) {
                 sharedViewModel.syncPlayWatched()
                 sharedViewModel.refreshPlayProgress()
+                sharedViewModel.refreshAccount()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

@@ -13,7 +13,7 @@ object PendingStore {
     private val queues = mutableMapOf<String, PendingQueue>()
     private val inFlight = mutableMapOf<Pair<String, SyncNode>, Long>()
 
-    private fun key(uid: String) = "pending_sync_$uid"
+    private fun key(uid: String) = AccountKeys.pendingSync(uid)
 
     @Synchronized
     fun queue(prefs: SharedPreferences, uid: String): PendingQueue = queues.getOrPut(uid) {
@@ -44,6 +44,13 @@ object PendingStore {
         val changes = queue(prefs, uid).of(node).ifEmpty { return null }
         inFlight[uid to node] = changes.maxOf { it.seq }
         return changes
+    }
+
+    /** Silinen hesabın kuyruğunu bellekten düşürür; kayıtlı anahtarını çağıran siler. */
+    @Synchronized
+    fun forget(uid: String) {
+        queues.remove(uid)
+        inFlight.keys.removeAll { it.first == uid }
     }
 
     /** Yazma bitti. Değişiklikler ancak [committed] ise kuyruktan düşer. */

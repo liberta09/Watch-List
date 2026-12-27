@@ -39,6 +39,10 @@ class PrefsPlaySyncStorage(context: Context, owner: String) : PlaySyncStorage {
     companion object {
         private const val LEGACY_PREFS = "play_sync_prefs_v2"
 
+        fun delete(context: Context, owner: String) {
+            context.deleteSharedPreferences("${LEGACY_PREFS}_$owner")
+        }
+
         /** Güncellemede sahipsiz eski kayıtlar mevcut sahibe kopyalanır; eski dosya silinmez. */
         fun adoptLegacyRecords(context: Context, owner: String) {
             val legacy = context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE).all

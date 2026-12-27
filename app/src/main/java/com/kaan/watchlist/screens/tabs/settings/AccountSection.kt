@@ -6,6 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +30,8 @@ internal fun AccountSection(viewModel: MediaViewModel, onLogout: () -> Unit) {
     var askPassword by remember { mutableStateOf(false) }
     var askLogout by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
+    var askDelete by rememberSaveable { mutableStateOf(false) }
+    val deletion by viewModel.deletion.collectAsState()
 
     Column {
         SettingRow(stringResource(R.string.login_email), description = email, icon = R.drawable.ic_wl_mail)
@@ -47,7 +50,15 @@ internal fun AccountSection(viewModel: MediaViewModel, onLogout: () -> Unit) {
                 icon = R.drawable.ic_wl_download
             )
         }
-        SettingRow(stringResource(R.string.settings_logout), onClick = { askLogout = true }, icon = R.drawable.ic_wl_logout, titleColor = DangerText, chevron = false, divider = false)
+        SettingRow(stringResource(R.string.settings_logout), onClick = { askLogout = true }, icon = R.drawable.ic_wl_logout, titleColor = DangerText, chevron = false)
+        val unfinished = remember(deletion) { viewModel.isDeletionUnfinished() }
+        SettingRow(
+            stringResource(R.string.delete_account),
+            onClick = { askDelete = true },
+            description = if (unfinished) stringResource(R.string.delete_account_unfinished) else null,
+            descriptionColor = DangerText,
+            icon = R.drawable.ic_wl_trash, titleColor = DangerText, chevron = false, divider = false
+        )
     }
 
     if (askPassword) {
@@ -76,6 +87,12 @@ internal fun AccountSection(viewModel: MediaViewModel, onLogout: () -> Unit) {
         ) {
             askLogout = false
             onLogout()
+        }
+    }
+    if (askDelete) {
+        DeleteAccountDialog(viewModel, deletion) {
+            askDelete = false
+            viewModel.clearDeletionError()
         }
     }
     if (askGuestAdd) {

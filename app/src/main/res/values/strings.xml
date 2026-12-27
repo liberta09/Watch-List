@@ -523,4 +523,25 @@
     <string name="favorites_best">En yüksek puanın</string>
     <string name="favorites_best_score">En yüksek puanın, %1$d</string>
     <string name="favorites_your_score">puanın %1$d</string>
+
+    <!-- 1.2.2 -->
+    <string name="delete_account">Hesabımı sil</string>
+    <string name="delete_account_title">Hesabını sil</string>
+    <string name="delete_account_what">Listen, favorilerin, puanların, notların, izleme geçmişin, paylaştığın kodlar ve hesabın silinir.</string>
+    <string name="delete_account_irreversible">Bu işlem geri alınamaz.</string>
+    <string name="delete_account_password">Şifren</string>
+    <string name="delete_account_running">Siliniyor</string>
+    <string name="delete_account_done">Hesabın silindi.</string>
+    <string name="delete_account_unfinished">Silme yarım kaldı. Tamamlamak için yeniden dene.</string>
+    <string name="delete_err_password">Şifre yanlış. Hiçbir şey silinmedi.</string>
+    <string name="delete_err_too_many">Çok fazla deneme yapıldı. Hiçbir şey silinmedi, biraz sonra yeniden dene.</string>
+    <string name="delete_err_network">İnternet bağlantısı yok veya sunucuya ulaşılamadı. Hiçbir şey silinmedi.</string>
+    <string name="delete_err_network_resumed">Sunucuya ulaşılamadı. Önceki silme hâlâ yarım, hesabın duruyor. İnternetini kontrol edip yeniden dene.</string>
+    <string name="delete_err_unknown">Şifren doğrulanamadı. Hiçbir şey silinmedi, biraz sonra yeniden dene.</string>
+    <string name="delete_err_shares">Paylaşımlarından silinen: %1$d, silinemeyen: %2$d. Listen ve hesabın duruyor. Yeniden deneyebilirsin.</string>
+    <string name="delete_err_list_kept">Paylaştığın kodlar silindi. Listen, favorilerin, puanların, notların ve hesabın silinemedi, duruyor. Yeniden deneyebilirsin.</string>
+    <string name="delete_err_list_unknown">Paylaştığın kodlar silindi. Listenin silindiği doğrulanamadı, hesabın duruyor. Bu cihazdaki liste buluta geri yüklenmez. Yeniden dene.</string>
+    <string name="delete_err_account_left">Paylaştığın kodlar ve listen buluttan silindi, hesabın silinemedi. Bu cihazdaki liste buluta geri yüklenmez. Yeniden dene.</string>
+    <string name="login_account_gone">Bu hesap silinmiş. Oturumun kapatıldı.</string>
+    <string name="login_session_ended">Oturumun sona erdi. Yeniden giriş yap.</string>
 </resources>

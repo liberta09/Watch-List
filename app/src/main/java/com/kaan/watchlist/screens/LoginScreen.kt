@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,14 @@ fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
         handle.remove<String>(KEY_REGISTERED_EMAIL)?.let { registered ->
             email = registered
             infoMessage = context.getString(R.string.toast_account_created)
+        }
+    }
+
+    val notice by viewModel.loginNotice.collectAsState()
+    LaunchedEffect(notice) {
+        notice?.let {
+            infoMessage = context.getString(it)
+            viewModel.consumeLoginNotice()
         }
     }
 

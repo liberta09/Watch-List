@@ -239,7 +239,7 @@ class MediaRepository(val context: Context) {
         }
     }
 
-    private fun guestDeclinedKey(uid: String) = "guest_merge_declined_$uid"
+    private fun guestDeclinedKey(uid: String) = AccountKeys.guestDeclined(uid)
 
     private fun guestData(): OwnerData =
         // Misafir etkin sahipken verisi yedekte değil, etkin kopyadadır.
@@ -305,6 +305,7 @@ class MediaRepository(val context: Context) {
 
     init {
         switchOwner(AuthRepository.currentUid)
+        DeletionGuard.unfinished(prefs).forEach(::forgetAccount)
         setupAuthStateListener()
     }
 
@@ -345,6 +346,66 @@ class MediaRepository(val context: Context) {
         detachFirebaseListeners()
     }
 
+    // --- Hesap silme ---
+
+    /** Bu hesabın silinmesi yarım kaldıysa true; yerel liste artık buluta yazılmaz. */
+    fun isDeletionUnfinished(uid: String): Boolean = DeletionGuard.stage(prefs, uid) != null
+
+    fun isDeletionBlocked(uid: String): Boolean = DeletionGuard.isBlocked(prefs, uid)
+
+    private val accountLocal = object : AccountLocal {
+        override fun stage(uid: String) = DeletionGuard.stage(prefs, uid)
+
+        override fun setStage(uid: String, stage: DeletionStage?) {
+            prefs.edit().apply { if (stage == null) remove(DeletionGuard.key(uid)) else putString(DeletionGuard.key(uid), stage.name) }.commit()
+        }
+
+        override fun pause(uid: String) {
+            DeletionGuard.pausedUid = uid
+            retryHandler.removeCallbacksAndMessages(null)
+            if (activeUid == uid) detachFirebaseListeners()
+            com.kaan.watchlist.util.TraktSyncWorker.cancel(context)
+        }
+
+        override fun resume(uid: String) {
+            DeletionGuard.pausedUid = null
+            if (closed || AuthRepository.currentUid != uid) return
+            if (activeUid == null) {
+                activeUid = uid
+                attachFirebaseListeners(uid)
+            }
+            val traktRepo = TraktRepository(context, this@MediaRepository)
+            if (traktRepo.isConnected() && traktRepo.isAutoPushEnabled()) com.kaan.watchlist.util.TraktSyncWorker.enqueue(context)
+        }
+
+        override fun forget(uid: String) = forgetAccount(uid)
+    }
+
+    suspend fun deleteAccount(password: String): DeletionResult {
+        val uid = AuthRepository.currentUid ?: return DeletionResult.NotStarted(PasswordResult.UNKNOWN)
+        return AccountDeletion(FirebaseAccountRemote(), accountLocal).run(uid, password)
+    }
+
+    /** Silinmiş hesabın bu cihazdaki bütün kayıtları. Misafirin ve diğer hesapların verisi olduğu gibi kalır. */
+    fun forgetAccount(uid: String) {
+        val wasActive = prefs.getString(LocalOwnerRules.KEY_LOCAL_OWNER, null) == uid
+        synchronized(ownerLock) {
+            if (activeUid == uid) detachFirebaseListeners()
+            if (wasActive) switchOwner(null)
+            PendingStore.forget(uid)
+            prefs.edit().apply {
+                AccountKeys.of(uid).forEach(::remove)
+                if (wasActive) putBoolean("is_logged_in", false)
+            }.commit()
+        }
+        PrefsPlaySyncStorage.delete(context, uid)
+        if (wasActive) context.getSharedPreferences("recent_searches", Context.MODE_PRIVATE).edit().clear().commit()
+        TraktRepository(context, this).let { if (it.ownerUid == uid) it.disconnect() }
+        if (DeletionGuard.pausedUid == uid) DeletionGuard.pausedUid = null
+        com.kaan.watchlist.widget.WidgetUpdater.requestUpdate(context)
+        if (wasActive) checkLoaded()
+    }
+
     private fun detachFirebaseListeners() {
         resetLoadedState()
         val oldUid = activeUid ?: return
@@ -358,6 +419,7 @@ class MediaRepository(val context: Context) {
 
     private fun attachFirebaseListeners(uid: String) {
         resetLoadedState()
+        if (DeletionGuard.isBlocked(prefs, uid)) return
         Log.d("FirebaseSync", "ATTACH LISTENERS for uid=$uid")
 
         for (node in SyncNode.entries) {
@@ -400,7 +462,7 @@ class MediaRepository(val context: Context) {
         db.getReference(".info/connected").addValueEventListener(connected)
     }
 
-    private fun cloudSeenKey(uid: String, node: SyncNode) = "cloud_seen_${node.path}_$uid"
+    private fun cloudSeenKey(uid: String, node: SyncNode) = AccountKeys.cloudSeen(uid, node)
 
     /** Buluttan inen liste esas alınır; bu cihazın henüz gönderilmemiş değişiklikleri üstüne uygulanıp gösterilir. */
     private fun receiveCloud(uid: String, node: SyncNode, cloud: JsonElement) {
@@ -506,6 +568,7 @@ class MediaRepository(val context: Context) {
      * kuyruk cihazda durur.
      */
     private fun flushPending(uid: String) {
+        if (DeletionGuard.isBlocked(prefs, uid)) return
         for (node in SyncNode.entries) {
             val changes = PendingStore.begin(prefs, uid, node) ?: continue
             Log.d("FirebaseSync", "WRITE REQUEST: ${node.path}, changes=${changes.size}")
@@ -515,6 +578,7 @@ class MediaRepository(val context: Context) {
                  * sunucudaki liste farklıysa yazma reddedilir ve bu işlev gerçek listeyle yeniden çağrılır.
                  */
                 override fun doTransaction(currentData: MutableData): Transaction.Result {
+                    if (DeletionGuard.isBlocked(prefs, uid)) return Transaction.abort()
                     val merged = PendingSync.apply(node, gson.toJsonTree(currentData.value), changes)
                     currentData.value = PendingSync.toPlain(merged)
                     return Transaction.success(currentData)
@@ -811,7 +875,7 @@ class MediaRepository(val context: Context) {
             return
         }
         val owner = traktRepo.ownerUid
-        if (owner != dataOwner) return
+        if (owner == null || owner != dataOwner || DeletionGuard.isBlocked(prefs, owner)) return
 
         CoroutineScope(Dispatchers.IO).launch {
             val filteredItems = mutableListOf<SyncQueueItem>()
@@ -1373,6 +1437,11 @@ class MediaRepository(val context: Context) {
         val user = auth.currentUser
         if (user == null || user.isAnonymous) {
             onResult(ShareResult.Failed(ShareError.SIGNED_OUT))
+            return
+        }
+
+        if (DeletionGuard.isBlocked(prefs, user.uid)) {
+            onResult(ShareResult.Failed(ShareError.UNKNOWN))
             return
         }
 

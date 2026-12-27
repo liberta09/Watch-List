@@ -57,6 +57,7 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
         }
 
         val owner = traktRepository.ownerUid
+        if (owner != null && mediaRepository.isDeletionBlocked(owner)) return Result.success()
 
         while (true) {
             val batch = TraktSyncQueue.peekBatch(context, 100)
@@ -283,6 +284,10 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
     }
 
     companion object {
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork("trakt_sync")
+        }
+
         fun enqueue(context: Context) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)

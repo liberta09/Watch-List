@@ -3,6 +3,9 @@ package com.kaan.watchlist.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.kaan.watchlist.data.repository.AccountState
+import com.kaan.watchlist.data.repository.AuthRepository
+import com.kaan.watchlist.data.repository.DeletionResult
 import com.kaan.watchlist.data.repository.MediaRepository
 import com.kaan.watchlist.data.api.TvSeasonResponseDto
 import com.kaan.watchlist.data.api.WatchProviderCountryDto
@@ -18,7 +21,10 @@ import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -161,6 +167,55 @@ class MediaViewModel(
     fun alignLoginState() {
         val signedIn = com.kaan.watchlist.data.repository.AuthRepository.isSignedIn
         if (repository.isLoggedIn != signedIn) setLoggedIn(signedIn)
+    }
+
+    // --- Hesap ---
+    private val _loginNotice = MutableStateFlow<Int?>(null)
+    /** Oturum kullanıcı istemeden veya hesap silinerek kapandığında giriş ekranında gösterilecek yazı. */
+    val loginNotice: StateFlow<Int?> = _loginNotice.asStateFlow()
+
+    fun consumeLoginNotice() {
+        _loginNotice.value = null
+    }
+
+    private val _deletion = MutableStateFlow<DeletionState>(DeletionState.Idle)
+    val deletion: StateFlow<DeletionState> = _deletion.asStateFlow()
+
+    fun isDeletionUnfinished(): Boolean = AuthRepository.currentUid?.let(repository::isDeletionUnfinished) == true
+
+    fun deleteAccount(password: String) {
+        if (_deletion.value is DeletionState.Running) return
+        _deletion.value = DeletionState.Running
+        // Ekran kapansa da başlamış silme yarıda kesilmez.
+        deletionScope.launch {
+            val result = repository.deleteAccount(password)
+            if (result is DeletionResult.Deleted) {
+                _loginNotice.value = R.string.delete_account_done
+                clearRecentSearches()
+                _deletion.value = DeletionState.Idle
+            } else {
+                _deletion.value = DeletionState.Failed(result)
+            }
+        }
+    }
+
+    fun clearDeletionError() {
+        if (_deletion.value is DeletionState.Failed) _deletion.value = DeletionState.Idle
+    }
+
+    /** Hesap başka cihazda silindiyse oturumu kapatır. İnternet hatasında hiçbir şey değişmez. */
+    fun refreshAccount() {
+        val uid = AuthRepository.currentUid ?: return
+        if (_deletion.value is DeletionState.Running) return
+        AuthRepository.refreshAccount { state ->
+            if (state != AccountState.DELETED && state != AccountState.SESSION_ENDED) return@refreshAccount
+            // Bu arada başka hesaba geçildiyse veya silme bu cihazda sürüyorsa karışılmaz.
+            val current = AuthRepository.currentUid
+            if (_deletion.value is DeletionState.Running || (current != null && current != uid)) return@refreshAccount
+            if (state == AccountState.DELETED && repository.isDeletionUnfinished(uid)) repository.forgetAccount(uid)
+            _loginNotice.value = if (state == AccountState.DELETED) R.string.login_account_gone else R.string.login_session_ended
+            AuthRepository.logout()
+        }
     }
 
     val guestMergePrompt = repository.guestMergePrompt
@@ -790,6 +845,14 @@ class MediaViewModel(
             loadPlayBackdrops(items.orEmpty())
         }
     }
+}
+
+private val deletionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+sealed class DeletionState {
+    object Idle : DeletionState()
+    object Running : DeletionState()
+    data class Failed(val result: DeletionResult) : DeletionState()
 }
 
 /** Ekranın altında kısa süre görünen bilgi; [onUndo] varsa "Geri al" düğmesi çıkar. */

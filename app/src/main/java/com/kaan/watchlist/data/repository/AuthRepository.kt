@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+/** [SESSION_ENDED]: hesap duruyor olabilir ama bu oturum artık geçersiz (şifre değişti, hesap kapatıldı). */
+enum class AccountState { ACTIVE, DELETED, SESSION_ENDED, UNKNOWN }
+
 /**
  * Firebase Authentication (e-posta / şifre) ile giriş ve kayıt.
  * Şifreler uygulamada saklanmaz; doğrulamayı Firebase yapar.
@@ -152,6 +155,22 @@ object AuthRepository {
                     else -> onError(toMessage(e, context))
                 }
             }
+    }
+
+    /** Hesabın sunucudaki güncel hali; internet yoksa veya sunucu yanıt vermezse [AccountState.UNKNOWN]. */
+    fun refreshAccount(onResult: (AccountState) -> Unit) {
+        val user = auth.currentUser?.takeIf { !it.isAnonymous } ?: return onResult(AccountState.UNKNOWN)
+        user.reload().addOnCompleteListener { task ->
+            val error = task.exception
+            onResult(
+                when {
+                    task.isSuccessful -> AccountState.ACTIVE
+                    error.isUserMissing() -> AccountState.DELETED
+                    error is FirebaseAuthInvalidUserException -> AccountState.SESSION_ENDED
+                    else -> AccountState.UNKNOWN
+                }
+            )
+        }
     }
 
     /** E-posta oturumunu kapatır; arka plan oturumu ardından otomatik olarak anonim açılır. */
