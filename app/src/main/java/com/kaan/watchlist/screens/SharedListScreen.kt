@@ -190,7 +190,7 @@ fun SharedListScreen(
                         com.kaan.watchlist.ui.components.MediaCard(
                             media = domainMediaItem,
                             onClick = {
-                                navController.navigate(Screen.Detail.createRoute(item.tmdbId))
+                                navController.navigate(Screen.Detail.createRoute(domainMediaItem.type, item.tmdbId))
                             },
                             modifier = Modifier.fillMaxWidth(),
                             fillWidth = true,

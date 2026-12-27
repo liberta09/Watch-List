@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +57,8 @@ fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
     var password by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
+    var infoMessage by remember { mutableStateOf<String?>(null) }
+    var isSendingReset by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val dummyFocusRequester = remember { FocusRequester() }
 
@@ -66,6 +69,7 @@ fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
     val onLogin: () -> Unit = onLogin@{
         if (isLoading) return@onLogin
         errorMessage = null
+        infoMessage = null
         isLoading = true
         AuthRepository.login(
             email = email,
@@ -80,6 +84,25 @@ fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
             },
             onError = { message ->
                 isLoading = false
+                errorMessage = message
+            }
+        )
+    }
+
+    val onForgotPassword: () -> Unit = onForgotPassword@{
+        if (isSendingReset || isLoading) return@onForgotPassword
+        errorMessage = null
+        infoMessage = null
+        isSendingReset = true
+        AuthRepository.sendPasswordReset(
+            email = email,
+            context = context,
+            onSuccess = {
+                isSendingReset = false
+                infoMessage = context.getString(R.string.login_reset_sent)
+            },
+            onError = { message ->
+                isSendingReset = false
                 errorMessage = message
             }
         )
@@ -146,7 +169,7 @@ fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
             // 1. E-posta
             OutlinedTextField(
                 value = email,
-                onValueChange = { email = it; errorMessage = null },
+                onValueChange = { email = it; errorMessage = null; infoMessage = null },
                 label = { Text(stringResource(R.string.login_email)) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -186,10 +209,28 @@ fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
                 shape = RoundedCornerShape(12.dp)
             )
 
+            TextButton(
+                onClick = onForgotPassword,
+                enabled = !isSendingReset,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = onForgotPassword)
+            ) {
+                Text(
+                    text = stringResource(if (isSendingReset) R.string.login_reset_sending else R.string.login_forgot_password),
+                    color = BlueAccent,
+                    fontSize = 14.sp
+                )
+            }
+
             // 3. Hata Mesajı
             errorMessage?.let { msg ->
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(text = msg, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+            }
+            infoMessage?.let { msg ->
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(text = msg, color = LightText, fontSize = 14.sp)
             }
 
             Spacer(modifier = Modifier.height(20.dp))

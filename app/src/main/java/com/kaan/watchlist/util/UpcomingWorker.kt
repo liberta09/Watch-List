@@ -23,6 +23,7 @@ import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.data.api.MediaDetailsDto
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.mediaKey
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -60,7 +61,7 @@ class UpcomingWorker(private val context: Context, workerParams: WorkerParameter
         val myList: List<MediaItem> = try { gson.fromJson(listJson, type) } catch (e: Exception) { emptyList() }
         val favList: List<MediaItem> = try { gson.fromJson(favJson, type) } catch (e: Exception) { emptyList() }
         
-        val allItems = (myList + favList).distinctBy { it.id }.take(40)
+        val allItems = (myList + favList).distinctBy { it.mediaKey }.take(40)
         if (allItems.isEmpty()) return@coroutineScope Result.success()
 
         val apiKey = BuildConfig.TMDB_API_KEY
@@ -172,7 +173,7 @@ class UpcomingWorker(private val context: Context, workerParams: WorkerParameter
             }
 
             if (notifyKey != null && notifyTitle != null && notifyBody != null && !notifiedKeys.contains(notifyKey)) {
-                sendNotification(item.id, notifyTitle!!, notifyBody!!)
+                sendNotification(item.id, item.type, notifyTitle!!, notifyBody!!)
                 notifiedKeys.add(notifyKey)
             }
         }
@@ -184,7 +185,7 @@ class UpcomingWorker(private val context: Context, workerParams: WorkerParameter
         Result.success()
     }
 
-    private fun sendNotification(mediaId: Int, title: String, body: String) {
+    private fun sendNotification(mediaId: Int, type: MediaType, title: String, body: String) {
         val channelId = "upcoming_channel"
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -194,7 +195,10 @@ class UpcomingWorker(private val context: Context, workerParams: WorkerParameter
         }
 
         val intent = Intent(context, MainActivity::class.java).apply {
+            // Aynı id'li film ve dizinin bildirimleri ayrı PendingIntent olsun (ekler karşılaştırmaya girmez).
+            action = "com.kaan.watchlist.OPEN_MEDIA_${type.name}"
             putExtra("open_media_id", mediaId)
+            putExtra("open_media_type", type.name)
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
 
@@ -213,6 +217,6 @@ class UpcomingWorker(private val context: Context, workerParams: WorkerParameter
             .setContentIntent(pendingIntent)
             .build()
 
-        notificationManager.notify(mediaId, notification)
+        notificationManager.notify(type.name, mediaId, notification)
     }
 }

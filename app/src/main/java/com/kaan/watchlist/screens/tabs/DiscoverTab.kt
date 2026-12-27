@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -270,7 +271,7 @@ fun DiscoverTab(viewModel: MediaViewModel, onMediaClick: (MediaItem) -> Unit) {
                 ) {
                     items(personalRecommendations) { media ->
                         val userMedia = viewModel.withUserState(media, myList, favorites)
-                        val reason = recommendationReasons[media.id]
+                        val reason = recommendationReasons[media.mediaKey]
                         MediaCard(
                             media = userMedia, 
                             onClick = { onMediaClick(userMedia) },

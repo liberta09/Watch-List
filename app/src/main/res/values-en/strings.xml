@@ -381,4 +381,11 @@
     <string name="settings_trakt_enqueue_skipped_not_connected">Skipped (Not Connected)</string>
     <string name="settings_trakt_enqueue_skipped_auto_push_off">Skipped (Auto-Push Off)</string>
     <string name="settings_trakt_enqueue_skipped_already_pushed">Skipped (Already Pushed)</string>
+
+    <string name="login_forgot_password">Forgot password</string>
+    <string name="login_reset_sending">Sending...</string>
+    <string name="login_reset_sent">If this email is registered, a password reset link has been sent. Check your spam folder too.</string>
+    <string name="guest_merge_question">Add your guest list to this account?</string>
+    <string name="guest_merge_add">Add</string>
+    <string name="guest_merge_skip">Don\'t add</string>
 </resources>

@@ -10,6 +10,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.kaan.watchlist.data.repository.MediaRepository
+import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.screens.DetailScreen
 import com.kaan.watchlist.screens.HomeScreen
 import com.kaan.watchlist.screens.LoginScreen
@@ -30,6 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 fun SetupNavGraph(
     navController: NavHostController,
     initialMediaId: Int? = null,
+    initialMediaType: MediaType? = null,
     onInitialMediaIdHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -52,9 +54,13 @@ fun SetupNavGraph(
         }
     }
 
-    LaunchedEffect(initialMediaId) {
+    LaunchedEffect(initialMediaId, initialMediaType) {
         if (initialMediaId != null) {
-            navController.navigate(Screen.Detail.createRoute(initialMediaId))
+            // Eski bildirimlerde tür yok; kayıt listeden bulunur.
+            val type = initialMediaType ?: sharedViewModel.findMediaType(initialMediaId)
+            if (type != null) {
+                navController.navigate(Screen.Detail.createRoute(type, initialMediaId))
+            }
             onInitialMediaIdHandled()
         }
     }
@@ -77,10 +83,14 @@ fun SetupNavGraph(
         }
         composable(
             route = Screen.Detail.route,
-            arguments = listOf(navArgument("mediaId") { type = NavType.IntType })
+            arguments = listOf(
+                navArgument("type") { type = NavType.StringType },
+                navArgument("mediaId") { type = NavType.IntType }
+            )
         ) { backStackEntry ->
             val mediaId = backStackEntry.arguments?.getInt("mediaId") ?: 0
-            DetailScreen(navController = navController, viewModel = sharedViewModel, mediaId = mediaId)
+            val mediaType = if (backStackEntry.arguments?.getString("type") == MediaType.TV.name) MediaType.TV else MediaType.MOVIE
+            DetailScreen(navController = navController, viewModel = sharedViewModel, mediaId = mediaId, mediaType = mediaType)
         }
         composable(route = Screen.Stats.route) {
             StatsScreen(navController = navController, viewModel = sharedViewModel)

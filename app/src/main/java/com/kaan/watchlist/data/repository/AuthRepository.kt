@@ -23,6 +23,9 @@ object AuthRepository {
     /** E-posta ile giriş yapmış gerçek bir kullanıcı var mı (anonim oturum sayılmaz). */
     val isSignedIn: Boolean get() = auth.currentUser?.isAnonymous == false
 
+    /** E-posta ile giriş yapmış hesabın uid'si; misafirken null. */
+    val currentUid: String? get() = auth.currentUser?.takeIf { !it.isAnonymous }?.uid
+
     private var backgroundListener: FirebaseAuth.AuthStateListener? = null
 
     /**
@@ -104,6 +107,37 @@ object AuthRepository {
                     ?: onSuccess()
             }
             .addOnFailureListener { e -> onError(toMessage(e, context)) }
+    }
+
+    /**
+     * Şifre yenileme e-postası gönderir. Hesabın var olup olmadığı belli edilmez: kullanıcı bulunamadığında da
+     * [onSuccess] çağrılır.
+     */
+    fun sendPasswordReset(
+        email: String,
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val cleanEmail = email.trim()
+        if (!Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            onError(context.getString(R.string.auth_err_invalid_email))
+            return
+        }
+
+        // Arayüz İngilizce dışındaki dillerde Türkçedir (values / values-en).
+        val language = context.resources.configuration.locales[0]?.language
+        auth.setLanguageCode(if (language == "en") "en" else "tr")
+        auth.sendPasswordResetEmail(cleanEmail)
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { e ->
+                when (e) {
+                    is FirebaseAuthInvalidUserException -> onSuccess()
+                    is FirebaseAuthInvalidCredentialsException ->
+                        onError(context.getString(R.string.auth_err_invalid_email))
+                    else -> onError(toMessage(e, context))
+                }
+            }
     }
 
     /** E-posta oturumunu kapatır; arka plan oturumu ardından otomatik olarak anonim açılır. */

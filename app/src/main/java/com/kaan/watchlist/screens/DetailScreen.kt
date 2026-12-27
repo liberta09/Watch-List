@@ -100,7 +100,7 @@ import android.net.Uri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaId: Int) {
+fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaId: Int, mediaType: MediaType) {
     val selectedMedia by viewModel.selectedMedia.collectAsState()
     val isLoading by viewModel.isLoadingDetails.collectAsState()
     val detailNotFound by viewModel.detailNotFound.collectAsState()
@@ -111,8 +111,8 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
     val seasonDetails by viewModel.currentSeasonDetails.collectAsState()
     val currentSeasonKey by viewModel.currentSeasonKey.collectAsState()
 
-    LaunchedEffect(mediaId) {
-        viewModel.loadMediaDetails(mediaId)
+    LaunchedEffect(mediaId, mediaType) {
+        viewModel.loadMediaDetails(mediaId, mediaType)
     }
 
     if (detailNotFound) {
@@ -123,7 +123,7 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
     }
 
     val rawMedia = selectedMedia
-    if (rawMedia == null || rawMedia.id != mediaId) {
+    if (rawMedia == null || rawMedia.id != mediaId || rawMedia.type != mediaType) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -636,7 +636,7 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
                             val userMedia = viewModel.withUserState(rec, myList, favorites)
                             MediaCard(
                                 media = userMedia,
-                                onClick = { navController.navigate(Screen.Detail.createRoute(userMedia.id)) },
+                                onClick = { navController.navigate(Screen.Detail.createRoute(userMedia.type, userMedia.id)) },
                                 onToggleList = {
                                     if (!it.isInList) {
                                         viewModel.addToList(it, watched = false)

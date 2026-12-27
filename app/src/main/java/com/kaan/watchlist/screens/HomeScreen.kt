@@ -78,6 +78,7 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
     val bottomNavController = rememberNavController()
     val updateStatus by viewModel.updateStatus.collectAsState()
     val currentAnnouncement by viewModel.currentAnnouncement.collectAsState()
+    val guestMergePrompt by viewModel.guestMergePrompt.collectAsState()
     var showUpdateDialog by remember { mutableStateOf(true) }
 
     val navBackStackEntry by bottomNavController.currentBackStackEntryAsState()
@@ -212,6 +213,41 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
         )
     }
 
+    if (guestMergePrompt) {
+        AlertDialog(
+            // Cevap verilmeden kapanmaz; yalnızca düğmeler kapatır.
+            onDismissRequest = { },
+            text = {
+                Text(
+                    text = stringResource(R.string.guest_merge_question),
+                    color = LightText,
+                    fontSize = 17.sp,
+                    lineHeight = 24.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.answerGuestMerge(true) },
+                    colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.tvFocusable(shape = RoundedCornerShape(8.dp), onClick = { viewModel.answerGuestMerge(true) })
+                ) {
+                    Text(stringResource(R.string.guest_merge_add), color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.answerGuestMerge(false) },
+                    modifier = Modifier.tvFocusable(shape = RoundedCornerShape(8.dp), onClick = { viewModel.answerGuestMerge(false) })
+                ) {
+                    Text(stringResource(R.string.guest_merge_skip), color = Color.Gray)
+                }
+            },
+            containerColor = DarkSurface,
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
+
     val items = listOf(
         BottomNavItem(BottomNavScreen.Discover, Icons.Default.Home),
         BottomNavItem(BottomNavScreen.Search, Icons.Default.Search),
@@ -272,20 +308,20 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(BottomNavScreen.Discover.route) {
-                DiscoverTab(viewModel = viewModel, onMediaClick = { rootNavController.navigate(Screen.Detail.createRoute(it.id)) })
+                DiscoverTab(viewModel = viewModel, onMediaClick = { rootNavController.navigate(Screen.Detail.createRoute(it.type, it.id)) })
             }
             composable(BottomNavScreen.Search.route) {
-                SearchTab(viewModel = viewModel, onMediaClick = { rootNavController.navigate(Screen.Detail.createRoute(it.id)) })
+                SearchTab(viewModel = viewModel, onMediaClick = { rootNavController.navigate(Screen.Detail.createRoute(it.type, it.id)) })
             }
             composable(BottomNavScreen.MyList.route) {
                 MyListTab(
                     viewModel = viewModel,
-                    onMediaClick = { rootNavController.navigate(Screen.Detail.createRoute(it.id)) },
+                    onMediaClick = { rootNavController.navigate(Screen.Detail.createRoute(it.type, it.id)) },
                     onNavigateToStats = { rootNavController.navigate(Screen.Stats.route) }
                 )
             }
             composable(BottomNavScreen.Favorites.route) {
-                FavoritesTab(viewModel = viewModel, onMediaClick = { rootNavController.navigate(Screen.Detail.createRoute(it.id)) })
+                FavoritesTab(viewModel = viewModel, onMediaClick = { rootNavController.navigate(Screen.Detail.createRoute(it.type, it.id)) })
             }
             composable(BottomNavScreen.Settings.route) {
                 SettingsTab(

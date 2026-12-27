@@ -1,10 +1,10 @@
 {
   "enabled": true,
-  "id": "announcement_009",
-  "title": "Watch List 1.1.26",
-  "message": "Yeni: \"Play'de İzle\" düğmesi, Play'de izlediklerinin ve favorilerinin Watch List'e aktarılması ve \"Play'de devam et\" sırası. Bu özellikler Play 1.4.3 gerektirir (Play > Ayarlar'da Watch List profili seçili olmalı).",
+  "id": "announcement_010",
+  "title": "Watch List 1.1.27",
+  "message": "Artık her hesabın listesi ayrı tutuluyor, aynı numarayı taşıyan film ve diziler birbirine karışmıyor. Şifreni unutursan giriş ekranındaki \"Şifremi unuttum\" ile yenileyebilirsin.",
   "buttonText": "Harika!",
-  "titleEn": "Watch List 1.1.26",
-  "messageEn": "New: a \"Watch in Play\" button, your Play watched titles and favorites carried over to Watch List, and a \"Continue in Play\" row. These features need Play 1.4.3 (pick the Watch List profile in Play > Settings).",
+  "titleEn": "Watch List 1.1.27",
+  "messageEn": "Each account now keeps its own separate list, and movies and shows that share the same number no longer get mixed up. Forgot your password? Reset it with \"Forgot password\" on the sign-in screen.",
   "buttonTextEn": "Great!"
 }

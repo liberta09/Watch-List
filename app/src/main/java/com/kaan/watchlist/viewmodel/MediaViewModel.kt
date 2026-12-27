@@ -9,6 +9,11 @@ import com.kaan.watchlist.data.api.WatchProviderCountryDto
 import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.MediaItem
+import com.kaan.watchlist.domain.model.MediaKey
+import com.kaan.watchlist.domain.model.MediaListRules
+import com.kaan.watchlist.domain.model.findMedia
+import com.kaan.watchlist.domain.model.hasMedia
+import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -17,7 +22,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 import com.kaan.watchlist.data.repository.UpdateRepository
 import com.kaan.watchlist.data.repository.UpdateStatus
@@ -57,8 +67,8 @@ class MediaViewModel(
     private val _personalRecommendations = MutableStateFlow<List<MediaItem>>(emptyList())
     val personalRecommendations: StateFlow<List<MediaItem>> = _personalRecommendations.asStateFlow()
 
-    private val _recommendationReasons = MutableStateFlow<Map<Int, String>>(emptyMap())
-    val recommendationReasons: StateFlow<Map<Int, String>> = _recommendationReasons.asStateFlow()
+    private val _recommendationReasons = MutableStateFlow<Map<MediaKey, String>>(emptyMap())
+    val recommendationReasons: StateFlow<Map<MediaKey, String>> = _recommendationReasons.asStateFlow()
 
     private val _recommendations = MutableStateFlow<List<MediaItem>>(emptyList())
     val recommendations: StateFlow<List<MediaItem>> = _recommendations.asStateFlow()
@@ -91,8 +101,9 @@ class MediaViewModel(
     private val _currentSeasonKey = MutableStateFlow<String?>(null)
     val currentSeasonKey = _currentSeasonKey.asStateFlow()
     
-    private val mediaCache = mutableMapOf<Int, MediaItem>()
+    private val mediaCache = mutableMapOf<MediaKey, MediaItem>()
     private var detailJob: Job? = null
+    private var homeJob: Job? = null
 
     private val _detailNotFound = MutableStateFlow(false)
     val detailNotFound = _detailNotFound.asStateFlow()
@@ -103,8 +114,8 @@ class MediaViewModel(
     val notificationsEnabled = repository.notificationsEnabled
 
     fun withUserState(item: MediaItem, myList: List<MediaItem>, favorites: List<MediaItem>): MediaItem {
-        val listRecord = myList.find { it.id == item.id }
-        val favRecord = favorites.find { it.id == item.id }
+        val listRecord = myList.findMedia(item.id, item.type)
+        val favRecord = favorites.findMedia(item.id, item.type)
 
         val inList = listRecord != null
         val isFav = favRecord != null
@@ -136,7 +147,17 @@ class MediaViewModel(
 
     fun setLoggedIn(loggedIn: Boolean) {
         repository.isLoggedIn = loggedIn
+        if (loggedIn) syncPlayWatched()
     }
+
+    val guestMergePrompt = repository.guestMergePrompt
+
+    fun answerGuestMerge(add: Boolean) {
+        repository.answerGuestMerge(add)
+    }
+
+    fun findMediaType(mediaId: Int): MediaType? =
+        MediaListRules.findType(mediaId, myList.value, favorites.value)
     
     private val _isSearching = MutableStateFlow(false)
     val isSearching = _isSearching.asStateFlow()
@@ -152,10 +173,44 @@ class MediaViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            repository.ownerSession.drop(1).collectLatest {
+                clearPreviousOwnerState()
+                // Öneriler yeni sahibin listesine göre hazırlansın; internet yoksa sonsuza dek beklenmez.
+                withTimeoutOrNull(5_000) { repository.isDataLoaded.first { it } }
+                loadHomeData()
+                repository.syncPlayWatched()
+            }
+        }
+    }
+
+    /** Katalog kayıtları önceki sahibin puan/izlenme durumunu taşır; yeni sahibin listesine geçmesin. */
+    private fun clearPreviousOwnerState() {
+        homeJob?.cancel()
+        searchJob?.cancel()
+        detailJob?.cancel()
+        mediaCache.clear()
+        _isDiscoverLoading.value = true
+        _popularMovies.value = emptyList()
+        _popularTvShows.value = emptyList()
+        _trending.value = emptyList()
+        _nowPlaying.value = emptyList()
+        _upcoming.value = emptyList()
+        _upcomingForUser.value = emptyList()
+        _personalRecommendations.value = emptyList()
+        _recommendationReasons.value = emptyMap()
+        _recommendations.value = emptyList()
+        _searchResults.value = emptyList()
+        _isSearching.value = false
+        _selectedMedia.value = null
+        _traktDeviceCode.value = null
+        _traktImportState.value = ImportState.Idle
+        _traktConnected.value = traktRepository.isConnected()
     }
 
     fun loadHomeData() {
-        viewModelScope.launch {
+        homeJob?.cancel()
+        homeJob = viewModelScope.launch {
             _isDiscoverLoading.value = true
             _discoverError.value = null
             
@@ -181,7 +236,7 @@ class MediaViewModel(
             // Personal Recommendations Logic
             val currentMyList = repository.myList.value
             val currentFavorites = repository.favorites.value
-            val allUserMedia = (currentMyList + currentFavorites).distinctBy { it.id }
+            val allUserMedia = (currentMyList + currentFavorites).distinctBy { it.mediaKey }
             
             val highlyRated = allUserMedia.filter { (it.userRating ?: 0) >= 7 }
                 .sortedByDescending { it.userRating }
@@ -191,11 +246,11 @@ class MediaViewModel(
                 .sortedByDescending { it.watchedAt ?: 0L }
                 .take(3)
                 
-            val seeds = (highlyRated + recentlyWatched).distinctBy { it.id }.take(5)
+            val seeds = (highlyRated + recentlyWatched).distinctBy { it.mediaKey }.take(5)
                 
-            val personalRecsMap = mutableMapOf<Int, Int>()
-            val personalRecsReasons = mutableMapOf<Int, String>()
-            val fetchedRecs = mutableMapOf<Int, MediaItem>()
+            val personalRecsMap = mutableMapOf<MediaKey, Int>()
+            val personalRecsReasons = mutableMapOf<MediaKey, String>()
+            val fetchedRecs = mutableMapOf<MediaKey, MediaItem>()
             
             if (seeds.isNotEmpty()) {
                 val recJobs = seeds.map { seed ->
@@ -213,33 +268,35 @@ class MediaViewModel(
                 val favList = repository.favorites.value
                 for ((seedTitle, recs) in results) {
                     for (rec in recs) {
-                        val inList = currentMyList.any { it.id == rec.id }
-                        val inFav = favList.any { it.id == rec.id }
+                        val inList = currentMyList.hasMedia(rec.id, rec.type)
+                        val inFav = favList.hasMedia(rec.id, rec.type)
                         if (!inList && !inFav) {
-                            personalRecsMap[rec.id] = personalRecsMap.getOrDefault(rec.id, 0) + 1
-                            if (!personalRecsReasons.containsKey(rec.id)) {
-                                personalRecsReasons[rec.id] = seedTitle
+                            personalRecsMap[rec.mediaKey] = personalRecsMap.getOrDefault(rec.mediaKey, 0) + 1
+                            if (!personalRecsReasons.containsKey(rec.mediaKey)) {
+                                personalRecsReasons[rec.mediaKey] = seedTitle
                             }
-                            fetchedRecs[rec.id] = rec
+                            fetchedRecs[rec.mediaKey] = rec
                         }
                     }
                 }
             }
 
-            val sortedPersonalRecs = fetchedRecs.values.sortedWith(compareByDescending<MediaItem> { personalRecsMap[it.id] ?: 0 }
+            val sortedPersonalRecs = fetchedRecs.values.sortedWith(compareByDescending<MediaItem> { personalRecsMap[it.mediaKey] ?: 0 }
                 .thenByDescending { it.voteAverage ?: 0.0 })
                 .take(20)
 
-            _personalRecommendations.value = sortedPersonalRecs.also { list -> list.forEach { mediaCache[it.id] = it } }
+            if (!isActive) return@launch
+            _personalRecommendations.value = sortedPersonalRecs.also { list -> list.forEach { mediaCache[it.mediaKey] = it } }
             _recommendationReasons.value = personalRecsReasons
 
-            _popularMovies.value = popMoviesDef.await().also { list -> list.forEach { mediaCache[it.id] = it } }
-            _popularTvShows.value = popTvDef.await().also { list -> list.forEach { mediaCache[it.id] = it } }
-            _trending.value = trendDef.await().also { list -> list.forEach { mediaCache[it.id] = it } }
-            _nowPlaying.value = nowPlayDef.await().also { list -> list.forEach { mediaCache[it.id] = it } }
-            _upcoming.value = upcomingDef.await().also { list -> list.forEach { mediaCache[it.id] = it } }
-            _upcomingForUser.value = upcomingUserDef.await().also { list -> list.forEach { mediaCache[it.id] = it } }
+            _popularMovies.value = popMoviesDef.await().also { list -> list.forEach { mediaCache[it.mediaKey] = it } }
+            _popularTvShows.value = popTvDef.await().also { list -> list.forEach { mediaCache[it.mediaKey] = it } }
+            _trending.value = trendDef.await().also { list -> list.forEach { mediaCache[it.mediaKey] = it } }
+            _nowPlaying.value = nowPlayDef.await().also { list -> list.forEach { mediaCache[it.mediaKey] = it } }
+            _upcoming.value = upcomingDef.await().also { list -> list.forEach { mediaCache[it.mediaKey] = it } }
+            _upcomingForUser.value = upcomingUserDef.await().also { list -> list.forEach { mediaCache[it.mediaKey] = it } }
 
+            if (!isActive) return@launch
             if (_popularMovies.value.isEmpty() && _popularTvShows.value.isEmpty()) {
                 _discoverError.value = repository.context.getString(R.string.toast_page_load_error)
             }
@@ -265,10 +322,11 @@ class MediaViewModel(
             _searchError.value = null
             try {
                 val results = repository.search(query)
+                if (!isActive) return@launch
                 if (results.isEmpty()) {
                     _searchError.value = repository.context.getString(R.string.err_no_results)
                 }
-                _searchResults.value = results.also { list -> list.forEach { mediaCache[it.id] = it } }
+                _searchResults.value = results.also { list -> list.forEach { mediaCache[it.mediaKey] = it } }
             } catch (e: Exception) {
                 _searchError.value = repository.context.getString(R.string.err_search_failed, e.localizedMessage ?: "")
             } finally {
@@ -281,15 +339,15 @@ class MediaViewModel(
         _searchResults.value = emptyList()
     }
     
-    fun loadMediaDetails(mediaId: Int) {
+    fun loadMediaDetails(mediaId: Int, type: MediaType) {
         detailJob?.cancel()
         detailJob = viewModelScope.launch {
             _isLoadingDetails.value = true
             _detailNotFound.value = false
 
-            val baseMedia = myList.value.find { it.id == mediaId }
-                ?: favorites.value.find { it.id == mediaId }
-                ?: mediaCache[mediaId]
+            val baseMedia = myList.value.findMedia(mediaId, type)
+                ?: favorites.value.findMedia(mediaId, type)
+                ?: mediaCache[mediaId to type]
             
             _recommendations.value = emptyList()
             _watchProviders.value = null
@@ -302,7 +360,9 @@ class MediaViewModel(
                 loadRecommendations(baseMedia.id, baseMedia.type)
                 // Then fetch details
                 val detailedMedia = repository.fetchMediaDetails(baseMedia)
-                mediaCache[detailedMedia.id] = detailedMedia
+                // Bu arada başka bir detay açıldıysa veya hesap değiştiyse geç gelen sonuç yazılmaz.
+                if (!isActive) return@launch
+                mediaCache[detailedMedia.mediaKey] = detailedMedia
                 _selectedMedia.value = detailedMedia
             } else {
                 _selectedMedia.value = null
@@ -314,7 +374,7 @@ class MediaViewModel(
 
     fun loadRecommendations(mediaId: Int, type: MediaType) {
         viewModelScope.launch {
-            _recommendations.value = repository.getRecommendations(mediaId, type).also { list -> list.forEach { mediaCache[it.id] = it } }
+            _recommendations.value = repository.getRecommendations(mediaId, type).also { list -> list.forEach { mediaCache[it.mediaKey] = it } }
         }
     }
 
@@ -431,6 +491,15 @@ class MediaViewModel(
     }
 
     fun startTraktAuth() {
+        // Bağlantı bir hesaba ait olmalı; misafirken kurulmaz.
+        if (!com.kaan.watchlist.data.repository.AuthRepository.isSignedIn) {
+            android.widget.Toast.makeText(
+                repository.context,
+                repository.context.getString(R.string.toast_login_required),
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
         viewModelScope.launch {
             _traktDeviceCode.value = null
             val code = traktRepository.startDeviceAuth()
@@ -461,10 +530,14 @@ class MediaViewModel(
     fun importFromTrakt() {
         if (_traktImportState.value is ImportState.InProgress) return
         viewModelScope.launch {
+            val session = repository.ownerSession.value
             _traktImportState.value = ImportState.InProgress(0, 0)
             val result = traktRepository.importAll { done, total ->
-                _traktImportState.value = ImportState.InProgress(done, total)
+                if (session == repository.ownerSession.value) {
+                    _traktImportState.value = ImportState.InProgress(done, total)
+                }
             }
+            if (session != repository.ownerSession.value) return@launch
             _traktImportState.value = ImportState.Completed(result)
             if (result.errorMessage == null) {
                 repository.refreshUpcomingInfo()

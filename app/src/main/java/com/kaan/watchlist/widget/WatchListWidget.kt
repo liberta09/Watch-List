@@ -126,6 +126,7 @@ class WatchListWidget : GlanceAppWidget() {
         val intent = Intent(LocalContext.current, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("open_media_id", row.id)
+            putExtra("open_media_type", row.type.name)
         }
         
         Column(

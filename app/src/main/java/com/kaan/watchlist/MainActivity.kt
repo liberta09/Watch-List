@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
 import com.kaan.watchlist.data.repository.AuthRepository
+import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.navigation.SetupNavGraph
 import com.kaan.watchlist.ui.components.tvFocusable
 import com.kaan.watchlist.ui.theme.BlueAccent
@@ -45,6 +46,7 @@ import android.content.Context
 
 class MainActivity : AppCompatActivity() {
     private val openMediaId = mutableStateOf<Int?>(null)
+    private val openMediaType = mutableStateOf<MediaType?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -55,6 +57,8 @@ class MainActivity : AppCompatActivity() {
     private fun handleIntent(intent: Intent?) {
         val id = intent?.getIntExtra("open_media_id", -1) ?: -1
         if (id != -1) {
+            val typeName = intent?.getStringExtra("open_media_type")
+            openMediaType.value = MediaType.values().find { it.name == typeName }
             openMediaId.value = id
         }
     }
@@ -93,7 +97,11 @@ class MainActivity : AppCompatActivity() {
                     SetupNavGraph(
                         navController = navController,
                         initialMediaId = openMediaId.value,
-                        onInitialMediaIdHandled = { openMediaId.value = null }
+                        initialMediaType = openMediaType.value,
+                        onInitialMediaIdHandled = {
+                            openMediaId.value = null
+                            openMediaType.value = null
+                        }
                     )
 
                     when (val state = downloadState) {

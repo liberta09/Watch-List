@@ -380,4 +380,11 @@
     <string name="settings_trakt_enqueue_skipped_not_connected">Atlandı (Bağlantı Yok)</string>
     <string name="settings_trakt_enqueue_skipped_auto_push_off">Atlandı (Otomatik Gönderim Kapalı)</string>
     <string name="settings_trakt_enqueue_skipped_already_pushed">Atlandı (Zaten Gönderilmiş)</string>
+
+    <string name="login_forgot_password">Şifremi unuttum</string>
+    <string name="login_reset_sending">Gönderiliyor...</string>
+    <string name="login_reset_sent">Bu e-posta kayıtlıysa şifre yenileme bağlantısı gönderildi. Gereksiz klasörüne de bak.</string>
+    <string name="guest_merge_question">Misafir listen bu hesaba eklensin mi?</string>
+    <string name="guest_merge_add">Ekle</string>
+    <string name="guest_merge_skip">Ekleme</string>
 </resources>
