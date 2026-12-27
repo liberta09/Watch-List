@@ -282,7 +282,7 @@
     <string name="settings_current_version">Current version: %1$s</string>
     <string name="settings_new_version_available">New version available: %1$s</string>
     <string name="settings_share_my_shares">My shares</string>
-    <string name="settings_share_list_msg">I sent you my Watch List! In the app, go to Settings &gt; Open list with code and enter this code: %1$s</string>
+    <string name="settings_share_list_msg">I sent you my Watch List! In the app, go to Settings &gt; Sharing &gt; Open with code and enter this code: %1$s</string>
     <string name="settings_trakt_not_configured">Trakt is not configured.</string>
     <!-- Widget Data -->
     <string name="widget_today">Today</string>
@@ -431,4 +431,86 @@
     <string name="share_err_denied">Sharing is currently turned off on the server. Your list is fine, please try again later.</string>
     <string name="share_err_network">Could not reach the server. Check your connection and try again.</string>
     <string name="share_err_unknown">Sharing could not be completed. Please try again shortly.</string>
+    <string name="stats_none">–</string>
+    <string name="settings_open_stats">Open statistics</string>
+    <string name="settings_back">Back to settings</string>
+    <string name="settings_figure_watched">watched</string>
+    <string name="settings_figure_episodes">episodes</string>
+    <string name="settings_figure_time">watch time</string>
+    <string name="settings_figure_average">average score</string>
+    <string name="settings_hours_short">%1$d h</string>
+    <plurals name="settings_value_shares">
+        <item quantity="one">%1$d active list</item>
+        <item quantity="other">%1$d active lists</item>
+    </plurals>
+    <string name="settings_value_no_shares">No shares</string>
+    <string name="settings_value_connected">Connected</string>
+    <string name="settings_value_not_connected">Not connected</string>
+    <string name="settings_value_expired">Expired</string>
+    <plurals name="settings_value_pending">
+        <item quantity="one">%1$d pending</item>
+        <item quantity="other">%1$d pending</item>
+    </plurals>
+    <string name="settings_value_unavailable">Unavailable</string>
+    <string name="settings_value_on">On</string>
+    <string name="settings_value_off">Off</string>
+    <string name="settings_value_up_to_date">%1$s, up to date</string>
+    <string name="settings_value_update">%1$s, update available</string>
+    <string name="settings_change_password">Change password</string>
+    <string name="settings_change_password_desc">We will email you a reset link</string>
+    <string name="settings_change_password_confirm">Send a password reset link to %1$s?</string>
+    <string name="settings_change_password_send">Send</string>
+    <string name="settings_change_password_sent">Link sent. Check your spam folder too.</string>
+    <plurals name="settings_guest_waiting">
+        <item quantity="one">%1$d title is waiting to be added to your account</item>
+        <item quantity="other">%1$d titles are waiting to be added to your account</item>
+    </plurals>
+    <string name="settings_open_code_short">Open with code</string>
+    <plurals name="settings_share_info">
+        <item quantity="one">%1$d title, %2$s</item>
+        <item quantity="other">%1$d titles, %2$s</item>
+    </plurals>
+    <string name="settings_share_copy_code">Copy the code for %1$s</string>
+    <string name="settings_share_copied">Code copied</string>
+    <string name="settings_share_more">Options for %1$s</string>
+    <string name="settings_share_copy">Copy code</string>
+    <string name="settings_share_send">Send code</string>
+    <string name="settings_share_stop_failed">Could not stop sharing. Check your connection.</string>
+    <string name="settings_share_load_failed">Could not load your shares.</string>
+    <string name="settings_share_empty_hint">You have no active shares. You can send your list to a friend with a code.</string>
+    <string name="settings_trakt_intro">Connect your account to bring in your history. Every episode you mark here can be saved to Trakt too.</string>
+    <string name="settings_trakt_import_title">Import watch history</string>
+    <string name="settings_trakt_import_later">Available after you connect</string>
+    <string name="settings_trakt_import_desc">Adds your watched titles, ratings and list</string>
+    <string name="settings_trakt_expired_note">Your Trakt session has expired. Pending records will be sent after you reconnect.</string>
+    <string name="settings_trakt_reconnect">Reconnect</string>
+    <string name="settings_trakt_auto_push_desc">Movies and episodes you mark are saved to Trakt</string>
+    <string name="settings_notifications_new">New episode notifications</string>
+    <string name="settings_notifications_new_desc">Lets you know on the day it airs</string>
+    <string name="settings_check_upcoming_desc">Scans the shows and movies in your list</string>
+    <string name="settings_lang_system_title">System language</string>
+    <string name="settings_lang_system_desc">Same as your device</string>
+    <string name="settings_lang_tr_desc">Turkish</string>
+    <string name="settings_lang_en_desc">English</string>
+    <string name="settings_app_version">Watch List %1$s</string>
+    <string name="settings_latest_version">You have the latest version</string>
+    <string name="settings_telegram_desc">Announcements and support</string>
+    <string name="stats_until_now">So far</string>
+    <string name="stats_until_now_wide">What you have watched so far</string>
+    <string name="stats_hours">%1$d hours</string>
+    <string name="stats_minutes">%1$d minutes</string>
+    <string name="stats_that_is_days">watched. That is %1$d days and %2$d hours.</string>
+    <string name="stats_that_is">watched.</string>
+    <string name="stats_equals_days">That is %1$d days and %2$d hours.</string>
+    <string name="stats_figure_movies">movies</string>
+    <string name="stats_figure_shows">shows</string>
+    <plurals name="stats_year_count">
+        <item quantity="one">%1$d title watched</item>
+        <item quantity="other">%1$d titles watched</item>
+    </plurals>
+    <string name="stats_month_value">%1$s: %2$d</string>
+    <string name="stats_top_rated">Your highest scores</string>
+    <string name="stats_no_ratings">Titles you rate will appear here.</string>
+    <string name="stats_genres">Your most watched genres</string>
+    <string name="stats_actors">Actors you see often</string>
 </resources>

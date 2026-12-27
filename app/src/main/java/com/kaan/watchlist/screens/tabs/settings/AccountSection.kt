@@ -1,0 +1,101 @@
+package com.kaan.watchlist.screens.tabs.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.kaan.watchlist.R
+import com.kaan.watchlist.data.repository.AuthRepository
+import com.kaan.watchlist.ui.components.DialogButtons
+import com.kaan.watchlist.ui.components.DialogText
+import com.kaan.watchlist.ui.components.RequestTvFocus
+import com.kaan.watchlist.ui.components.WlDialog
+import com.kaan.watchlist.ui.theme.DangerText
+import com.kaan.watchlist.viewmodel.MediaViewModel
+
+@Composable
+internal fun AccountSection(viewModel: MediaViewModel, onLogout: () -> Unit) {
+    val context = LocalContext.current
+    val guestAddVisible by viewModel.guestAddVisible.collectAsState()
+    val email = remember { AuthRepository.currentEmail.orEmpty() }
+    var askGuestAdd by remember { mutableStateOf(false) }
+    var askPassword by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+
+    Column {
+        SettingRow(stringResource(R.string.login_email), description = email, icon = R.drawable.ic_wl_mail)
+        SettingRow(
+            stringResource(R.string.settings_change_password),
+            onClick = { if (!sending) askPassword = true },
+            description = stringResource(if (sending) R.string.login_reset_sending else R.string.settings_change_password_desc),
+            icon = R.drawable.ic_wl_lock
+        )
+        if (guestAddVisible) {
+            val count = remember(guestAddVisible) { viewModel.pendingGuestCount() }
+            SettingRow(
+                stringResource(R.string.settings_add_guest_list),
+                onClick = { askGuestAdd = true },
+                description = if (count > 0) pluralStringResource(R.plurals.settings_guest_waiting, count, count) else null,
+                icon = R.drawable.ic_wl_download
+            )
+        }
+        SettingRow(stringResource(R.string.settings_logout), onClick = onLogout, icon = R.drawable.ic_wl_logout, titleColor = DangerText, chevron = false, divider = false)
+    }
+
+    if (askPassword) {
+        val sent = stringResource(R.string.settings_change_password_sent)
+        ConfirmDialog(
+            question = stringResource(R.string.settings_change_password_confirm, email),
+            confirm = stringResource(R.string.settings_change_password_send),
+            onDismiss = { askPassword = false }
+        ) {
+            askPassword = false
+            sending = true
+            AuthRepository.sendPasswordReset(
+                email = email,
+                context = context,
+                onSuccess = { sending = false; viewModel.showMessage(sent) },
+                onError = { sending = false; viewModel.showMessage(it) }
+            )
+        }
+    }
+    if (askGuestAdd) {
+        val added = stringResource(R.string.msg_guest_list_added)
+        val failed = stringResource(R.string.msg_guest_list_failed)
+        ConfirmDialog(
+            question = stringResource(R.string.guest_merge_question),
+            confirm = stringResource(R.string.guest_merge_add),
+            onDismiss = { askGuestAdd = false }
+        ) {
+            askGuestAdd = false
+            viewModel.showMessage(if (viewModel.addGuestListToAccount()) added else failed)
+        }
+    }
+}
+
+@Composable
+internal fun ConfirmDialog(question: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    RequestTvFocus(focus)
+    WlDialog(
+        onDismissRequest = onDismiss,
+        buttons = {
+            DialogButtons(
+                confirmText = confirm,
+                onConfirm = onConfirm,
+                dismissText = stringResource(R.string.general_cancel),
+                onDismiss = onDismiss,
+                confirmFocus = focus
+            )
+        }
+    ) {
+        DialogText(question)
+    }
+}

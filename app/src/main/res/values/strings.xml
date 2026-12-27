@@ -281,7 +281,7 @@
     <string name="settings_current_version">Mevcut sürüm: %1$s</string>
     <string name="settings_new_version_available">Yeni sürüm mevcut: %1$s</string>
     <string name="settings_share_my_shares">Paylaşımlarım</string>
-    <string name="settings_share_list_msg">Watch List listemi sana gönderdim! Uygulamada Ayarlar &gt; Kod ile liste aç bölümüne şu kodu gir: %1$s</string>
+    <string name="settings_share_list_msg">Watch List listemi sana gönderdim! Uygulamada Ayarlar &gt; Paylaşım &gt; Kodla aç bölümüne şu kodu gir: %1$s</string>
     <string name="settings_trakt_not_configured">Trakt yapılandırılmamış.</string>
     <!-- Widget Data -->
     <string name="widget_today">Bugün</string>
@@ -430,4 +430,81 @@
     <string name="share_err_denied">Paylaşım şu an sunucuda kapalı. Listende bir sorun yok, daha sonra tekrar dene.</string>
     <string name="share_err_network">Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.</string>
     <string name="share_err_unknown">Paylaşım tamamlanamadı. Biraz sonra tekrar dene.</string>
+    <string name="stats_none">–</string>
+    <string name="settings_open_stats">İstatistikleri aç</string>
+    <string name="settings_back">Ayarlara dön</string>
+    <string name="settings_figure_watched">izlendi</string>
+    <string name="settings_figure_episodes">bölüm</string>
+    <string name="settings_figure_time">izleme süresi</string>
+    <string name="settings_figure_average">ortalama puan</string>
+    <string name="settings_hours_short">%1$d sa</string>
+    <plurals name="settings_value_shares">
+        <item quantity="other">%1$d etkin liste</item>
+    </plurals>
+    <string name="settings_value_no_shares">Paylaşım yok</string>
+    <string name="settings_value_connected">Bağlı</string>
+    <string name="settings_value_not_connected">Bağlı değil</string>
+    <string name="settings_value_expired">Süresi doldu</string>
+    <plurals name="settings_value_pending">
+        <item quantity="other">%1$d bekliyor</item>
+    </plurals>
+    <string name="settings_value_unavailable">Kullanılamıyor</string>
+    <string name="settings_value_on">Açık</string>
+    <string name="settings_value_off">Kapalı</string>
+    <string name="settings_value_up_to_date">%1$s, güncel</string>
+    <string name="settings_value_update">%1$s, yeni sürüm var</string>
+    <string name="settings_change_password">Şifreyi değiştir</string>
+    <string name="settings_change_password_desc">Yenileme bağlantısı e-postana gelir</string>
+    <string name="settings_change_password_confirm">%1$s adresine şifre yenileme bağlantısı gönderilsin mi?</string>
+    <string name="settings_change_password_send">Gönder</string>
+    <string name="settings_change_password_sent">Bağlantı gönderildi. Gereksiz klasörüne de bak.</string>
+    <plurals name="settings_guest_waiting">
+        <item quantity="other">%1$d yapım hesabına eklenmeyi bekliyor</item>
+    </plurals>
+    <string name="settings_open_code_short">Kodla aç</string>
+    <plurals name="settings_share_info">
+        <item quantity="other">%1$d yapım, %2$s</item>
+    </plurals>
+    <string name="settings_share_copy_code">%1$s kodunu kopyala</string>
+    <string name="settings_share_copied">Kod kopyalandı</string>
+    <string name="settings_share_more">%1$s için seçenekler</string>
+    <string name="settings_share_copy">Kodu kopyala</string>
+    <string name="settings_share_send">Kodu gönder</string>
+    <string name="settings_share_stop_failed">Paylaşım kapatılamadı. İnternet bağlantını kontrol et.</string>
+    <string name="settings_share_load_failed">Paylaşımların yüklenemedi.</string>
+    <string name="settings_share_empty_hint">Etkin paylaşımın yok. Listeni bir kodla arkadaşına gönderebilirsin.</string>
+    <string name="settings_trakt_intro">Hesabını bağla, geçmişin kendiliğinden gelsin. Burada işaretlediğin her bölüm Trakt\'a da yazılsın.</string>
+    <string name="settings_trakt_import_title">İzleme geçmişini içe aktar</string>
+    <string name="settings_trakt_import_later">Bağlandıktan sonra açılır</string>
+    <string name="settings_trakt_import_desc">İzlediklerin, puanların ve listen eklenir</string>
+    <string name="settings_trakt_expired_note">Trakt oturumunun süresi doldu. Bekleyen kayıtlar yeniden bağlanınca gönderilir.</string>
+    <string name="settings_trakt_reconnect">Yeniden bağlan</string>
+    <string name="settings_trakt_auto_push_desc">İşaretlediğin film ve bölümler Trakt\'a yazılır</string>
+    <string name="settings_notifications_new">Yeni bölüm bildirimleri</string>
+    <string name="settings_notifications_new_desc">Yayınlandığı gün haber verir</string>
+    <string name="settings_check_upcoming_desc">Listendeki dizi ve filmler taranır</string>
+    <string name="settings_lang_system_title">Sistem dili</string>
+    <string name="settings_lang_system_desc">Telefonun hangi dildeyse</string>
+    <string name="settings_lang_tr_desc">Türkçe</string>
+    <string name="settings_lang_en_desc">İngilizce</string>
+    <string name="settings_app_version">Watch List %1$s</string>
+    <string name="settings_latest_version">En güncel sürümü kullanıyorsun</string>
+    <string name="settings_telegram_desc">Duyurular ve destek</string>
+    <string name="stats_until_now">Bugüne kadar</string>
+    <string name="stats_until_now_wide">Bugüne kadar izlediğin</string>
+    <string name="stats_hours">%1$d saat</string>
+    <string name="stats_minutes">%1$d dakika</string>
+    <string name="stats_that_is_days">izledin. Bu, %1$d gün %2$d saat eder.</string>
+    <string name="stats_that_is">izledin.</string>
+    <string name="stats_equals_days">%1$d gün %2$d saat eder.</string>
+    <string name="stats_figure_movies">film</string>
+    <string name="stats_figure_shows">dizi</string>
+    <plurals name="stats_year_count">
+        <item quantity="other">%1$d yapım izledin</item>
+    </plurals>
+    <string name="stats_month_value">%1$s: %2$d</string>
+    <string name="stats_top_rated">En yüksek puan verdiklerin</string>
+    <string name="stats_no_ratings">Puan verdiğin yapımlar burada görünür.</string>
+    <string name="stats_genres">En çok izlediğin türler</string>
+    <string name="stats_actors">Sık gördüğün oyuncular</string>
 </resources>

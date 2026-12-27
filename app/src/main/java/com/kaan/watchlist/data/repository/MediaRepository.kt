@@ -266,6 +266,9 @@ class MediaRepository(val context: Context) {
 
     private fun pendingGuestData(): OwnerData = GuestMergeRules.pending(guestData(), mergedGuestKeys())
 
+    /** Hesaba eklenmeyi bekleyen misafir yapımı sayısı (listede ve favoride olan bir kez sayılır). */
+    fun pendingGuestCount(): Int = pendingGuestData().let { data -> (data.myList + data.favorites).distinctBy { it.mediaKey }.size }
+
     /** "Misafir listen bu hesaba eklensin mi?" sorusunun cevabı. Misafirin kendi verisi her durumda korunur. */
     fun answerGuestMerge(add: Boolean) {
         val uid = activeUid ?: return

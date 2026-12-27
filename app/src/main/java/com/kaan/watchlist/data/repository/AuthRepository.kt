@@ -63,6 +63,9 @@ object AuthRepository {
     val currentUserName: String?
         get() = auth.currentUser?.takeIf { !it.isAnonymous }?.let { it.displayName ?: it.email }
 
+    val currentEmail: String?
+        get() = auth.currentUser?.takeIf { !it.isAnonymous }?.email
+
     fun login(
         email: String,
         password: String,

@@ -10,7 +10,17 @@ val SelectedSurface = Color(0xFF232936)
 val Hairline = Color(0xFF1D212B)
 val OutlineColor = Color(0xFF2D3442)
 
+/** Ayarlar kartı ve yan panel, içindeki ayraçlar, ikincil düğme ve ince çerçeve. */
+val PanelColor = Color(0xFF171B24)
+val PanelDivider = Color(0xFF262C39)
+val ButtonDark = Color(0xFF2D3442)
+val ChipBorder = Color(0xFF3A4252)
+val BarColor = Color(0xFF2D3A50)
+val EpisodeTrack = Color(0xFF252A35)
+
 val TextPrimary = Color(0xFFF4F5F7)
+/** Görsel üstündeki ikincil yazı. */
+val TextSoft = Color(0xFFC5CAD4)
 val TextSecondary = Color(0xFFA3AAB8)
 val TextMuted = Color(0xFF8F97A6)
 
@@ -19,6 +29,10 @@ val AccentText = Color(0xFF7DB8FF)
 val CheckBlue = Color(0xFF1F6FD6)
 val WarmAccent = Color(0xFFF6D08A)
 val ErrorText = Color(0xFFFF8A8A)
+val DangerText = Color(0xFFFF9AA2)
+val SuccessText = Color(0xFF7FD6A4)
+val AvatarTop = Color(0xFFFFE3AE)
+val AvatarBottom = Color(0xFFE08A4A)
 
 /** Açık renkli ana düğme ve üstündeki yazı. */
 val ButtonLight = TextPrimary

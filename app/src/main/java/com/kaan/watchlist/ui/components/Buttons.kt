@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +122,7 @@ fun TextAction(
 ) {
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .tvFocusable(shape = Shapes.small, focusRequester = focusRequester, onClick = { if (enabled) onClick() })
             .semantics { role = Role.Button }
             .heightIn(min = 44.dp)
@@ -131,7 +133,7 @@ fun TextAction(
     }
 }
 
-/** 44dp dokunma alanlı simge düğmesi. */
+/** Simge düğmesi: 44dp görünür, 48dp dokunma alanı kaplar. */
 @Composable
 fun RoundIconButton(
     @DrawableRes icon: Int,
@@ -144,6 +146,7 @@ fun RoundIconButton(
 ) {
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .size(44.dp)
             .tvFocusable(shape = CircleShape, focusRequester = focusRequester, onClick = onClick)
             .semantics { role = Role.Button; contentDescription = description }
@@ -159,6 +162,7 @@ fun RoundIconButton(
 fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .tvFocusable(shape = Shapes.chip, onClick = onClick)
             .semantics { role = Role.Button; this.selected = selected }
             .clip(Shapes.chip)

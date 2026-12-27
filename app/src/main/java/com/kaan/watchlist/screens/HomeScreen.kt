@@ -159,7 +159,8 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
                             AuthRepository.logout()
                         },
                         onOpenTelegramWeb = { rootNavController.navigate(Screen.TelegramWeb.route) },
-                        onNavigateToSharedList = { code -> rootNavController.navigate(Screen.SharedList.createRoute(code)) }
+                        onNavigateToSharedList = { code -> rootNavController.navigate(Screen.SharedList.createRoute(code)) },
+                        onOpenStats = { rootNavController.navigate(Screen.Stats.route) }
                     )
                 }
             }

@@ -166,6 +166,8 @@ class MediaViewModel(
     val guestNoteVisible = repository.guestNoteVisible
     val guestAddVisible = repository.guestAddVisible
 
+    fun pendingGuestCount(): Int = repository.pendingGuestCount()
+
     fun addGuestListToAccount(): Boolean = repository.addGuestListToAccount()
 
     /** Bildirimde tür yoksa kayıt listeden bulunur; yeni girilmişse önce hesabın listesinin inmesi beklenir. */

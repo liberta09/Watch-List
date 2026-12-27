@@ -1,34 +1,29 @@
 package com.kaan.watchlist.screens.tabs
 
-import android.Manifest
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,588 +37,359 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.core.os.LocaleListCompat
 import com.kaan.watchlist.BuildConfig
 import com.kaan.watchlist.R
+import com.kaan.watchlist.data.repository.AuthRepository
 import com.kaan.watchlist.data.repository.UpdateStatus
-import com.kaan.watchlist.domain.model.OpenShareResult
-import com.kaan.watchlist.domain.model.ShareFilter
-import com.kaan.watchlist.domain.model.ShareResult
-import com.kaan.watchlist.domain.model.SharedListInfo
-import com.kaan.watchlist.ui.components.DialogButtons
-import com.kaan.watchlist.ui.components.DialogText
-import com.kaan.watchlist.ui.components.OptionRow
-import com.kaan.watchlist.ui.components.PrimaryButton
-import com.kaan.watchlist.ui.components.ProgressLine
+import com.kaan.watchlist.domain.model.WatchStats
+import com.kaan.watchlist.screens.tabs.settings.AccountSection
+import com.kaan.watchlist.screens.tabs.settings.AppSection
+import com.kaan.watchlist.screens.tabs.settings.LanguageSection
+import com.kaan.watchlist.screens.tabs.settings.NotificationsSection
+import com.kaan.watchlist.screens.tabs.settings.SharesState
+import com.kaan.watchlist.screens.tabs.settings.SharingSection
+import com.kaan.watchlist.screens.tabs.settings.TraktSection
+import com.kaan.watchlist.screens.tabs.settings.TraktStatus
+import com.kaan.watchlist.screens.tabs.settings.rememberSharesState
+import com.kaan.watchlist.screens.tabs.settings.rememberTraktStatus
+import com.kaan.watchlist.ui.components.Backdrop
+import com.kaan.watchlist.ui.components.ProfileScrim
 import com.kaan.watchlist.ui.components.RequestTvFocus
-import com.kaan.watchlist.ui.components.SecondaryButton
-import com.kaan.watchlist.ui.components.TextAction
-import com.kaan.watchlist.ui.components.WlDialog
+import com.kaan.watchlist.ui.components.RoundIconButton
+import com.kaan.watchlist.ui.components.StatusBarShade
+import com.kaan.watchlist.ui.components.WindowSize
 import com.kaan.watchlist.ui.components.WlIcon
-import com.kaan.watchlist.ui.components.WlSheet
-import com.kaan.watchlist.ui.components.WlTextField
 import com.kaan.watchlist.ui.components.rememberIsTv
+import com.kaan.watchlist.ui.components.rememberWindowSize
+import com.kaan.watchlist.ui.components.sideScrim
 import com.kaan.watchlist.ui.components.tvFocusable
 import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.AppBackground
-import com.kaan.watchlist.ui.theme.CheckBlue
-import com.kaan.watchlist.ui.theme.ErrorText
-import com.kaan.watchlist.ui.theme.OnCheck
-import com.kaan.watchlist.ui.theme.OutlineColor
-import com.kaan.watchlist.ui.theme.ProgressTrack
-import com.kaan.watchlist.ui.theme.ScreenPadding
-import com.kaan.watchlist.ui.theme.SelectedSurface
+import com.kaan.watchlist.ui.theme.AvatarBottom
+import com.kaan.watchlist.ui.theme.AvatarTop
+import com.kaan.watchlist.ui.theme.ButtonLight
+import com.kaan.watchlist.ui.theme.OnButtonLight
+import com.kaan.watchlist.ui.theme.PanelColor
+import com.kaan.watchlist.ui.theme.PanelDivider
 import com.kaan.watchlist.ui.theme.Shapes
-import com.kaan.watchlist.ui.theme.SurfaceColor
 import com.kaan.watchlist.ui.theme.TextMuted
 import com.kaan.watchlist.ui.theme.TextPrimary
-import com.kaan.watchlist.util.NotificationHelper
-import com.kaan.watchlist.util.TraktSyncWorker
+import com.kaan.watchlist.ui.theme.TextSecondary
+import com.kaan.watchlist.ui.theme.TextSoft
+import com.kaan.watchlist.ui.theme.WarmAccent
 import com.kaan.watchlist.util.UiText
-import com.kaan.watchlist.util.UpcomingScheduler
-import com.kaan.watchlist.util.UpdateHelper
-import com.kaan.watchlist.viewmodel.ImportState
 import com.kaan.watchlist.viewmodel.MediaViewModel
-import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
 
-private const val TELEGRAM_URL = "https://t.me/+o-RFlV4U3UY5NGU8"
+private enum class SettingsSection(val title: Int, val icon: Int) {
+    ACCOUNT(R.string.settings_group_account, R.drawable.ic_wl_user),
+    SHARING(R.string.settings_group_sharing, R.drawable.ic_wl_upload),
+    TRAKT(R.string.settings_trakt_title, R.drawable.ic_wl_sync),
+    NOTIFICATIONS(R.string.settings_notifications_title, R.drawable.ic_wl_bell),
+    LANGUAGE(R.string.settings_group_language, R.drawable.ic_wl_globe),
+    APP(R.string.settings_group_app, R.drawable.ic_wl_phone)
+}
 
+/**
+ * Ayarlar: üstte profil ve sayılar, altında altı bölüm. Telefonda bölüm kendi sayfasında açılır, geniş ekranda
+ * solda bölümler, sağda seçili bölümün içeriği durur.
+ */
 @Composable
 fun SettingsTab(
     viewModel: MediaViewModel,
     bottomSpace: Dp,
     onLogout: () -> Unit,
     onOpenTelegramWeb: () -> Unit,
-    onNavigateToSharedList: (String) -> Unit
+    onNavigateToSharedList: (String) -> Unit,
+    onOpenStats: () -> Unit
 ) {
+    val window = rememberWindowSize()
+    val isTv = rememberIsTv()
+    val myList by viewModel.myList.collectAsState()
+    val stats = remember(myList) { WatchStats.of(myList) }
+    val cover = remember(myList) { WatchStats.coverItem(myList)?.backdropUrl }
+    val shares = rememberSharesState(viewModel)
+    val trakt = rememberTraktStatus(viewModel)
+    // TV'de bildirim yoktur.
+    val sections = SettingsSection.entries.filter { it != SettingsSection.NOTIFICATIONS || !isTv }
+    var open by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+
+    val content: @Composable (SettingsSection) -> Unit = { section ->
+        when (section) {
+            SettingsSection.ACCOUNT -> AccountSection(viewModel, onLogout)
+            SettingsSection.SHARING -> SharingSection(viewModel, shares, onNavigateToSharedList)
+            SettingsSection.TRAKT -> TraktSection(viewModel, trakt)
+            SettingsSection.NOTIFICATIONS -> NotificationsSection(viewModel)
+            SettingsSection.LANGUAGE -> LanguageSection(viewModel)
+            SettingsSection.APP -> AppSection(viewModel, onOpenTelegramWeb)
+        }
+    }
+
+    val current = open
+    if (!window.isWide && current != null) {
+        BackHandler { open = null }
+        SectionPage(current, window, bottomSpace, onBack = { open = null }) { content(current) }
+        return
+    }
+
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize().background(AppBackground)) {
+        Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            if (window.isWide) {
+                Backdrop(cover, if (window.isShort) 200.dp else 300.dp, ProfileScrim, if (isTv) sideScrim(0f to 1f, 0.12f to 0f) else SolidColor(Color.Transparent))
+                Column(
+                    Modifier.statusBarsPadding()
+                        .padding(start = window.side, end = window.side, top = if (window.isShort) 32.dp else 72.dp, bottom = bottomSpace)
+                ) {
+                    WideProfile(stats, window, onOpenStats)
+                    Spacer(Modifier.height(36.dp))
+                    val selected = current?.takeIf { it in sections } ?: SettingsSection.SHARING
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (window.width < 1100.dp) 24.dp else 40.dp)) {
+                        Column(Modifier.width(if (window.width < 1100.dp) 290.dp else 340.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            sections.forEach { section ->
+                                SideItem(section, sectionValue(section, viewModel, shares, trakt), section == selected) { open = section }
+                            }
+                        }
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(PanelColor)
+                                .heightIn(min = 300.dp).padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 14.dp)
+                        ) {
+                            Text(stringResource(selected.title), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+                            Spacer(Modifier.height(12.dp))
+                            content(selected)
+                        }
+                    }
+                }
+            } else {
+                Backdrop(cover, 270.dp, ProfileScrim)
+                Column(Modifier.padding(start = window.side, end = window.side, top = if (window.isShort) 84.dp else 150.dp, bottom = bottomSpace)) {
+                    PhoneProfile(stats, onOpenStats)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(PanelColor).padding(horizontal = 6.dp, vertical = 4.dp)) {
+                        sections.forEachIndexed { index, section ->
+                            SectionRow(section, sectionValue(section, viewModel, shares, trakt)) { open = section }
+                            if (index != sections.lastIndex) {
+                                Spacer(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(PanelDivider))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        StatusBarShade(scroll.value > 200)
+    }
+}
+
+/** Satırın sağındaki güncel değer. */
+@Composable
+private fun sectionValue(section: SettingsSection, viewModel: MediaViewModel, shares: SharesState, trakt: TraktStatus): String? = when (section) {
+    SettingsSection.ACCOUNT -> null
+    SettingsSection.SHARING -> shares.list?.let {
+        if (it.isEmpty()) stringResource(R.string.settings_value_no_shares) else pluralStringResource(R.plurals.settings_value_shares, it.size, it.size)
+    }
+    SettingsSection.TRAKT -> when {
+        !viewModel.traktConfigured -> stringResource(R.string.settings_value_unavailable)
+        !trakt.connected -> stringResource(R.string.settings_value_not_connected)
+        trakt.expired -> stringResource(R.string.settings_value_expired)
+        trakt.pending > 0 -> pluralStringResource(R.plurals.settings_value_pending, trakt.pending, trakt.pending)
+        else -> stringResource(R.string.settings_value_connected)
+    }
+    SettingsSection.NOTIFICATIONS -> {
+        val enabled by viewModel.notificationsEnabled.collectAsState()
+        stringResource(if (enabled) R.string.settings_value_on else R.string.settings_value_off)
+    }
+    SettingsSection.LANGUAGE -> {
+        val locales = AppCompatDelegate.getApplicationLocales()
+        stringResource(
+            when (if (locales.isEmpty) null else locales.get(0)?.language) {
+                "tr" -> R.string.settings_lang_tr
+                "en" -> R.string.settings_lang_en
+                else -> R.string.settings_lang_system_title
+            }
+        )
+    }
+    SettingsSection.APP -> {
+        val status by viewModel.updateStatus.collectAsState()
+        when (status) {
+            is UpdateStatus.UpToDate -> stringResource(R.string.settings_value_up_to_date, BuildConfig.VERSION_NAME)
+            is UpdateStatus.UpdateAvailable -> stringResource(R.string.settings_value_update, BuildConfig.VERSION_NAME)
+            else -> BuildConfig.VERSION_NAME
+        }
+    }
+}
+
+/** Telefonda açılan bölüm sayfası; sistem geri tuşu ve ok Ayarlar'a döner. */
+@Composable
+private fun SectionPage(section: SettingsSection, window: WindowSize, bottomSpace: Dp, onBack: () -> Unit, content: @Composable () -> Unit) {
+    val backFocus = remember { FocusRequester() }
+    RequestTvFocus(backFocus, section)
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppBackground)
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(start = ScreenPadding, end = ScreenPadding, top = 12.dp, bottom = bottomSpace)
+        Modifier.fillMaxSize().background(AppBackground).verticalScroll(rememberScrollState()).statusBarsPadding()
+            .padding(start = window.side, end = window.side, top = 8.dp, bottom = bottomSpace)
     ) {
-        Column(Modifier.widthIn(max = 720.dp)) {
-            Text(stringResource(R.string.home_tab_settings), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, modifier = Modifier.padding(vertical = 2.dp))
-            AccountGroup(viewModel, onLogout)
-            TraktGroup(viewModel)
-            SharingGroup(viewModel, onNavigateToSharedList)
-            if (!rememberIsTv()) NotificationsGroup(viewModel)
-            LanguageGroup(viewModel)
-            AppGroup(viewModel, onOpenTelegramWeb)
-        }
+        RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.settings_back), onBack, Modifier.offset(x = (-12).dp), focusRequester = backFocus)
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(section.title), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
+        Spacer(Modifier.height(12.dp))
+        content()
     }
 }
 
 @Composable
-private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(title, style = MaterialTheme.typography.titleSmall, color = TextMuted, modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp))
-    Column(Modifier.fillMaxWidth().clip(Shapes.button).background(SurfaceColor).padding(4.dp), content = content)
+private fun SectionRow(section: SettingsSection, value: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .tvFocusable(shape = Shapes.button, scaleOnFocus = 1f, onClick = onClick)
+            .semantics { role = Role.Button }
+            .heightIn(min = 58.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        WlIcon(section.icon, tint = AccentText, size = 23.dp)
+        Spacer(Modifier.width(14.dp))
+        Text(stringResource(section.title), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp), color = TextPrimary, maxLines = 1)
+        Text(
+            value.orEmpty(), style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp), color = TextSecondary,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f).padding(horizontal = 14.dp)
+        )
+        WlIcon(R.drawable.ic_wl_chevron_right, tint = TextMuted, size = 17.dp)
+    }
 }
 
-/** Ayar satırı: solda ad ve açıklama, sağda değer, ok veya anahtar. [onClick] yoksa yalnızca bilgi gösterir. */
 @Composable
-private fun SettingRow(
-    title: String,
-    onClick: (() -> Unit)? = null,
-    description: String? = null,
-    value: String? = null,
-    titleColor: Color = TextPrimary,
-    descriptionColor: Color = TextMuted,
-    checked: Boolean? = null
-) {
-    val base = Modifier.fillMaxWidth()
-    val action = if (onClick == null) base else base
-        .tvFocusable(shape = Shapes.chip, scaleOnFocus = 1.01f, onClick = onClick)
-        .semantics {
-            role = if (checked != null) Role.Switch else Role.Button
-            if (checked != null) toggleableState = ToggleableState(checked)
-        }
-    Row(action.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SideItem(section: SettingsSection, value: String?, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val color = if (selected) OnButtonLight else TextPrimary
+    Row(
+        Modifier.fillMaxWidth()
+            .tvFocusable(shape = shape, scaleOnFocus = 1.02f, onClick = onClick)
+            .semantics { role = Role.Tab; this.selected = selected }
+            .clip(shape)
+            .background(if (selected) ButtonLight else Color.Transparent)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        WlIcon(section.icon, tint = color, size = 22.dp)
+        Spacer(Modifier.width(14.dp))
+        Text(stringResource(section.title), style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
+        Text(
+            value.orEmpty(), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+            color = if (selected) OnButtonLight.copy(alpha = 0.72f) else TextSecondary,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            modifier = Modifier.weight(1f).padding(start = 12.dp)
+        )
+    }
+}
+
+private class Profile(val name: String, val email: String)
+
+@Composable
+private fun rememberProfile(): Profile = remember {
+    val email = AuthRepository.currentEmail.orEmpty()
+    val name = AuthRepository.currentUserName.orEmpty().trim()
+    // Ad verilmemişse e-postanın @ öncesi gösterilir.
+    Profile(if (name.isEmpty() || name == email) email.substringBefore('@') else name, email)
+}
+
+@Composable
+private fun Avatar(name: String, size: Dp, letterSp: Int) {
+    Box(
+        Modifier.size(size).clip(CircleShape)
+            .background(Brush.linearGradient(listOf(AvatarTop, AvatarBottom)))
+            .border(4.dp, AppBackground, CircleShape)
+            .clearAndSetSemantics { },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            name.firstOrNull()?.toString()?.uppercase(UiText.locale).orEmpty(),
+            style = MaterialTheme.typography.headlineLarge.copy(fontSize = letterSp.sp, lineHeight = (letterSp + 4).sp), color = OnButtonLight, maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun averageText(stats: WatchStats): String = stats.averageRating?.let { UiText.rating(it) } ?: stringResource(R.string.stats_none)
+
+@Composable
+private fun PhoneProfile(stats: WatchStats, onOpenStats: () -> Unit) {
+    val profile = rememberProfile()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Avatar(profile.name, 84.dp, 35)
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)
-            if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = descriptionColor)
-        }
-        if (value != null) {
-            Spacer(Modifier.width(12.dp))
-            Text(value, style = MaterialTheme.typography.labelMedium, color = AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        when {
-            checked != null -> {
-                Spacer(Modifier.width(12.dp))
-                Switch(
-                    checked = checked,
-                    onCheckedChange = null,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = OnCheck,
-                        checkedTrackColor = CheckBlue,
-                        uncheckedThumbColor = TextMuted,
-                        uncheckedTrackColor = SelectedSurface,
-                        uncheckedBorderColor = OutlineColor
-                    )
-                )
-            }
-            onClick != null -> {
-                Spacer(Modifier.width(8.dp))
-                WlIcon(R.drawable.ic_wl_chevron_right, tint = TextMuted, size = 18.dp)
-            }
+            Text(profile.name, style = MaterialTheme.typography.headlineLarge.copy(lineHeight = 36.sp), color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(profile.email, style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp), color = TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+    Spacer(Modifier.height(16.dp))
+    val openStats = stringResource(R.string.settings_open_stats)
+    Row(
+        Modifier.fillMaxWidth()
+            .tvFocusable(shape = Shapes.button, scaleOnFocus = 1f, onClick = onOpenStats)
+            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = openStats }
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Figure(stats.watched.toString(), R.string.settings_figure_watched, 28, Modifier.weight(1f))
+        Figure(stats.episodes.toString(), R.string.settings_figure_episodes, 28, Modifier.weight(1f))
+        Figure(averageText(stats), R.string.settings_figure_average, 28, Modifier.weight(1f), WarmAccent)
+    }
+    Spacer(Modifier.height(18.dp))
 }
 
 @Composable
-private fun InfoLine(text: String, color: Color = TextMuted) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
-}
-
-@Composable
-private fun AccountGroup(viewModel: MediaViewModel, onLogout: () -> Unit) {
-    val guestAddVisible by viewModel.guestAddVisible.collectAsState()
-    var askGuestAdd by remember { mutableStateOf(false) }
-
-    Group(stringResource(R.string.settings_group_account)) {
-        if (guestAddVisible) {
-            SettingRow(stringResource(R.string.settings_add_guest_list), onClick = { askGuestAdd = true })
-        }
-        SettingRow(stringResource(R.string.settings_logout), onClick = onLogout, titleColor = ErrorText)
-    }
-
-    if (askGuestAdd) {
-        val added = stringResource(R.string.msg_guest_list_added)
-        val failed = stringResource(R.string.msg_guest_list_failed)
-        val focus = remember { FocusRequester() }
-        RequestTvFocus(focus)
-        WlDialog(
-            onDismissRequest = { askGuestAdd = false },
-            buttons = {
-                DialogButtons(
-                    confirmText = stringResource(R.string.guest_merge_add),
-                    onConfirm = {
-                        askGuestAdd = false
-                        viewModel.showMessage(if (viewModel.addGuestListToAccount()) added else failed)
-                    },
-                    dismissText = stringResource(R.string.general_cancel),
-                    onDismiss = { askGuestAdd = false },
-                    confirmFocus = focus
-                )
-            }
-        ) {
-            DialogText(stringResource(R.string.guest_merge_question))
-        }
-    }
-}
-
-@Composable
-private fun TraktGroup(viewModel: MediaViewModel) {
-    val context = LocalContext.current
-    val connected by viewModel.traktConnected.collectAsState()
-    val importState by viewModel.traktImportState.collectAsState()
-
-    LaunchedEffect(Unit) { viewModel.checkTraktConnection() }
-
-    Group(stringResource(R.string.settings_trakt_title)) {
-        if (!viewModel.traktConfigured) {
-            SettingRow(stringResource(R.string.settings_trakt_not_configured), titleColor = TextMuted)
-        } else if (!connected) {
-            SettingRow(stringResource(R.string.settings_trakt_connect), onClick = { viewModel.startTraktAuth() })
-        } else {
-            var autoPush by remember { mutableStateOf(viewModel.isTraktAutoPushEnabled()) }
-            var pendingCount by remember { mutableStateOf(0) }
-            var lastSuccessAt by remember { mutableStateOf(0L) }
-            var lastStatus by remember { mutableStateOf<String?>(null) }
-            var lastEnqueue by remember { mutableStateOf<String?>(null) }
-
-            LaunchedEffect(Unit) {
-                while (true) {
-                    pendingCount = viewModel.getTraktPendingCount(context)
-                    lastSuccessAt = viewModel.getTraktLastSyncSuccessAt()
-                    lastStatus = viewModel.getTraktLastSyncStatus()
-                    lastEnqueue = viewModel.getTraktLastEnqueueStatus()
-                    delay(2000)
-                }
-            }
-
-            SettingRow(stringResource(R.string.settings_trakt_connected), titleColor = AccentText)
-            SettingRow(
-                stringResource(R.string.settings_trakt_auto_push),
-                onClick = {
-                    autoPush = !autoPush
-                    viewModel.setTraktAutoPush(autoPush)
-                },
-                checked = autoPush
-            )
-            SettingRow(stringResource(R.string.settings_trakt_sync_now), onClick = { TraktSyncWorker.enqueue(context) })
-            InfoLine(stringResource(R.string.settings_trakt_pending, pendingCount))
-            InfoLine(
-                stringResource(
-                    R.string.settings_trakt_last_sync_success,
-                    if (lastSuccessAt > 0) SimpleDateFormat("dd MMM HH:mm", UiText.locale).format(Date(lastSuccessAt))
-                    else stringResource(R.string.settings_trakt_never_synced)
-                )
-            )
-            lastStatus?.takeIf { it.isNotBlank() }?.let { status ->
-                val text = when (status) {
-                    "OK" -> stringResource(R.string.settings_trakt_status_ok)
-                    "NOT_CONNECTED" -> stringResource(R.string.settings_trakt_status_not_connected)
-                    "AUTO_PUSH_OFF" -> stringResource(R.string.settings_trakt_status_auto_push_off)
-                    "AUTH_EXPIRED" -> stringResource(R.string.settings_trakt_auth_expired)
-                    "NO_PERMISSION" -> stringResource(R.string.settings_trakt_no_permission)
-                    "RATE_LIMIT" -> stringResource(R.string.settings_trakt_status_rate_limit)
-                    else -> status
-                }
-                InfoLine(stringResource(R.string.settings_trakt_last_status, text), if (status == "OK" || status == "AUTO_PUSH_OFF") TextMuted else ErrorText)
-            }
-            lastEnqueue?.takeIf { it.isNotBlank() }?.let { enqueue ->
-                val text = when (enqueue) {
-                    "QUEUED" -> stringResource(R.string.settings_trakt_enqueue_queued)
-                    "SKIPPED_NOT_CONNECTED" -> stringResource(R.string.settings_trakt_enqueue_skipped_not_connected)
-                    "SKIPPED_AUTO_PUSH_OFF" -> stringResource(R.string.settings_trakt_enqueue_skipped_auto_push_off)
-                    "SKIPPED_ALREADY_PUSHED" -> stringResource(R.string.settings_trakt_enqueue_skipped_already_pushed)
-                    else -> enqueue
-                }
-                InfoLine(stringResource(R.string.settings_trakt_last_action, text))
-            }
-            Spacer(Modifier.height(4.dp))
-            SettingRow(
-                stringResource(R.string.settings_trakt_import_btn),
-                onClick = { if (importState !is ImportState.InProgress) viewModel.importFromTrakt() }
-            )
-            SettingRow(stringResource(R.string.settings_trakt_disconnect_btn), onClick = { viewModel.disconnectTrakt() }, titleColor = ErrorText)
-        }
-    }
-    TraktDialogs(viewModel, importState)
-}
-
-@Composable
-private fun TraktDialogs(viewModel: MediaViewModel, importState: ImportState) {
-    val deviceCode by viewModel.traktDeviceCode.collectAsState()
-    deviceCode?.let { device ->
-        val focus = remember { FocusRequester() }
-        RequestTvFocus(focus)
-        WlDialog(
-            onDismissRequest = { viewModel.cancelTraktAuth() },
-            title = stringResource(R.string.settings_trakt_connection_title),
-            buttons = { SecondaryButton(stringResource(R.string.general_cancel), { viewModel.cancelTraktAuth() }, Modifier.fillMaxWidth(), focusRequester = focus) }
-        ) {
-            DialogText(stringResource(R.string.settings_trakt_activation_desc))
+private fun WideProfile(stats: WatchStats, window: WindowSize, onOpenStats: () -> Unit) {
+    val profile = rememberProfile()
+    val roomy = window.width >= 1100.dp
+    Row(verticalAlignment = Alignment.Bottom) {
+        Avatar(profile.name, if (roomy) 104.dp else 84.dp, if (roomy) 43 else 35)
+        Spacer(Modifier.width(22.dp))
+        Column(Modifier.weight(1f).padding(bottom = 6.dp)) {
             Text(
-                device.user_code.uppercase(),
-                style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 4.sp),
-                color = AccentText,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp)
+                profile.name, style = MaterialTheme.typography.headlineLarge.copy(fontSize = if (roomy) 44.sp else 34.sp, lineHeight = if (roomy) 48.sp else 40.sp),
+                color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
-            Text(stringResource(R.string.settings_trakt_waiting), style = MaterialTheme.typography.bodySmall, color = TextMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text(profile.email, style = MaterialTheme.typography.bodyLarge, color = TextSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-    }
-
-    when (importState) {
-        is ImportState.InProgress -> WlDialog(
-            onDismissRequest = { },
-            title = stringResource(R.string.settings_trakt_importing_title),
-            dismissable = false
+        Spacer(Modifier.width(24.dp))
+        val openStats = stringResource(R.string.settings_open_stats)
+        Row(
+            Modifier.tvFocusable(shape = Shapes.button, onClick = onOpenStats)
+                .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = openStats }
+                .padding(bottom = 6.dp, top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (roomy) 44.dp else 26.dp)
         ) {
-            DialogText(stringResource(R.string.settings_trakt_importing_desc, importState.done, importState.total))
-            Spacer(Modifier.height(12.dp))
-            ProgressLine(
-                if (importState.total > 0) importState.done.toFloat() / importState.total else 0f,
-                Modifier.fillMaxWidth().clip(Shapes.small).background(ProgressTrack)
+            Figure(stats.watched.toString(), R.string.settings_figure_watched, 30)
+            Figure(stats.episodes.toString(), R.string.settings_figure_episodes, 30)
+            Figure(
+                if (stats.hours > 0) stringResource(R.string.settings_hours_short, stats.hours) else stringResource(R.string.info_minutes, stats.totalMinutes),
+                R.string.settings_figure_time, 30
             )
-        }
-        is ImportState.Completed -> {
-            val result = importState.result
-            val focus = remember { FocusRequester() }
-            RequestTvFocus(focus)
-            WlDialog(
-                onDismissRequest = { viewModel.resetTraktImportState() },
-                title = stringResource(if (result.errorMessage != null) R.string.settings_trakt_import_failed else R.string.settings_trakt_import_success),
-                buttons = { PrimaryButton(stringResource(R.string.general_ok), { viewModel.resetTraktImportState() }, Modifier.fillMaxWidth(), focusRequester = focus) }
-            ) {
-                if (result.errorMessage != null) {
-                    DialogText(result.errorMessage)
-                } else {
-                    DialogText(stringResource(R.string.settings_trakt_items_added, result.itemsAdded))
-                    DialogText(stringResource(R.string.settings_trakt_episodes_added, result.episodesAdded))
-                    DialogText(stringResource(R.string.settings_trakt_items_updated, result.itemsUpdated))
-                    if (result.unmatched > 0) {
-                        Text(stringResource(R.string.settings_trakt_unmatched, result.unmatched), style = MaterialTheme.typography.bodyMedium, color = ErrorText)
-                    }
-                }
-            }
-        }
-        else -> {}
-    }
-}
-
-private fun sendShareCode(context: Context, code: String) {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        putExtra(Intent.EXTRA_TEXT, context.getString(R.string.settings_share_list_msg, code))
-        type = "text/plain"
-    }
-    context.startActivity(Intent.createChooser(send, null))
-}
-
-@Composable
-private fun SharingGroup(viewModel: MediaViewModel, onNavigateToSharedList: (String) -> Unit) {
-    var showShare by remember { mutableStateOf(false) }
-    var showOpen by remember { mutableStateOf(false) }
-    var showMine by remember { mutableStateOf(false) }
-
-    Group(stringResource(R.string.settings_group_sharing)) {
-        SettingRow(stringResource(R.string.settings_share_my_list), onClick = { showShare = true })
-        SettingRow(stringResource(R.string.settings_open_with_code), onClick = { showOpen = true })
-        SettingRow(stringResource(R.string.settings_share_my_shares), onClick = { showMine = true })
-    }
-    if (showShare) ShareDialog(viewModel) { showShare = false }
-    if (showOpen) OpenCodeDialog(viewModel, onNavigateToSharedList) { showOpen = false }
-    if (showMine) MySharesDialog(viewModel) { showMine = false }
-}
-
-@Composable
-private fun ShareDialog(viewModel: MediaViewModel, onClose: () -> Unit) {
-    val context = LocalContext.current
-    var title by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(ShareFilter.ALL) }
-    var loading by remember { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
-    RequestTvFocus(focus)
-    WlDialog(
-        onDismissRequest = onClose,
-        title = stringResource(R.string.settings_share_my_list),
-        buttons = {
-            DialogButtons(
-                confirmText = stringResource(if (loading) R.string.general_loading else R.string.settings_share_btn),
-                confirmEnabled = !loading,
-                onConfirm = {
-                    loading = true
-                    viewModel.shareList(title, filter) { result ->
-                        loading = false
-                        when (result) {
-                            is ShareResult.Shared -> { onClose(); sendShareCode(context, result.code) }
-                            is ShareResult.Failed -> Toast.makeText(context, context.getString(result.error.message), Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-                dismissText = stringResource(R.string.general_cancel),
-                onDismiss = onClose
-            )
-        }
-    ) {
-        DialogText(stringResource(R.string.settings_share_desc))
-        Spacer(Modifier.height(14.dp))
-        WlTextField(title, { title = it }, stringResource(R.string.settings_share_list_name), focusRequester = focus)
-        Spacer(Modifier.height(14.dp))
-        Text(stringResource(R.string.settings_share_content), style = MaterialTheme.typography.titleSmall, color = TextMuted)
-        listOf(
-            R.string.settings_share_filter_all to ShareFilter.ALL,
-            R.string.settings_share_filter_watchlist to ShareFilter.WATCHLIST,
-            R.string.settings_share_filter_watched to ShareFilter.WATCHED,
-            R.string.settings_share_filter_movies to ShareFilter.MOVIES,
-            R.string.settings_share_filter_shows to ShareFilter.SHOWS
-        ).forEach { (label, value) -> OptionRow(stringResource(label), filter == value, { filter = value }) }
-    }
-}
-
-@Composable
-private fun OpenCodeDialog(viewModel: MediaViewModel, onOpen: (String) -> Unit, onClose: () -> Unit) {
-    val context = LocalContext.current
-    var code by rememberSaveable { mutableStateOf("") }
-    var loading by remember { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
-    RequestTvFocus(focus)
-    WlDialog(
-        onDismissRequest = onClose,
-        title = stringResource(R.string.settings_open_with_code),
-        buttons = {
-            DialogButtons(
-                confirmText = stringResource(if (loading) R.string.general_loading else R.string.settings_open_btn),
-                confirmEnabled = code.length == 8 && !loading,
-                onConfirm = {
-                    loading = true
-                    viewModel.fetchSharedList(code) { result ->
-                        loading = false
-                        when (result) {
-                            is OpenShareResult.Found -> { onClose(); onOpen(code) }
-                            is OpenShareResult.NotFound -> Toast.makeText(context, context.getString(R.string.toast_invalid_share_code), Toast.LENGTH_SHORT).show()
-                            is OpenShareResult.Failed -> Toast.makeText(context, context.getString(result.error.message), Toast.LENGTH_LONG).show()
-                        }
-                    }
-                },
-                dismissText = stringResource(R.string.general_cancel),
-                onDismiss = onClose
-            )
-        }
-    ) {
-        WlTextField(code, { code = it.uppercase().replace(" ", "") }, stringResource(R.string.settings_open_code_label), focusRequester = focus)
-    }
-}
-
-@Composable
-private fun MySharesDialog(viewModel: MediaViewModel, onClose: () -> Unit) {
-    val context = LocalContext.current
-    var shares by remember { mutableStateOf<List<SharedListInfo>?>(null) }
-    val focus = remember { FocusRequester() }
-    RequestTvFocus(focus)
-    LaunchedEffect(Unit) { viewModel.getMySharedLists { shares = it.orEmpty() } }
-    WlDialog(
-        onDismissRequest = onClose,
-        title = stringResource(R.string.settings_share_my_shares),
-        buttons = { SecondaryButton(stringResource(R.string.general_close), onClose, Modifier.fillMaxWidth(), focusRequester = focus) }
-    ) {
-        val list = shares
-        when {
-            list == null -> DialogText(stringResource(R.string.general_loading))
-            list.isEmpty() -> DialogText(stringResource(R.string.settings_no_active_shares))
-            else -> list.forEach { share ->
-                Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(Shapes.chip).background(SelectedSurface).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Text(share.title.ifBlank { stringResource(R.string.settings_unnamed_list) }, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    Text(stringResource(R.string.settings_share_code, share.code), style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextAction(stringResource(R.string.settings_share_btn), { sendShareCode(context, share.code) })
-                        TextAction(
-                            stringResource(R.string.settings_stop_sharing),
-                            { viewModel.removeSharedList(share.code) { viewModel.getMySharedLists { shares = it.orEmpty() } } },
-                            color = ErrorText
-                        )
-                    }
-                }
-            }
+            Figure(averageText(stats), R.string.settings_figure_average, 30, color = WarmAccent)
         }
     }
 }
 
 @Composable
-private fun NotificationsGroup(viewModel: MediaViewModel) {
-    val context = LocalContext.current
-    val enabled by viewModel.notificationsEnabled.collectAsState()
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        viewModel.setNotificationsEnabled(granted)
-        if (granted) {
-            UpcomingScheduler.schedule(context)
-            NotificationHelper.sendTestNotification(context)
-        } else {
-            UpcomingScheduler.cancel(context)
-            Toast.makeText(context, context.getString(R.string.toast_notification_permission_denied), Toast.LENGTH_SHORT).show()
-        }
-    }
-    fun permissionMissing() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-
-    Group(stringResource(R.string.settings_notifications_title)) {
-        SettingRow(
-            stringResource(R.string.settings_notifications_enable),
-            onClick = {
-                val turnOn = !enabled
-                if (turnOn && permissionMissing()) {
-                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    viewModel.setNotificationsEnabled(turnOn)
-                    if (turnOn) UpcomingScheduler.schedule(context) else UpcomingScheduler.cancel(context)
-                }
-            },
-            checked = enabled
-        )
-        SettingRow(stringResource(R.string.settings_test_notification), onClick = {
-            when {
-                !enabled -> Toast.makeText(context, context.getString(R.string.toast_notifications_disabled), Toast.LENGTH_SHORT).show()
-                permissionMissing() -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else -> NotificationHelper.sendTestNotification(context)
-            }
-        })
-        SettingRow(stringResource(R.string.settings_check_upcoming_now), onClick = {
-            UpcomingScheduler.checkNow(context)
-            Toast.makeText(context, context.getString(R.string.toast_check_started), Toast.LENGTH_SHORT).show()
-        })
-    }
-}
-
-@Composable
-private fun LanguageGroup(viewModel: MediaViewModel) {
-    var showSheet by remember { mutableStateOf(false) }
-    val locales = AppCompatDelegate.getApplicationLocales()
-    val current = if (locales.isEmpty) "system" else locales.get(0)?.language ?: "system"
-    val options = listOf(
-        "system" to stringResource(R.string.settings_lang_system),
-        "tr" to stringResource(R.string.settings_lang_tr),
-        "en" to stringResource(R.string.settings_lang_en)
-    )
-
-    Group(stringResource(R.string.settings_group_language)) {
-        SettingRow(
-            stringResource(R.string.settings_language),
-            onClick = { showSheet = true },
-            value = (options.firstOrNull { it.first == current } ?: options.first()).second
-        )
-    }
-    if (showSheet) {
-        val focus = remember { FocusRequester() }
-        RequestTvFocus(focus)
-        WlSheet({ showSheet = false }, stringResource(R.string.settings_language)) {
-            options.forEach { (code, label) ->
-                OptionRow(
-                    label, code == current,
-                    onClick = {
-                        showSheet = false
-                        AppCompatDelegate.setApplicationLocales(
-                            if (code == "system") LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(code)
-                        )
-                        viewModel.onLanguageChanged()
-                    },
-                    focusRequester = if (code == current) focus else null
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AppGroup(viewModel: MediaViewModel, onOpenTelegramWeb: () -> Unit) {
-    val context = LocalContext.current
-    val updateStatus by viewModel.updateStatus.collectAsState()
-
-    Group(stringResource(R.string.settings_group_app)) {
-        val version = stringResource(R.string.settings_current_version, BuildConfig.VERSION_NAME)
-        when (val status = updateStatus) {
-            is UpdateStatus.Idle -> SettingRow(stringResource(R.string.settings_check_update), { viewModel.checkForUpdates() }, version)
-            is UpdateStatus.Checking -> SettingRow(stringResource(R.string.settings_checking), {}, version)
-            is UpdateStatus.UpToDate -> SettingRow(
-                stringResource(R.string.settings_recheck), { viewModel.checkForUpdates() },
-                "$version\n${stringResource(R.string.settings_up_to_date)}"
-            )
-            is UpdateStatus.UpdateAvailable -> SettingRow(
-                stringResource(R.string.settings_download_update),
-                { UpdateHelper.downloadAndInstallApk(context, status.downloadUrl) },
-                "$version\n${stringResource(R.string.settings_new_version_available, status.version)}",
-                titleColor = AccentText
-            )
-            is UpdateStatus.Error -> SettingRow(
-                stringResource(R.string.general_retry), { viewModel.checkForUpdates() },
-                "$version\n${status.message}", descriptionColor = ErrorText
-            )
-        }
-        SettingRow(stringResource(R.string.telegram_channel), onClick = {
-            // Telegram yüklüyse orada, değilse uygulama içindeki sayfada açılır.
-            val opened = listOf("org.telegram.messenger", "org.telegram.messenger.web").any { pkg ->
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TELEGRAM_URL)).setPackage(pkg)) }.isSuccess
-            }
-            if (!opened) onOpenTelegramWeb()
-        })
+private fun Figure(value: String, label: Int, sizeSp: Int, modifier: Modifier = Modifier, color: Color = TextPrimary) {
+    Column(modifier.widthIn(min = 40.dp)) {
+        Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontSize = sizeSp.sp, lineHeight = (sizeSp + 4).sp), color = color, maxLines = 1)
+        Text(stringResource(label), style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp), color = TextSoft, maxLines = 2)
     }
 }
