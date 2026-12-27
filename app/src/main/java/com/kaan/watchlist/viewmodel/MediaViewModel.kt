@@ -230,6 +230,9 @@ class MediaViewModel(
         }
     }
 
+    val closedYearCard = repository.closedYearCard
+    fun closeYearCard(year: Int) = repository.closeYearCard(year)
+
     // --- Yedek ---
     private val _restore = MutableStateFlow<RestorePreview?>(null)
     /** Okunmuş ve onay bekleyen yedek. */

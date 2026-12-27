@@ -133,7 +133,7 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
                 exitTransition = { fadeOut(tween(180)) }
             ) {
                 composable(BottomNavScreen.Discover.route) {
-                    DiscoverTab(viewModel, bottomSpace, onMediaClick = openMedia)
+                    DiscoverTab(viewModel, bottomSpace, onMediaClick = openMedia, onOpenYear = { rootNavController.navigate(Screen.YearSummary.createRoute(it)) })
                 }
                 composable(BottomNavScreen.Search.route) {
                     SearchTab(viewModel, bottomSpace, onMediaClick = openMedia)

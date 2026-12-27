@@ -18,6 +18,9 @@ val ChipBorder = Color(0xFF3A4252)
 val BarColor = Color(0xFF2D3A50)
 /** Detaydaki yarı saydam panel. */
 val DetailPanel = Color(0xF012151D)
+/** Yıl özetinin paneli ve görsel üstündeki ayraç. */
+val SummaryPanel = Color(0xE612151D)
+val ImageDivider = Color(0x21FFFFFF)
 val EpisodeTrack = Color(0xFF252A35)
 
 val TextPrimary = Color(0xFFF4F5F7)

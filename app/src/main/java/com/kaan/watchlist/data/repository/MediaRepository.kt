@@ -131,6 +131,16 @@ class MediaRepository(val context: Context) {
     /** Veri sahibi her değiştiğinde artar; önceki sahip için başlamış işlerin geç sonucu bununla ayıklanır. */
     val ownerSession: StateFlow<Int> = _ownerSession.asStateFlow()
 
+    private val _closedYearCard = MutableStateFlow(0)
+    /** Keşfet'teki yıl özeti kartının bu hesapta kapatıldığı son yıl; hiç kapatılmadıysa 0. */
+    val closedYearCard: StateFlow<Int> = _closedYearCard.asStateFlow()
+
+    fun closeYearCard(year: Int) {
+        val owner = dataOwner ?: return
+        prefs.edit().putInt(AccountKeys.yearCard(owner), year).apply()
+        _closedYearCard.value = year
+    }
+
     private val _guestMergePrompt = MutableStateFlow(false)
     val guestMergePrompt: StateFlow<Boolean> = _guestMergePrompt.asStateFlow()
 
@@ -225,6 +235,7 @@ class MediaRepository(val context: Context) {
                 prefs.edit().apply { plan.forEach { (key, value) -> putString(key, value) } }.commit()
             }
             dataOwner = newOwner
+            _closedYearCard.value = prefs.getInt(AccountKeys.yearCard(newOwner), 0)
             loadLocalData()
         }
         TraktRepository(context, this).disconnectIfOtherAccount(uid)

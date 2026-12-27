@@ -646,4 +646,31 @@
     <string name="backup_err_foreign">Bu dosya bir Watch List yedeği değil. Listene dokunulmadı.</string>
     <string name="backup_err_newer">Bu yedek daha yeni bir sürümle alınmış. Uygulamayı güncelleyip yeniden dene.</string>
     <string name="backup_err_unreadable">Dosya okunamadı. Listene dokunulmadı.</string>
+    <string name="year_title">Yıl özeti</string>
+    <string name="year_headline">%1$d özetin</string>
+    <string name="year_card">%1$d özetin hazır</string>
+    <string name="year_counts">%1$s izledin.</string>
+    <plurals name="year_movies">
+        <item quantity="other">%1$d film</item>
+    </plurals>
+    <plurals name="year_shows">
+        <item quantity="other">%1$d dizi</item>
+    </plurals>
+    <plurals name="year_episodes">
+        <item quantity="other">%1$d bölüm</item>
+    </plurals>
+    <string name="year_best">Yılın en iyileri</string>
+    <string name="year_most_watched">En çok izlediklerin</string>
+    <string name="year_genre">En çok izlediğin tür</string>
+    <string name="year_month">En yoğun ayın</string>
+    <plurals name="year_month_value">
+        <item quantity="other">%1$s, %2$d izleme</item>
+    </plurals>
+    <string name="year_actor">En sık gördüğün oyuncu</string>
+    <string name="year_share">Özetini paylaş</string>
+    <string name="year_preparing">Hazırlanıyor</string>
+    <string name="year_share_images">Afişler yüklenemedi, görsel hazırlanmadı. İnternetini kontrol edip yeniden dene.</string>
+    <string name="year_share_failed">Görsel hazırlanamadı. Yeniden dene.</string>
+    <string name="year_empty">%1$d için henüz kayıt yok</string>
+    <string name="year_empty_desc">Film izledikçe ve bölüm işaretledikçe özetin burada oluşur.</string>
 </resources>

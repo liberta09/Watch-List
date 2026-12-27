@@ -658,4 +658,34 @@
     <string name="backup_err_foreign">This file is not a Watch List backup. Your list was not changed.</string>
     <string name="backup_err_newer">This backup was made with a newer version. Update the app and try again.</string>
     <string name="backup_err_unreadable">The file could not be read. Your list was not changed.</string>
+    <string name="year_title">Year in review</string>
+    <string name="year_headline">Your %1$d</string>
+    <string name="year_card">Your %1$d review is ready</string>
+    <string name="year_counts">You watched %1$s.</string>
+    <plurals name="year_movies">
+        <item quantity="one">%1$d movie</item>
+        <item quantity="other">%1$d movies</item>
+    </plurals>
+    <plurals name="year_shows">
+        <item quantity="one">%1$d show</item>
+        <item quantity="other">%1$d shows</item>
+    </plurals>
+    <plurals name="year_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <string name="year_best">Best of the year</string>
+    <string name="year_most_watched">What you watched most</string>
+    <string name="year_genre">Your top genre</string>
+    <string name="year_month">Your busiest month</string>
+    <plurals name="year_month_value">
+        <item quantity="other">%1$s, %2$d watched</item>
+    </plurals>
+    <string name="year_actor">Actor you saw most</string>
+    <string name="year_share">Share your review</string>
+    <string name="year_preparing">Preparing</string>
+    <string name="year_share_images">The posters could not be loaded, so no image was created. Check your connection and try again.</string>
+    <string name="year_share_failed">The image could not be created. Try again.</string>
+    <string name="year_empty">Nothing recorded for %1$d yet</string>
+    <string name="year_empty_desc">Your review builds up here as you watch movies and mark episodes.</string>
 </resources>

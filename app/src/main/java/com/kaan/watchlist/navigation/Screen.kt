@@ -11,6 +11,9 @@ sealed class Screen(val route: String) {
         fun createRoute(type: MediaType, mediaId: Int) = "detail_screen/${type.name}/$mediaId"
     }
     object Stats : Screen("stats_screen")
+    object YearSummary : Screen("year_summary?year={year}") {
+        fun createRoute(year: Int? = null) = if (year == null) "year_summary" else "year_summary?year=$year"
+    }
     object Info : Screen("info_screen/{page}") {
         fun createRoute(page: InfoPage) = "info_screen/${page.name}"
     }

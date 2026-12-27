@@ -26,6 +26,7 @@ import com.kaan.watchlist.screens.RegisterScreen
 import com.kaan.watchlist.screens.StatsScreen
 import com.kaan.watchlist.screens.TelegramWebScreen
 import com.kaan.watchlist.screens.TrailerScreen
+import com.kaan.watchlist.screens.YearSummaryScreen
 import com.kaan.watchlist.screens.UpdatePrompt
 import com.kaan.watchlist.viewmodel.MediaViewModel
 import com.kaan.watchlist.viewmodel.MediaViewModelFactory
@@ -132,6 +133,12 @@ fun SetupNavGraph(
         }
         composable(route = Screen.Stats.route) {
             StatsScreen(navController = navController, viewModel = sharedViewModel)
+        }
+        composable(
+            route = Screen.YearSummary.route,
+            arguments = listOf(navArgument("year") { type = NavType.IntType; defaultValue = 0 })
+        ) { entry ->
+            YearSummaryScreen(navController = navController, viewModel = sharedViewModel, initialYear = entry.arguments?.getInt("year")?.takeIf { it > 0 })
         }
         composable(
             route = Screen.Info.route,

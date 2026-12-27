@@ -42,11 +42,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -57,6 +61,8 @@ import com.kaan.watchlist.R
 import com.kaan.watchlist.data.repository.UpdateStatus
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.YearSummary
+import com.kaan.watchlist.domain.model.YearSummary.Companion.isWorthCard
 import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.ui.components.Artwork
 import com.kaan.watchlist.ui.components.MediaCard
@@ -71,6 +77,7 @@ import com.kaan.watchlist.ui.components.SkeletonRow
 import com.kaan.watchlist.ui.components.StatusBarShade
 import com.kaan.watchlist.ui.components.TextAction
 import com.kaan.watchlist.ui.components.WindowSize
+import com.kaan.watchlist.ui.components.WlIcon
 import com.kaan.watchlist.ui.components.heroScrim
 import com.kaan.watchlist.ui.components.rememberWindowSize
 import com.kaan.watchlist.ui.components.scrim
@@ -83,6 +90,7 @@ import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.ButtonDark
 import com.kaan.watchlist.ui.theme.OverlayButton
 import com.kaan.watchlist.ui.theme.Shapes
+import com.kaan.watchlist.ui.theme.SurfaceColor
 import com.kaan.watchlist.ui.theme.TextMuted
 import com.kaan.watchlist.ui.theme.TextOnImage
 import com.kaan.watchlist.ui.theme.TextPrimary
@@ -106,7 +114,7 @@ private fun heroHeight(window: WindowSize): Dp = when {
 private const val UPCOMING_COLLAPSED = 5
 
 @Composable
-fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (MediaItem) -> Unit) {
+fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (MediaItem) -> Unit, onOpenYear: (Int) -> Unit) {
     val context = LocalContext.current
     val window = rememberWindowSize()
     val side = window.side
@@ -126,6 +134,10 @@ fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (Media
     val hero by viewModel.hero.collectAsState()
     val isLoading by viewModel.isDiscoverLoading.collectAsState()
     val error by viewModel.discoverError.collectAsState()
+    val closedYear by viewModel.closedYearCard.collectAsState()
+    val yearCard = remember(myList, closedYear) {
+        YearSummary.cardYear()?.takeIf { it != closedYear && YearSummary.of(myList, it).isWorthCard() }
+    }
     var allUpcoming by rememberSaveable { mutableStateOf(false) }
 
     // Yavaş bağlantıda cihazdaki liste için bütün istekler beklenmez.
@@ -193,6 +205,12 @@ fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (Media
             }
         }
 
+        if (yearCard != null) {
+            item(key = "year_card") {
+                YearCard(yearCard, Modifier.padding(start = side, end = side, bottom = 28.dp), onOpen = { onOpenYear(yearCard) }, onClose = { viewModel.closeYearCard(yearCard) })
+            }
+        }
+
         if (playProgress.isNotEmpty()) {
             item(key = "play") {
                 Column(Modifier.padding(bottom = 28.dp)) {
@@ -244,6 +262,23 @@ fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (Media
         mediaRow(R.string.discover_popular_tv, popTvShows)
     }
     StatusBarShade(scrolled)
+}
+
+/** Yıl sonunda çıkan tek satırlık kart; kapatılınca o yıl bir daha çıkmaz. */
+@Composable
+private fun YearCard(year: Int, modifier: Modifier, onOpen: () -> Unit, onClose: () -> Unit) {
+    Row(modifier.widthIn(max = 560.dp).fillMaxWidth().clip(Shapes.button).background(SurfaceColor), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).tvFocusable(shape = Shapes.button, onClick = onOpen).semantics { role = Role.Button }
+                .heightIn(min = 52.dp).padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            WlIcon(R.drawable.ic_wl_stats, tint = WarmAccent, size = 22.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.year_card, year), style = MaterialTheme.typography.titleMedium, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        RoundIconButton(R.drawable.ic_wl_close, stringResource(R.string.general_close), onClose, tint = TextSecondary)
+    }
 }
 
 @Composable

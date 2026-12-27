@@ -27,7 +27,7 @@ data class WatchStats(
     val hours: Int get() = totalMinutes / 60
 
     companion object {
-        private const val UNKNOWN_EPISODE_MINUTES = 45
+        internal const val UNKNOWN_EPISODE_MINUTES = 45
 
         fun of(myList: List<MediaItem>, now: Calendar = Calendar.getInstance()): WatchStats {
             val watched = myList.filter { it.isWatched }

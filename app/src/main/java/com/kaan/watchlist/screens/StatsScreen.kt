@@ -58,6 +58,7 @@ import com.kaan.watchlist.ui.components.Backdrop
 import com.kaan.watchlist.ui.components.DialogText
 import com.kaan.watchlist.ui.components.RequestTvFocus
 import com.kaan.watchlist.ui.components.RoundIconButton
+import com.kaan.watchlist.ui.components.SecondaryButton
 import com.kaan.watchlist.ui.components.StatusBarShade
 import com.kaan.watchlist.ui.components.WindowSize
 import com.kaan.watchlist.ui.components.rememberWindowSize
@@ -93,6 +94,8 @@ fun StatsScreen(navController: NavController, viewModel: MediaViewModel) {
     val openMedia: (MediaItem) -> Unit = { navController.navigate(Screen.Detail.createRoute(it.type, it.id)) }
     val back: () -> Unit = { navController.popBackStack() }
 
+    val openYear: () -> Unit = { navController.navigate(Screen.YearSummary.createRoute()) }
+
     Box(Modifier.fillMaxSize().background(AppBackground).scrollWithDpad(scroll)) {
         Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Backdrop(cover, if (window.isWide && !window.isShort) 330.dp else 260.dp, scrim(0f to 0.5f, 0.3f to 0.68f, 0.65f to 0.82f, 1f to 1f))
@@ -100,8 +103,8 @@ fun StatsScreen(navController: NavController, viewModel: MediaViewModel) {
                 Modifier.fillMaxWidth().statusBarsPadding().navigationBarsPadding()
                     .padding(start = window.side, end = window.side, top = if (window.isWide) 16.dp else 8.dp, bottom = 40.dp)
             ) {
-                if (window.isWide) WideContent(stats, favorites.size, window, backFocus, back, openMedia)
-                else PhoneContent(stats, favorites.size, backFocus, back, openMedia)
+                if (window.isWide) WideContent(stats, favorites.size, window, backFocus, back, openMedia, openYear)
+                else PhoneContent(stats, favorites.size, backFocus, back, openMedia, openYear)
             }
         }
         StatusBarShade(scroll.value > 200)
@@ -113,7 +116,7 @@ private fun totalText(stats: WatchStats): String =
     if (stats.hours > 0) stringResource(R.string.stats_hours, stats.hours) else stringResource(R.string.stats_minutes, stats.totalMinutes)
 
 @Composable
-private fun ColumnScope.PhoneContent(stats: WatchStats, favorites: Int, backFocus: FocusRequester, onBack: () -> Unit, onOpen: (MediaItem) -> Unit) {
+private fun ColumnScope.PhoneContent(stats: WatchStats, favorites: Int, backFocus: FocusRequester, onBack: () -> Unit, onOpen: (MediaItem) -> Unit, onOpenYear: () -> Unit) {
     Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
         RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.general_back), onBack, focusRequester = backFocus)
         Spacer(Modifier.width(4.dp))
@@ -135,7 +138,7 @@ private fun ColumnScope.PhoneContent(stats: WatchStats, favorites: Int, backFocu
         FigureCard(stats.episodes, R.string.settings_figure_episodes, Modifier.weight(1f))
     }
     Gap()
-    YearChart(stats, barHeight = 84.dp, gap = 6.dp, longNames = false)
+    YearChart(stats, barHeight = 84.dp, gap = 6.dp, longNames = false, onOpenYear)
     Gap()
     TopRated(stats, wide = false, onOpen)
     if (stats.topGenres.isNotEmpty()) { Gap(); Genres(stats) }
@@ -146,7 +149,7 @@ private fun ColumnScope.PhoneContent(stats: WatchStats, favorites: Int, backFocu
 
 @Composable
 private fun WideContent(
-    stats: WatchStats, favorites: Int, window: WindowSize, backFocus: FocusRequester, onBack: () -> Unit, onOpen: (MediaItem) -> Unit
+    stats: WatchStats, favorites: Int, window: WindowSize, backFocus: FocusRequester, onBack: () -> Unit, onOpen: (MediaItem) -> Unit, onOpenYear: () -> Unit
 ) {
     val roomy = window.width >= 1100.dp
     RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.general_back), onBack, Modifier.offset(x = (-12).dp), focusRequester = backFocus)
@@ -171,7 +174,7 @@ private fun WideContent(
     }
     Spacer(Modifier.height(44.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(if (roomy) 56.dp else 32.dp)) {
-        Column(Modifier.weight(1.25f)) { YearChart(stats, barHeight = 132.dp, gap = if (roomy) 10.dp else 6.dp, longNames = true) }
+        Column(Modifier.weight(1.25f)) { YearChart(stats, barHeight = 132.dp, gap = if (roomy) 10.dp else 6.dp, longNames = true, onOpenYear) }
         Column(Modifier.weight(1f)) { TopRated(stats, wide = true, onOpen) }
     }
     Spacer(Modifier.height(40.dp))
@@ -224,10 +227,14 @@ private fun WideFigure(value: String, label: Int, roomy: Boolean, color: Color =
 private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
 
 @Composable
-private fun YearChart(stats: WatchStats, barHeight: Dp, gap: Dp, longNames: Boolean) {
+private fun YearChart(stats: WatchStats, barHeight: Dp, gap: Dp, longNames: Boolean, onOpenYear: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stats.year.toString(), style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f))
-        Text(pluralStringResource(R.plurals.stats_year_count, stats.watchedThisYear, stats.watchedThisYear), style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp), color = TextSecondary)
+        Column(Modifier.weight(1f)) {
+            Text(stats.year.toString(), style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+            Text(pluralStringResource(R.plurals.stats_year_count, stats.watchedThisYear, stats.watchedThisYear), style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp), color = TextSecondary)
+        }
+        Spacer(Modifier.width(12.dp))
+        SecondaryButton(stringResource(R.string.year_title), onOpenYear, icon = R.drawable.ic_wl_stats, minHeight = 48.dp)
     }
     Spacer(Modifier.height(16.dp))
     val symbols = DateFormatSymbols(UiText.locale)
