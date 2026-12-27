@@ -36,6 +36,14 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
 
     override suspend fun doWork(): Result {
         val mediaRepository = MediaRepository(context)
+        return try {
+            sync(mediaRepository)
+        } finally {
+            mediaRepository.close()
+        }
+    }
+
+    private suspend fun sync(mediaRepository: MediaRepository): Result {
         val traktRepository = TraktRepository(context, mediaRepository)
 
         if (!traktRepository.isConnected()) {

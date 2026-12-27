@@ -16,7 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import com.kaan.watchlist.data.repository.AuthRepository
-import com.kaan.watchlist.data.repository.MediaRepository
+
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.screens.DetailScreen
 import com.kaan.watchlist.screens.HomeScreen
@@ -44,9 +44,7 @@ fun SetupNavGraph(
     onInitialMediaIdHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val repository = remember { MediaRepository(context) }
-    val traktRepository = remember { com.kaan.watchlist.data.repository.TraktRepository(context, repository) }
-    val factory = remember { MediaViewModelFactory(repository, traktRepository) }
+    val factory = remember { MediaViewModelFactory(context) }
     val sharedViewModel: MediaViewModel = viewModel(factory = factory)
 
     val lifecycleOwner = LocalLifecycleOwner.current

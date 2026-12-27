@@ -68,6 +68,27 @@ data class MediaItem(
     val displayYear: String get() = year
 }
 
+/** Gson eksik alanları null bırakır; eski veya yarım kayıtlar güvenle kullanılsın diye boş değerlerle doldurulur. */
+@Suppress("USELESS_ELVIS")
+fun MediaItem.sanitized(): MediaItem {
+    val g: List<String>? = genres
+    val c: List<String>? = cast
+    val pc: List<String>? = productionCountries
+    val we: Map<String, Long>? = watchedEpisodes
+    val t: String? = title
+    val y: String? = year
+    val o: String? = overview
+    return copy(
+        genres = g ?: emptyList(),
+        cast = c ?: emptyList(),
+        productionCountries = pc ?: emptyList(),
+        watchedEpisodes = we ?: emptyMap(),
+        title = t ?: "Bilinmeyen",
+        year = y ?: "",
+        overview = o ?: ""
+    )
+}
+
 enum class MediaType {
     MOVIE, TV
 }

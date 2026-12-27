@@ -8,8 +8,11 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.MutableData
+import com.google.firebase.database.Transaction
 import com.google.firebase.database.ValueEventListener
 import com.google.gson.Gson
+import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
 import com.kaan.watchlist.BuildConfig
 import com.kaan.watchlist.data.api.MediaDto
@@ -34,6 +37,7 @@ import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.indexOfMedia
 import com.kaan.watchlist.domain.model.mediaKey
+import com.kaan.watchlist.domain.model.sanitized
 import com.kaan.watchlist.util.PlayBridgeClient
 import com.kaan.watchlist.util.PlayFavoritesSync
 import com.kaan.watchlist.util.PlaySyncLoadingGate
@@ -105,25 +109,6 @@ class MediaRepository(val context: Context) {
             }
         }
 
-    private fun MediaItem.sanitized(): MediaItem {
-        val g: List<String>? = genres
-        val c: List<String>? = cast
-        val pc: List<String>? = productionCountries
-        val we: Map<String, Long>? = watchedEpisodes
-        val t: String? = title
-        val y: String? = year
-        val o: String? = overview
-        return copy(
-            genres = g ?: emptyList(),
-            cast = c ?: emptyList(),
-            productionCountries = pc ?: emptyList(),
-            watchedEpisodes = we ?: emptyMap(),
-            title = t ?: "Bilinmeyen",
-            year = y ?: "",
-            overview = o ?: ""
-        )
-    }
-
     private val _myList = MutableStateFlow<List<MediaItem>>(emptyList())
     val myList: StateFlow<List<MediaItem>> = _myList.asStateFlow()
 
@@ -169,9 +154,14 @@ class MediaRepository(val context: Context) {
     private var authListener: FirebaseAuth.AuthStateListener? = null
     private var activeUid: String? = null
 
-    private var myListListener: ValueEventListener? = null
-    private var favsListener: ValueEventListener? = null
-    private var notesListener: ValueEventListener? = null
+    private val nodeListeners = mutableMapOf<SyncNode, ValueEventListener>()
+    private var connectedListener: ValueEventListener? = null
+
+    /** Son kaydedilen hal; bundan sonraki fark bekleyen değişiklik olarak kuyruğa girer. */
+    private var recorded = OwnerData()
+    private val retryHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var writeRetries = 0
+    @Volatile private var closed = false
 
     private var myListLoaded = false
     private var favsLoaded = false
@@ -317,6 +307,7 @@ class MediaRepository(val context: Context) {
 
     private fun setupAuthStateListener() {
         authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            if (closed) return@AuthStateListener
             val user = firebaseAuth.currentUser
             val newUid = if (user != null && !user.isAnonymous) user.uid else null
 
@@ -342,16 +333,22 @@ class MediaRepository(val context: Context) {
         auth.addAuthStateListener(authListener!!)
     }
 
+    /** Bu örnek artık kullanılmayacak: dinleyicileri kalkar. Bekleyen değişiklikler kuyrukta durur. */
+    fun close() {
+        closed = true
+        retryHandler.removeCallbacksAndMessages(null)
+        authListener?.let { auth.removeAuthStateListener(it) }
+        authListener = null
+        detachFirebaseListeners()
+    }
+
     private fun detachFirebaseListeners() {
         resetLoadedState()
         val oldUid = activeUid ?: return
-        myListListener?.let { db.getReference("users/$oldUid/myList").removeEventListener(it) }
-        favsListener?.let { db.getReference("users/$oldUid/favorites").removeEventListener(it) }
-        notesListener?.let { db.getReference("users/$oldUid/notes").removeEventListener(it) }
-
-        myListListener = null
-        favsListener = null
-        notesListener = null
+        nodeListeners.forEach { (node, listener) -> db.getReference("users/$oldUid/${node.path}").removeEventListener(listener) }
+        nodeListeners.clear()
+        connectedListener?.let { db.getReference(".info/connected").removeEventListener(it) }
+        connectedListener = null
         activeUid = null
         Log.d("FirebaseSync", "DETACH LISTENERS for old uid=$oldUid")
     }
@@ -360,109 +357,79 @@ class MediaRepository(val context: Context) {
         resetLoadedState()
         Log.d("FirebaseSync", "ATTACH LISTENERS for uid=$uid")
 
-        // 1. My List Listener
-        myListListener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                if (activeUid != uid || !isLocalOwner(uid)) return
-                Log.d("FirebaseSync", "READ myList: exists=${snapshot.exists()}, count=${snapshot.childrenCount}")
-                if (snapshot.exists() && snapshot.value != null) {
-                    val type = object : TypeToken<List<MediaItem>>() {}.type
-                    val jsonStr = gson.toJson(snapshot.value)
-                    val list: List<MediaItem>? = gson.fromJson(jsonStr, type)
-                    if (list != null) {
-                        val cloud = list.map { it.sanitized() }
-                        // Bulut ilk kez inerken bu arada eklenenler kaybolmasın.
-                        val early = if (myListLoaded || isCloudSynced(uid)) emptyList()
-                            else _myList.value.filterNot { cloud.hasMedia(it.id, it.type) }
-                        _myList.value = cloud + early
-                        saveLocalData()
-                        if (early.isNotEmpty()) db.getReference("users/$uid/myList").setValue(_myList.value)
+        for (node in SyncNode.entries) {
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    if (activeUid != uid || !isLocalOwner(uid)) return
+                    Log.d("FirebaseSync", "READ ${node.path}: exists=${snapshot.exists()}, count=${snapshot.childrenCount}")
+                    try {
+                        receiveCloud(uid, node, gson.toJsonTree(snapshot.value))
+                    } catch (e: Exception) {
+                        // Okunamayan bulut verisi yerel listeyi değiştirmez.
+                        Log.e("FirebaseSync", "READ FAILED ${node.path}", e)
+                        return
                     }
-                } else {
-                    // If Firebase is empty but local has data, upload local data for first sync
-                    if (_myList.value.isNotEmpty()) {
-                        Log.d("FirebaseSync", "Firebase myList empty, uploading local myList count=${_myList.value.size}")
-                        db.getReference("users/$uid/myList").setValue(_myList.value)
+                    when (node) {
+                        SyncNode.MY_LIST -> myListLoaded = true
+                        SyncNode.FAVORITES -> favsLoaded = true
+                        SyncNode.NOTES -> notesLoaded = true
                     }
+                    checkLoaded()
                 }
-                myListLoaded = true
-                checkLoaded()
-            }
 
-            override fun onCancelled(error: DatabaseError) {
-                Log.e("FirebaseSync", "READ ERROR myList: ${error.message}", error.toException())
-            }
-        }
-        db.getReference("users/$uid/myList").addValueEventListener(myListListener!!)
-
-        // 2. Favorites Listener
-        favsListener = object : ValueEventListener {
-            override fun onDataChange(snapshot: DataSnapshot) {
-                if (activeUid != uid || !isLocalOwner(uid)) return
-                Log.d("FirebaseSync", "READ favorites: exists=${snapshot.exists()}, count=${snapshot.childrenCount}")
-                if (snapshot.exists() && snapshot.value != null) {
-                    val type = object : TypeToken<List<MediaItem>>() {}.type
-                    val jsonStr = gson.toJson(snapshot.value)
-                    val list: List<MediaItem>? = gson.fromJson(jsonStr, type)
-                    if (list != null) {
-                        val cloud = list.map { it.sanitized() }
-                        val early = if (favsLoaded || isCloudSynced(uid)) emptyList()
-                            else _favorites.value.filterNot { cloud.hasMedia(it.id, it.type) }
-                        _favorites.value = cloud + early
-                        saveLocalData()
-                        if (early.isNotEmpty()) db.getReference("users/$uid/favorites").setValue(_favorites.value)
-                    }
-                } else {
-                    if (_favorites.value.isNotEmpty()) {
-                        Log.d("FirebaseSync", "Firebase favorites empty, uploading local favorites count=${_favorites.value.size}")
-                        db.getReference("users/$uid/favorites").setValue(_favorites.value)
-                    }
+                override fun onCancelled(error: DatabaseError) {
+                    Log.e("FirebaseSync", "READ ERROR ${node.path}: ${error.message}", error.toException())
                 }
-                favsLoaded = true
-                checkLoaded()
             }
-
-            override fun onCancelled(error: DatabaseError) {
-                Log.e("FirebaseSync", "READ ERROR favorites: ${error.message}", error.toException())
-            }
+            nodeListeners[node] = listener
+            db.getReference("users/$uid/${node.path}").addValueEventListener(listener)
         }
-        db.getReference("users/$uid/favorites").addValueEventListener(favsListener!!)
 
-        // 3. Notes Listener
-        notesListener = object : ValueEventListener {
+        // Bağlantı gelince (internet dönünce, uygulama açılınca) bekleyen değişiklikler gönderilir.
+        val connected = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                if (activeUid != uid || !isLocalOwner(uid)) return
-                Log.d("FirebaseSync", "READ notes: exists=${snapshot.exists()}, count=${snapshot.childrenCount}")
-                if (snapshot.exists() && snapshot.value != null) {
-                    val type = object : TypeToken<Map<String, String>>() {}.type
-                    val jsonStr = gson.toJson(snapshot.value)
-                    val map: Map<String, String>? = gson.fromJson(jsonStr, type)
-                    if (map != null) {
-                        val intMap = map.mapKeys { it.key.toIntOrNull() ?: -1 }.filterKeys { it != -1 }
-                        val early = if (notesLoaded || isCloudSynced(uid)) emptyMap()
-                            else _notes.value.filterKeys { it !in intMap }
-                        _notes.value = intMap + early
-                        saveLocalData()
-                        if (early.isNotEmpty()) {
-                            db.getReference("users/$uid/notes").setValue(_notes.value.mapKeys { it.key.toString() })
-                        }
-                    }
-                } else {
-                    if (_notes.value.isNotEmpty()) {
-                        Log.d("FirebaseSync", "Firebase notes empty, uploading local notes count=${_notes.value.size}")
-                        val stringNotes = _notes.value.mapKeys { it.key.toString() }
-                        db.getReference("users/$uid/notes").setValue(stringNotes)
-                    }
-                }
-                notesLoaded = true
-                checkLoaded()
+                if (snapshot.getValue(Boolean::class.java) == true && activeUid == uid) flushPending(uid)
             }
 
-            override fun onCancelled(error: DatabaseError) {
-                Log.e("FirebaseSync", "READ ERROR notes: ${error.message}", error.toException())
-            }
+            override fun onCancelled(error: DatabaseError) {}
         }
-        db.getReference("users/$uid/notes").addValueEventListener(notesListener!!)
+        connectedListener = connected
+        db.getReference(".info/connected").addValueEventListener(connected)
+    }
+
+    private fun cloudSeenKey(uid: String, node: SyncNode) = "cloud_seen_${node.path}_$uid"
+
+    /** Buluttan inen liste esas alınır; bu cihazın henüz gönderilmemiş değişiklikleri üstüne uygulanıp gösterilir. */
+    private fun receiveCloud(uid: String, node: SyncNode, cloud: JsonElement) {
+        synchronized(ownerLock) {
+            // Henüz kaydedilmemiş yerel değişiklik varsa inen liste onu ezmeden kuyruğa girer.
+            if (_myList.value !== recorded.myList || _favorites.value !== recorded.favorites || _notes.value !== recorded.notes) {
+                saveLocalData()
+            }
+            // Bu cihaz bu bölümü ilk kez görüyorsa yalnızca burada duran kayıtlar silinmiş sayılmaz, hesaba eklenir.
+            // Sonrasında bulutta olmayan kayıt başka cihazda silinmiştir ve geri yüklenmez.
+            val firstTime = !prefs.contains(cloudSeenKey(uid, node))
+            if (firstTime && (!isCloudSynced(uid) || PendingSync.recordCount(cloud) == 0)) {
+                val local = OwnerData(_myList.value, _favorites.value, _notes.value)
+                val changes = PendingSync.localOnly(node, local, cloud, PendingStore.queue(prefs, uid))
+                prefs.edit().also { PendingStore.add(prefs, it, uid, changes) }.apply()
+            }
+
+            val merged = PendingSync.apply(node, cloud, PendingStore.queue(prefs, uid).of(node))
+            when (node) {
+                SyncNode.MY_LIST -> _myList.value = PendingSync.toItems(merged)
+                SyncNode.FAVORITES -> _favorites.value = PendingSync.toItems(merged)
+                SyncNode.NOTES -> _notes.value = PendingSync.toNotes(merged)
+            }
+            recorded = when (node) {
+                SyncNode.MY_LIST -> recorded.copy(myList = _myList.value)
+                SyncNode.FAVORITES -> recorded.copy(favorites = _favorites.value)
+                SyncNode.NOTES -> recorded.copy(notes = _notes.value)
+            }
+            saveLocalData()
+            if (firstTime) prefs.edit().putString(cloudSeenKey(uid, node), "true").apply()
+        }
+        flushPending(uid)
     }
 
     data class ImportStats(
@@ -470,7 +437,8 @@ class MediaRepository(val context: Context) {
         val itemsAdded: Int
     )
 
-    fun importItems(items: List<MediaItem>): ImportStats {
+    /** Ana iş parçacığında tek adımda çalışır; bu sırada buluttan inen liste veya kullanıcı değişikliği ezilmez. */
+    suspend fun importItems(items: List<MediaItem>): ImportStats = withContext(Dispatchers.Main) {
         val currentList = _myList.value.toMutableList()
         var updatedCount = 0
         var addedCount = 0
@@ -516,51 +484,72 @@ class MediaRepository(val context: Context) {
             updateFirebase()
         }
 
-        return ImportStats(updatedCount, addedCount)
+        ImportStats(updatedCount, addedCount)
     }
 
+    /** Kullanıcının [saveLocalData] ile kuyruğa giren değişikliklerini buluta gönderir. */
     private fun updateFirebase() {
-        val user = auth.currentUser
-        if (user != null && !user.isAnonymous) {
-            val uid = user.uid
-            if (!isLocalOwner(uid)) {
-                Log.d("FirebaseSync", "WRITE SKIPPED: local data belongs to another owner")
-                return
-            }
-            // Hesap bu cihazda ilk kez açıldıysa, bulut verisi inmeden eksik yerel liste üzerine yazılmaz.
-            val synced = isCloudSynced(uid)
-            Log.d("FirebaseSync", "WRITE REQUEST: uid=$uid, myListCount=${_myList.value.size}, favsCount=${_favorites.value.size}, notesCount=${_notes.value.size}")
-
-            if (synced || myListLoaded) db.getReference("users/$uid/myList").setValue(_myList.value)
-                .addOnSuccessListener { Log.d("FirebaseSync", "WRITE SUCCESS: users/$uid/myList") }
-                .addOnFailureListener { e -> Log.e("FirebaseSync", "WRITE FAILURE: users/$uid/myList", e) }
-
-            if (synced || favsLoaded) db.getReference("users/$uid/favorites").setValue(_favorites.value)
-                .addOnSuccessListener { Log.d("FirebaseSync", "WRITE SUCCESS: users/$uid/favorites") }
-                .addOnFailureListener { e -> Log.e("FirebaseSync", "WRITE FAILURE: users/$uid/favorites", e) }
-
-            val stringNotes = _notes.value.mapKeys { it.key.toString() }
-            if (synced || notesLoaded) db.getReference("users/$uid/notes").setValue(stringNotes)
-                .addOnSuccessListener { Log.d("FirebaseSync", "WRITE SUCCESS: users/$uid/notes") }
-                .addOnFailureListener { e -> Log.e("FirebaseSync", "WRITE FAILURE: users/$uid/notes", e) }
-        } else {
-            Log.d("FirebaseSync", "WRITE SKIPPED: User is guest or anonymous")
+        val uid = auth.currentUser?.takeIf { !it.isAnonymous }?.uid
+        if (uid == null || !isLocalOwner(uid)) {
+            Log.d("FirebaseSync", "WRITE SKIPPED: guest or another owner")
+            return
         }
+        flushPending(uid)
     }
 
     /**
-     * Otomatik yenilemelerin buluta yazması: yalnızca bu oturumda buluttan inmiş listeler, o anki halleriyle yazılır.
-     * Notlara dokunulmaz. İki liste de yazılabildiyse true.
+     * Bekleyen değişiklikleri sunucudaki güncel listeye uygular. Bütün liste hiçbir zaman olduğu gibi yazılmaz;
+     * değişiklik ancak sunucu kabul edince kuyruktan düşer. İnternet yoksa Firebase bekletir, uygulama kapanırsa
+     * kuyruk cihazda durur.
+     */
+    private fun flushPending(uid: String) {
+        for (node in SyncNode.entries) {
+            val changes = PendingStore.begin(prefs, uid, node) ?: continue
+            Log.d("FirebaseSync", "WRITE REQUEST: ${node.path}, changes=${changes.size}")
+            db.getReference("users/$uid/${node.path}").runTransaction(object : Transaction.Handler {
+                /**
+                 * İlk çağrıda yerelde veri yoksa değer null görünebilir. Sonuç gönderilirken okunan değer de bildirilir:
+                 * sunucudaki liste farklıysa yazma reddedilir ve bu işlev gerçek listeyle yeniden çağrılır.
+                 */
+                override fun doTransaction(currentData: MutableData): Transaction.Result {
+                    val merged = PendingSync.apply(node, gson.toJsonTree(currentData.value), changes)
+                    currentData.value = PendingSync.toPlain(merged)
+                    return Transaction.success(currentData)
+                }
+
+                override fun onComplete(error: DatabaseError?, committed: Boolean, currentData: DataSnapshot?) {
+                    val done = error == null && committed
+                    PendingStore.finish(prefs, uid, node, done)
+                    if (done) {
+                        Log.d("FirebaseSync", "WRITE SUCCESS: ${node.path}")
+                        writeRetries = 0
+                        if (activeUid == uid) flushPending(uid)
+                    } else {
+                        Log.e("FirebaseSync", "WRITE FAILURE: ${node.path}: ${error?.message}")
+                        retryLater(uid)
+                    }
+                }
+                // Ara sonuç dinleyicilere bildirilmez; ekrandaki liste zaten bekleyenleri içeriyor.
+            }, false)
+        }
+    }
+
+    /** Geçici hatadan sonra giderek seyrekleşen birkaç deneme; sonrası yeni değişiklik veya bağlantıyla olur. */
+    private fun retryLater(uid: String) {
+        if (writeRetries >= 5) return
+        val delay = 5_000L shl writeRetries++
+        retryHandler.postDelayed({ if (activeUid == uid) flushPending(uid) }, delay)
+    }
+
+    /**
+     * Otomatik yenilemelerin buluta yazması kullanıcı değişiklikleriyle aynı kuyruktan geçer: yalnızca değişen
+     * alanlar yazılır, bulutta silinmiş kayıt geri gelmez. İki liste de bu oturumda buluttan indiyse true.
      */
     private fun autoUpdateFirebase(): Boolean {
+        updateFirebase()
         val uid = auth.currentUser?.takeIf { !it.isAnonymous }?.uid
         val owner = if (uid != null && activeUid == uid && isLocalOwner(uid)) uid else null
-        val writeList = LocalOwnerRules.canAutoWrite(uid, owner, myListLoaded)
-        val writeFavorites = LocalOwnerRules.canAutoWrite(uid, owner, favsLoaded)
-        Log.d("FirebaseSync", "AUTO WRITE: myList=$writeList (${_myList.value.size}), favorites=$writeFavorites (${_favorites.value.size})")
-        if (writeList) db.getReference("users/$uid/myList").setValue(_myList.value)
-        if (writeFavorites) db.getReference("users/$uid/favorites").setValue(_favorites.value)
-        return writeList && writeFavorites
+        return LocalOwnerRules.canAutoWrite(uid, owner, myListLoaded) && LocalOwnerRules.canAutoWrite(uid, owner, favsLoaded)
     }
 
     private fun loadLocalData() {
@@ -578,14 +567,32 @@ class MediaRepository(val context: Context) {
         _myList.value = list.map { it.sanitized() }
         _favorites.value = favs.map { it.sanitized() }
         _notes.value = loadedNotes
+        applyPendingToLocal()
+        recorded = OwnerData(_myList.value, _favorites.value, _notes.value)
         _notificationsEnabled.value = prefs.getBoolean("notifications_enabled", true)
     }
 
+    /** Kayıtlı liste eski kalmış olsa bile gönderilmeyi bekleyen değişiklikler açılışta görünür. */
+    private fun applyPendingToLocal() {
+        val owner = dataOwner?.takeIf { it != LocalOwnerRules.GUEST } ?: return
+        val queue = PendingStore.queue(prefs, owner)
+        if (queue.changes.isEmpty()) return
+        val shown = PendingSync.applyTo(OwnerData(_myList.value, _favorites.value, _notes.value), queue)
+        _myList.value = shown.myList
+        _favorites.value = shown.favorites
+        _notes.value = shown.notes
+    }
+
+    /** Yerel listeyi ve son kayıttan beri yapılan değişiklikleri (hesapla girilmişse) aynı anda kaydeder. */
     private fun saveLocalData() {
         synchronized(ownerLock) {
             // Etkin kopya başka sahibe geçtiyse eski sahibin verisi üzerine yazılmaz.
-            if (prefs.getString(LocalOwnerRules.KEY_LOCAL_OWNER, null) != dataOwner) return
+            val owner = dataOwner
+            if (owner == null || prefs.getString(LocalOwnerRules.KEY_LOCAL_OWNER, null) != owner) return
+            val current = OwnerData(_myList.value, _favorites.value, _notes.value)
             prefs.edit().apply {
+                if (owner != LocalOwnerRules.GUEST) PendingStore.add(prefs, this, owner, PendingSync.diff(recorded, current))
+                recorded = current
                 putString("my_list", gson.toJson(_myList.value))
                 putString("favorites", gson.toJson(_favorites.value))
                 putString("notes", gson.toJson(_notes.value))

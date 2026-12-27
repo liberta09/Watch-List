@@ -328,6 +328,10 @@ class MediaViewModel(
         }
     }
 
+    override fun onCleared() {
+        repository.close()
+    }
+
     /** Katalog kayıtları önceki sahibin puan/izlenme durumunu taşır; yeni sahibin listesine geçmesin. */
     private fun clearPreviousOwnerState() {
         homeJob?.cancel()
@@ -779,9 +783,12 @@ sealed class ImportState {
     data class Completed(val result: com.kaan.watchlist.data.repository.ImportResult) : ImportState()
 }
 
-class MediaViewModelFactory(private val repository: MediaRepository, private val traktRepository: com.kaan.watchlist.data.repository.TraktRepository) : ViewModelProvider.Factory {
+/** Veri katmanı ViewModel ile birlikte kurulur; ekran yeniden oluşunca ikinci bir kopyası açılmaz. */
+class MediaViewModelFactory(private val context: android.content.Context) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MediaViewModel::class.java)) {
+            val repository = MediaRepository(context)
+            val traktRepository = com.kaan.watchlist.data.repository.TraktRepository(context, repository)
             @Suppress("UNCHECKED_CAST")
             return MediaViewModel(repository, traktRepository) as T
         }
