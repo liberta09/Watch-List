@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Watch List gizlilik politikası</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0B0D12; color: #C5CAD4; font: 16px/1.6 Figtree, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { color: #F4F5F7; font-size: 30px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { color: #F4F5F7; font-size: 19px; margin: 32px 0 8px; }
+  p, ul, ol { margin: 0 0 12px; }
+  li { margin-bottom: 6px; }
+  a { color: #7DB8FF; }
+  nav { margin-bottom: 28px; }
+  section + section { border-top: 1px solid #262C39; margin-top: 48px; padding-top: 40px; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="#tr">Türkçe</a> | <a href="#en">English</a></nav>
+<section id="tr" lang="tr">
+  <h1>Watch List gizlilik politikası</h1>
+  <h2>Kısaca</h2>
+  <p>Watch List, izlediğin ve izleyeceğin film ve dizilerin listesini tutar. Bu metin uygulamanın hangi verileri nerede tuttuğunu anlatır.</p>
+  <p>Uygulamada reklam ve üçüncü taraf analiz aracı yoktur. Verilerin satılmaz.</p>
+  <p>Geliştirici: Liberta Softworks. İletişim: <a href="mailto:liberta.softworks@gmail.com">liberta.softworks@gmail.com</a></p>
+  <p>Son güncelleme: 27 Aralık 2026</p>
+  <h2>Hesabın</h2>
+  <p>Kayıt olurken verdiğin e-posta adresi ve kullanıcı adı, Google'ın Firebase Authentication hizmetinde tutulur. Şifren doğrulanmak üzere Firebase'e gönderilir; uygulama şifreni cihazda saklamaz.</p>
+  <p>Doğrulama ve şifre yenileme e-postalarını Firebase gönderir. Google, kötüye kullanımı önlemek için giriş ve kayıt sırasında IP adresini ve tarayıcı veya cihaz bilgisini işler.</p>
+  <h2>Listen</h2>
+  <p>Hesabınla girdiğinde listen, favorilerin, puanların, notların, izlediğin bölümler ile ekleme ve izleme zamanları Google'ın Firebase Realtime Database hizmetinde, hesabına bağlı olarak tutulur. Yapımların adı, afiş yolu, türü ve oyuncuları gibi TMDB bilgileri de kaydın içindedir. Etkin paylaşım kodların da burada durur.</p>
+  <p>Bu kayıtları veritabanı kuralları gereği yalnızca senin hesabın okuyabilir. Veritabanını yöneten geliştirici de teknik olarak erişebilir. Veritabanı sunucuları ABD'dedir.</p>
+  <h2>Paylaştığın listeler</h2>
+  <p>Bir liste paylaştığında 8 haneli bir kod oluşur. Bu kodu bilen herkes, giriş yapmadan da, listenin adını, seçtiğin yapımları, verdiğin puanları, izlenme durumunu ve kullanıcı adını görebilir. Kayıtta hesabının teknik kimliği ile oluşturma zamanı da bulunur. Notların ve e-posta adresin paylaşılmaz.</p>
+  <p>Paylaşım, sen kapatana veya hesabını silene kadar açık kalır.</p>
+  <h2>Cihaz kaydı ve uzaktan komutlar</h2>
+  <p>Uygulama açıldığında, giriş yapmamış olsan bile, cihazının Android kimliği (ANDROID_ID) ile şu kayıtlar Firebase'e yazılır: cihazın çevrimiçi olup olmadığı, son görülme zamanı ve uygulamanın her açılış ve kapanış zamanı. Bu kayıtlarda adın, e-postan, hesabın veya listen yer almaz. Geliştirici bunları yönetim panelinde görür.</p>
+  <p>Geliştirici aynı kimlik üzerinden cihazına kısa bir mesaj gösterme veya uygulamayı yeniden başlatma komutu gönderebilir. Son komut ve çalıştırılıp çalıştırılmadığı veritabanında durur.</p>
+  <h2>Giriş yapmadan kullanım</h2>
+  <p>Hesabınla giriş yapmadığında uygulama Firebase'de anonim bir oturum açar. Bu oturumda ad veya e-posta yoktur, yalnızca rastgele bir kimlik ve oluşturulma zamanı vardır.</p>
+  <p>Cihazda misafir olarak tutulmuş bir liste varsa yalnızca bu cihazda durur; sen eklemedikçe hesabına aktarılmaz.</p>
+  <h2>Bağlanılan hizmetler</h2>
+  <p>Uygulama aşağıdaki hizmetlere istek gönderir. Her istekte IP adresin o hizmete ulaşır ve o hizmetin kendi gizlilik kuralları geçerlidir.</p>
+  <ul>
+    <li>TMDB: film ve dizi bilgileri, afişler ve arama. Aradığın sözcükler, baktığın yapımların numaraları ve uygulamanın dili gönderilir. "Nerede izlenir" bilgisi de JustWatch kaynağıyla TMDB'den gelir.</li>
+    <li>YouTube: bir fragmanı açtığında. YouTube kendi çerezlerini kullanabilir.</li>
+    <li>Trakt: yalnızca hesabını bağlarsan. Trakt'taki izleme geçmişin, listen ve puanların okunur; otomatik gönderimi açarsan izlediklerin, puanların ve listene eklediklerin Trakt'a yazılır.</li>
+    <li>GitHub: yeni sürüm, duyuru ve güncelleme dosyası için.</li>
+    <li>Telegram: yalnızca Telegram kanalını açtığında.</li>
+    <li>Google Firebase: hesap, eşitleme, paylaşım ve cihaz kaydı için.</li>
+  </ul>
+  <h2>Bu cihazda duranlar</h2>
+  <p>Listenin bir kopyası, bekleyen değişiklikler, ayarların, son aramaların, gösterilmiş bildirimlerin kaydı ve bağladıysan Trakt erişim anahtarı uygulamanın kendi alanında durur. Çıkış yaptığında son aramaların silinir; listenin kopyası, aynı hesapla yeniden girince kullanılmak üzere cihazda kalır. Uygulamayı kaldırınca veya uygulama verisini silince hepsi silinir.</p>
+  <p>Aldığın yedek dosyası ve paylaştığın görseller senin seçtiğin yere gider. Yedekte listen, puanların, bölümlerin ve notların bulunur; e-posta adresin ve hesap bilgin bulunmaz.</p>
+  <h2>Play uygulaması</h2>
+  <p>Aynı cihazda geliştiricinin Play uygulaması yüklüyse iki uygulama birbirinden veri okur. Watch List, Play'de izlediklerini, yarım bıraktıklarını ve favorilerini okur; izlediklerini ve favorilerini listene ekler. Play ise Watch List'teki izlenmemiş yapımların adını, numarasını, afişini ve eklenme zamanını okuyabilir. Bu alışveriş cihazın içinde olur.</p>
+  <h2>Bildirimler</h2>
+  <p>Yeni bölüm ve film bildirimleri cihazında hazırlanır: uygulama günde bir kez listendeki yapımları TMDB'den kontrol eder. Bildirimleri Ayarlar'dan kapatabilirsin.</p>
+  <h2>Android yedeklemesi</h2>
+  <p>Cihazında Google yedeklemesi açıksa Android, uygulamanın cihazdaki verilerini (listenin kopyası ve ayarlar dahil) kendi Google hesabına yedekleyebilir. Bu yedeği Google saklar; cihazının ayarlarından kapatabilir veya silebilirsin.</p>
+  <h2>Ne kadar tutulur</h2>
+  <p>Hesabın, listen ve paylaşımların sen silene kadar tutulur. Cihaz kaydı, açılış ve kapanış geçmişi ve anonim oturumlar kendiliğinden silinmez; geliştirici temizleyene kadar kalır. Google, Firebase giriş kayıtlarındaki IP adreslerini birkaç hafta, silinen hesapların kalıntılarını kendi yedeklerinde en fazla 180 gün tuttuğunu belirtir.</p>
+  <h2>Hesabını silince</h2>
+  <p>Ayarlar, Hesap, Hesabımı sil yolundan şifreni yazarak hesabını silebilirsin. Hesabın, listen, favorilerin, puanların, notların, izlediğin bölümler ve paylaşım kodların sunucudan; bu hesaba ait liste kopyası, bekleyen değişiklikler, son aramalar ve Trakt bağlantısı bu cihazdan silinir.</p>
+  <p>Şunlar kalabilir:</p>
+  <ul>
+    <li>Cihaz kaydı ile açılış ve kapanış geçmişi, çünkü hesabına bağlı değildir.</li>
+    <li>Misafir listesi ve bu cihazda kullanılmış başka hesapların kopyaları.</li>
+    <li>Aynı hesapla girdiğin başka cihazlardaki kopya. Orada uygulama açılınca oturum kapanır; kopya, uygulama verisi silinince gider.</li>
+    <li>Trakt'a gönderilmiş kayıtlar, aldığın yedek dosyaları ve Android'in Google hesabındaki yedeği.</li>
+  </ul>
+  <p>Cihaz kaydının silinmesini istersen veya bir sorun varsa <a href="mailto:liberta.softworks@gmail.com">liberta.softworks@gmail.com</a> adresine yaz.</p>
+</section>
+<section id="en" lang="en">
+  <h1>Watch List privacy policy</h1>
+  <h2>In short</h2>
+  <p>Watch List keeps a list of the movies and shows you have watched and want to watch. This text explains which data the app keeps and where.</p>
+  <p>The app has no ads and no third-party analytics tools. Your data is not sold.</p>
+  <p>Developer: Liberta Softworks. Contact: <a href="mailto:liberta.softworks@gmail.com">liberta.softworks@gmail.com</a></p>
+  <p>Last updated: December 27, 2026</p>
+  <h2>Your account</h2>
+  <p>The email address and username you give when signing up are kept in Google's Firebase Authentication service. Your password is sent to Firebase to be verified; the app does not store it on the device.</p>
+  <p>Firebase sends the verification and password reset emails. To prevent abuse, Google processes your IP address and browser or device information when you sign in or sign up.</p>
+  <h2>Your list</h2>
+  <p>When you are signed in, your list, favorites, ratings, notes, watched episodes, and the times you added and watched things are kept in Google's Firebase Realtime Database, linked to your account. TMDB details such as titles, poster paths, genres and cast are part of these records. Your active share codes are kept there too.</p>
+  <p>Database rules allow only your account to read these records. The developer, who manages the database, also has technical access. The database servers are in the United States.</p>
+  <h2>Lists you share</h2>
+  <p>Sharing a list creates an 8-character code. Anyone who knows the code can see the list name, the titles you selected, your ratings, whether you watched them, and your username, even without signing in. The record also contains your account's technical ID and the time it was created. Your notes and email address are not shared.</p>
+  <p>A shared list stays available until you stop sharing it or delete your account.</p>
+  <h2>Device record and remote commands</h2>
+  <p>When the app opens, even if you are not signed in, it writes these records to Firebase under your device's Android ID (ANDROID_ID): whether the device is online, when it was last seen, and the time of every app open and close. These records do not contain your name, email, account or list. The developer sees them in an admin panel.</p>
+  <p>Using the same ID, the developer can send your device a command to show a short message or restart the app. The latest command and whether it was carried out stay in the database.</p>
+  <h2>Using the app without signing in</h2>
+  <p>When you are not signed in, the app opens an anonymous session in Firebase. It has no name or email, only a random ID and the time it was created.</p>
+  <p>If a guest list was kept on the device, it stays only on this device and is not moved to your account unless you add it.</p>
+  <h2>Services the app connects to</h2>
+  <p>The app sends requests to the services below. Each request reveals your IP address to that service, and that service's own privacy rules apply.</p>
+  <ul>
+    <li>TMDB: movie and show information, posters and search. The words you search for, the IDs of the titles you view and the app language are sent. "Where to watch" information also comes from TMDB, with JustWatch as its source.</li>
+    <li>YouTube: when you open a trailer. YouTube may use its own cookies.</li>
+    <li>Trakt: only if you connect your account. Your Trakt watch history, watchlist and ratings are read; if you turn on automatic sending, what you watch, rate and add to your list is written to Trakt.</li>
+    <li>GitHub: for new versions, announcements and the update file.</li>
+    <li>Telegram: only when you open the Telegram channel.</li>
+    <li>Google Firebase: for your account, sync, sharing and the device record.</li>
+  </ul>
+  <h2>What stays on this device</h2>
+  <p>A copy of your list, pending changes, your settings, recent searches, a record of notifications already shown and, if you connected it, your Trakt access key are kept in the app's own storage. Signing out deletes your recent searches; the copy of your list stays on the device so it can be used when you sign in with the same account again. Uninstalling the app or clearing its data deletes all of it.</p>
+  <p>Backup files and images you share go wherever you choose. A backup contains your list, ratings, episodes and notes; it does not contain your email address or account details.</p>
+  <h2>The Play app</h2>
+  <p>If the developer's Play app is installed on the same device, the two apps read data from each other. Watch List reads what you watched, left unfinished and marked as favorite in Play, and adds what you watched and your favorites to your list. Play can read the title, ID, poster and date added of unwatched items in Watch List. This exchange happens on the device.</p>
+  <h2>Notifications</h2>
+  <p>Notifications about new episodes and movies are prepared on your device: once a day the app checks the titles in your list with TMDB. You can turn notifications off in Settings.</p>
+  <h2>Android backup</h2>
+  <p>If Google backup is on, Android may back up the app's data on the device, including the copy of your list and your settings, to your own Google account. Google stores that backup; you can turn it off or delete it in your device settings.</p>
+  <h2>How long data is kept</h2>
+  <p>Your account, list and shared lists are kept until you delete them. The device record, the open and close history and anonymous sessions are not deleted automatically; they remain until the developer clears them. Google states that it keeps IP addresses in Firebase sign-in logs for a few weeks and removes what remains of deleted accounts from its backups within 180 days.</p>
+  <h2>When you delete your account</h2>
+  <p>You can delete your account under Settings, Account, Delete my account by entering your password. Your account, list, favorites, ratings, notes, watched episodes and share codes are deleted from the server; this account's list copy, pending changes, recent searches and Trakt connection are deleted from this device.</p>
+  <p>These may remain:</p>
+  <ul>
+    <li>The device record and the open and close history, because they are not linked to your account.</li>
+    <li>The guest list and copies belonging to other accounts used on this device.</li>
+    <li>The copy on other devices where you signed in with the same account. The session ends when the app is opened there; the copy goes away when the app's data is cleared.</li>
+    <li>Records already sent to Trakt, backup files you saved and Android's backup in your Google account.</li>
+  </ul>
+  <p>To have your device record deleted, or if you have a problem, write to <a href="mailto:liberta.softworks@gmail.com">liberta.softworks@gmail.com</a>.</p>
+</section>
+</main>
+</body>
+</html>

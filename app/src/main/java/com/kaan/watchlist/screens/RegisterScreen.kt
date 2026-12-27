@@ -1,10 +1,12 @@
 package com.kaan.watchlist.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,15 +25,26 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.kaan.watchlist.R
 import com.kaan.watchlist.data.repository.AuthRepository
+import com.kaan.watchlist.navigation.InfoPage
+import com.kaan.watchlist.navigation.Screen
 import com.kaan.watchlist.ui.components.PrimaryButton
 import com.kaan.watchlist.ui.components.RequestTvFocus
 import com.kaan.watchlist.ui.components.TextAction
 import com.kaan.watchlist.ui.components.WlTextField
+import com.kaan.watchlist.ui.components.tvFocusable
+import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.ErrorText
+import com.kaan.watchlist.ui.theme.Shapes
 import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.ui.theme.TextSecondary
 import com.kaan.watchlist.viewmodel.MediaViewModel
@@ -50,6 +63,7 @@ fun RegisterScreen(navController: NavController, viewModel: MediaViewModel) {
     val usernameFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
     val registerFocus = remember { FocusRequester() }
+    val privacyFocus = remember { FocusRequester() }
     val backFocus = remember { FocusRequester() }
     RequestTvFocus(emailFocus)
 
@@ -124,8 +138,11 @@ fun RegisterScreen(navController: NavController, viewModel: MediaViewModel) {
             onClick = onRegister,
             minHeight = 54.dp,
             focusRequester = registerFocus,
-            modifier = Modifier.fillMaxWidth().focusProperties { up = passwordFocus; down = backFocus }
+            modifier = Modifier.fillMaxWidth().focusProperties { up = passwordFocus; down = privacyFocus }
         )
+        PrivacyLink(privacyFocus, Modifier.align(Alignment.CenterHorizontally).focusProperties { up = registerFocus; down = backFocus }) {
+            navController.navigate(Screen.Info.createRoute(InfoPage.PRIVACY)) { launchSingleTop = true }
+        }
         Spacer(Modifier.height(8.dp))
         FlowRow(
             modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -138,8 +155,31 @@ fun RegisterScreen(navController: NavController, viewModel: MediaViewModel) {
                 onClick = { if (!isLoading) navController.popBackStack() },
                 color = TextPrimary,
                 focusRequester = backFocus,
-                modifier = Modifier.focusProperties { up = registerFocus }
+                modifier = Modifier.focusProperties { up = privacyFocus }
             )
         }
+    }
+}
+
+@Composable
+private fun PrivacyLink(focus: FocusRequester, modifier: Modifier, onClick: () -> Unit) {
+    val link = stringResource(R.string.register_privacy_link)
+    val sentence = stringResource(R.string.register_privacy, link)
+    val start = sentence.indexOf(link)
+    Box(
+        modifier
+            .tvFocusable(shape = Shapes.small, focusRequester = focus, onClick = onClick)
+            .semantics { role = Role.Button }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            buildAnnotatedString {
+                append(sentence)
+                addStyle(SpanStyle(color = AccentText), start, start + link.length)
+            },
+            style = MaterialTheme.typography.bodySmall, color = TextSecondary, textAlign = TextAlign.Center
+        )
     }
 }

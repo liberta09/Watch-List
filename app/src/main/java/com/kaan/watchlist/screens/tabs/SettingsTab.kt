@@ -58,6 +58,7 @@ import com.kaan.watchlist.R
 import com.kaan.watchlist.data.repository.AuthRepository
 import com.kaan.watchlist.data.repository.UpdateStatus
 import com.kaan.watchlist.domain.model.WatchStats
+import com.kaan.watchlist.navigation.InfoPage
 import com.kaan.watchlist.screens.tabs.settings.AccountSection
 import com.kaan.watchlist.screens.tabs.settings.AppSection
 import com.kaan.watchlist.screens.tabs.settings.LanguageSection
@@ -116,7 +117,8 @@ fun SettingsTab(
     onLogout: () -> Unit,
     onOpenTelegramWeb: () -> Unit,
     onNavigateToSharedList: (String) -> Unit,
-    onOpenStats: () -> Unit
+    onOpenStats: () -> Unit,
+    onOpenInfo: (InfoPage) -> Unit
 ) {
     val window = rememberWindowSize()
     val isTv = rememberIsTv()
@@ -136,7 +138,7 @@ fun SettingsTab(
             SettingsSection.TRAKT -> TraktSection(viewModel, trakt)
             SettingsSection.NOTIFICATIONS -> NotificationsSection(viewModel)
             SettingsSection.LANGUAGE -> LanguageSection(viewModel)
-            SettingsSection.APP -> AppSection(viewModel, onOpenTelegramWeb)
+            SettingsSection.APP -> AppSection(viewModel, onOpenTelegramWeb, onOpenInfo)
         }
     }
 

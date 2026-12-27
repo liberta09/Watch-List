@@ -11,6 +11,9 @@ sealed class Screen(val route: String) {
         fun createRoute(type: MediaType, mediaId: Int) = "detail_screen/${type.name}/$mediaId"
     }
     object Stats : Screen("stats_screen")
+    object Info : Screen("info_screen/{page}") {
+        fun createRoute(page: InfoPage) = "info_screen/${page.name}"
+    }
     object Trailer : Screen("trailer_screen/{videoId}") {
         fun createRoute(videoId: String) = "trailer_screen/$videoId"
     }
@@ -18,6 +21,9 @@ sealed class Screen(val route: String) {
         fun createRoute(code: String) = "shared_list_screen/$code"
     }
 }
+
+/** Giriş yapmadan ve internetsiz de açılan yazı sayfaları. */
+enum class InfoPage { PRIVACY, SOURCES }
 
 sealed class BottomNavScreen(val route: String, val titleResId: Int) {
     object Discover : BottomNavScreen("discover", com.kaan.watchlist.R.string.home_tab_discover)

@@ -544,4 +544,67 @@
     <string name="delete_err_account_left">Paylaştığın kodlar ve listen buluttan silindi, hesabın silinemedi. Bu cihazdaki liste buluta geri yüklenmez. Yeniden dene.</string>
     <string name="login_account_gone">Bu hesap silinmiş. Oturumun kapatıldı.</string>
     <string name="login_session_ended">Oturumun sona erdi. Yeniden giriş yap.</string>
+    <string name="privacy_title">Gizlilik politikası</string>
+    <string name="sources_title">Kaynaklar ve lisanslar</string>
+    <string name="register_privacy">Kayıt olarak %1$s kabul edersin</string>
+    <string name="register_privacy_link">gizlilik politikasını</string>
+    <string name="sources_data">Film ve dizi bilgileri</string>
+    <string name="sources_tmdb">Bu ürün TMDB API\'sini kullanır, ancak TMDB tarafından desteklenmez veya onaylanmaz.</string>
+    <string name="sources_tmdb_original" translatable="false">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="sources_justwatch">\"Nerede izlenir\" bilgisi JustWatch\'tan alınır ve TMDB üzerinden gelir.</string>
+    <string name="sources_font">Yazı tipi</string>
+    <string name="sources_font_license">SIL Open Font License 1.1</string>
+    <string name="sources_libraries">Açık kaynak kütüphaneler</string>
+    <string name="sources_texts">Lisans metinleri</string>
+    <string name="sources_show">Metni göster</string>
+    <string name="sources_hide">Metni gizle</string>
+    <string-array name="privacy_text">
+        <item># Kısaca</item>
+        <item>Watch List, izlediğin ve izleyeceğin film ve dizilerin listesini tutar. Bu metin uygulamanın hangi verileri nerede tuttuğunu anlatır.</item>
+        <item>Uygulamada reklam ve üçüncü taraf analiz aracı yoktur. Verilerin satılmaz.</item>
+        <item>Geliştirici: Liberta Softworks. İletişim: liberta.softworks@gmail.com</item>
+        <item>Son güncelleme: 27 Aralık 2026</item>
+        <item># Hesabın</item>
+        <item>Kayıt olurken verdiğin e-posta adresi ve kullanıcı adı, Google\'ın Firebase Authentication hizmetinde tutulur. Şifren doğrulanmak üzere Firebase\'e gönderilir; uygulama şifreni cihazda saklamaz.</item>
+        <item>Doğrulama ve şifre yenileme e-postalarını Firebase gönderir. Google, kötüye kullanımı önlemek için giriş ve kayıt sırasında IP adresini ve tarayıcı veya cihaz bilgisini işler.</item>
+        <item># Listen</item>
+        <item>Hesabınla girdiğinde listen, favorilerin, puanların, notların, izlediğin bölümler ile ekleme ve izleme zamanları Google\'ın Firebase Realtime Database hizmetinde, hesabına bağlı olarak tutulur. Yapımların adı, afiş yolu, türü ve oyuncuları gibi TMDB bilgileri de kaydın içindedir. Etkin paylaşım kodların da burada durur.</item>
+        <item>Bu kayıtları veritabanı kuralları gereği yalnızca senin hesabın okuyabilir. Veritabanını yöneten geliştirici de teknik olarak erişebilir. Veritabanı sunucuları ABD\'dedir.</item>
+        <item># Paylaştığın listeler</item>
+        <item>Bir liste paylaştığında 8 haneli bir kod oluşur. Bu kodu bilen herkes, giriş yapmadan da, listenin adını, seçtiğin yapımları, verdiğin puanları, izlenme durumunu ve kullanıcı adını görebilir. Kayıtta hesabının teknik kimliği ile oluşturma zamanı da bulunur. Notların ve e-posta adresin paylaşılmaz.</item>
+        <item>Paylaşım, sen kapatana veya hesabını silene kadar açık kalır.</item>
+        <item># Cihaz kaydı ve uzaktan komutlar</item>
+        <item>Uygulama açıldığında, giriş yapmamış olsan bile, cihazının Android kimliği (ANDROID_ID) ile şu kayıtlar Firebase\'e yazılır: cihazın çevrimiçi olup olmadığı, son görülme zamanı ve uygulamanın her açılış ve kapanış zamanı. Bu kayıtlarda adın, e-postan, hesabın veya listen yer almaz. Geliştirici bunları yönetim panelinde görür.</item>
+        <item>Geliştirici aynı kimlik üzerinden cihazına kısa bir mesaj gösterme veya uygulamayı yeniden başlatma komutu gönderebilir. Son komut ve çalıştırılıp çalıştırılmadığı veritabanında durur.</item>
+        <item># Giriş yapmadan kullanım</item>
+        <item>Hesabınla giriş yapmadığında uygulama Firebase\'de anonim bir oturum açar. Bu oturumda ad veya e-posta yoktur, yalnızca rastgele bir kimlik ve oluşturulma zamanı vardır.</item>
+        <item>Cihazda misafir olarak tutulmuş bir liste varsa yalnızca bu cihazda durur; sen eklemedikçe hesabına aktarılmaz.</item>
+        <item># Bağlanılan hizmetler</item>
+        <item>Uygulama aşağıdaki hizmetlere istek gönderir. Her istekte IP adresin o hizmete ulaşır ve o hizmetin kendi gizlilik kuralları geçerlidir.</item>
+        <item>- TMDB: film ve dizi bilgileri, afişler ve arama. Aradığın sözcükler, baktığın yapımların numaraları ve uygulamanın dili gönderilir. \"Nerede izlenir\" bilgisi de JustWatch kaynağıyla TMDB\'den gelir.</item>
+        <item>- YouTube: bir fragmanı açtığında. YouTube kendi çerezlerini kullanabilir.</item>
+        <item>- Trakt: yalnızca hesabını bağlarsan. Trakt\'taki izleme geçmişin, listen ve puanların okunur; otomatik gönderimi açarsan izlediklerin, puanların ve listene eklediklerin Trakt\'a yazılır.</item>
+        <item>- GitHub: yeni sürüm, duyuru ve güncelleme dosyası için.</item>
+        <item>- Telegram: yalnızca Telegram kanalını açtığında.</item>
+        <item>- Google Firebase: hesap, eşitleme, paylaşım ve cihaz kaydı için.</item>
+        <item># Bu cihazda duranlar</item>
+        <item>Listenin bir kopyası, bekleyen değişiklikler, ayarların, son aramaların, gösterilmiş bildirimlerin kaydı ve bağladıysan Trakt erişim anahtarı uygulamanın kendi alanında durur. Çıkış yaptığında son aramaların silinir; listenin kopyası, aynı hesapla yeniden girince kullanılmak üzere cihazda kalır. Uygulamayı kaldırınca veya uygulama verisini silince hepsi silinir.</item>
+        <item>Aldığın yedek dosyası ve paylaştığın görseller senin seçtiğin yere gider. Yedekte listen, puanların, bölümlerin ve notların bulunur; e-posta adresin ve hesap bilgin bulunmaz.</item>
+        <item># Play uygulaması</item>
+        <item>Aynı cihazda geliştiricinin Play uygulaması yüklüyse iki uygulama birbirinden veri okur. Watch List, Play\'de izlediklerini, yarım bıraktıklarını ve favorilerini okur; izlediklerini ve favorilerini listene ekler. Play ise Watch List\'teki izlenmemiş yapımların adını, numarasını, afişini ve eklenme zamanını okuyabilir. Bu alışveriş cihazın içinde olur.</item>
+        <item># Bildirimler</item>
+        <item>Yeni bölüm ve film bildirimleri cihazında hazırlanır: uygulama günde bir kez listendeki yapımları TMDB\'den kontrol eder. Bildirimleri Ayarlar\'dan kapatabilirsin.</item>
+        <item># Android yedeklemesi</item>
+        <item>Cihazında Google yedeklemesi açıksa Android, uygulamanın cihazdaki verilerini (listenin kopyası ve ayarlar dahil) kendi Google hesabına yedekleyebilir. Bu yedeği Google saklar; cihazının ayarlarından kapatabilir veya silebilirsin.</item>
+        <item># Ne kadar tutulur</item>
+        <item>Hesabın, listen ve paylaşımların sen silene kadar tutulur. Cihaz kaydı, açılış ve kapanış geçmişi ve anonim oturumlar kendiliğinden silinmez; geliştirici temizleyene kadar kalır. Google, Firebase giriş kayıtlarındaki IP adreslerini birkaç hafta, silinen hesapların kalıntılarını kendi yedeklerinde en fazla 180 gün tuttuğunu belirtir.</item>
+        <item># Hesabını silince</item>
+        <item>Ayarlar, Hesap, Hesabımı sil yolundan şifreni yazarak hesabını silebilirsin. Hesabın, listen, favorilerin, puanların, notların, izlediğin bölümler ve paylaşım kodların sunucudan; bu hesaba ait liste kopyası, bekleyen değişiklikler, son aramalar ve Trakt bağlantısı bu cihazdan silinir.</item>
+        <item>Şunlar kalabilir:</item>
+        <item>- Cihaz kaydı ile açılış ve kapanış geçmişi, çünkü hesabına bağlı değildir.</item>
+        <item>- Misafir listesi ve bu cihazda kullanılmış başka hesapların kopyaları.</item>
+        <item>- Aynı hesapla girdiğin başka cihazlardaki kopya. Orada uygulama açılınca oturum kapanır; kopya, uygulama verisi silinince gider.</item>
+        <item>- Trakt\'a gönderilmiş kayıtlar, aldığın yedek dosyaları ve Android\'in Google hesabındaki yedeği.</item>
+        <item>Cihaz kaydının silinmesini istersen veya bir sorun varsa liberta.softworks@gmail.com adresine yaz.</item>
+    </string-array>
 </resources>

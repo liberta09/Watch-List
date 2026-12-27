@@ -20,6 +20,7 @@ import com.kaan.watchlist.data.repository.AuthRepository
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.screens.DetailScreen
 import com.kaan.watchlist.screens.HomeScreen
+import com.kaan.watchlist.screens.InfoScreen
 import com.kaan.watchlist.screens.LoginScreen
 import com.kaan.watchlist.screens.RegisterScreen
 import com.kaan.watchlist.screens.StatsScreen
@@ -69,13 +70,16 @@ fun SetupNavGraph(
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val onAuthScreen = currentRoute == null || currentRoute == Screen.Login.route || currentRoute == Screen.Register.route
+    val onAuthScreen = currentRoute == null || currentRoute == Screen.Login.route || currentRoute == Screen.Register.route ||
+        (currentRoute == Screen.Info.route && !AuthRepository.isSignedIn)
 
     // Oturum başka yoldan kapandıysa (hesap silindi, eski ekran geri yüklendi) giriş ekranına dönülür.
     LaunchedEffect(Unit) {
         AuthRepository.signedInFlow.collect { signedIn ->
             val route = snapshotFlow { navController.currentDestination?.route }.first { it != null }
-            if (!signedIn && route != Screen.Login.route && route != Screen.Register.route) {
+            // Gizlilik politikası kayıt ekranından da açılır; altında Ayarlar varsa oturum yeni kapanmıştır.
+            val openedFromRegister = route == Screen.Info.route && navController.previousBackStackEntry?.destination?.route == Screen.Register.route
+            if (!signedIn && route != Screen.Login.route && route != Screen.Register.route && !openedFromRegister) {
                 sharedViewModel.setLoggedIn(false)
                 navController.navigate(Screen.Login.route) {
                     popUpTo(navController.graph.id) { inclusive = true }
@@ -128,6 +132,13 @@ fun SetupNavGraph(
         }
         composable(route = Screen.Stats.route) {
             StatsScreen(navController = navController, viewModel = sharedViewModel)
+        }
+        composable(
+            route = Screen.Info.route,
+            arguments = listOf(navArgument("page") { type = NavType.StringType })
+        ) { entry ->
+            val page = InfoPage.entries.find { it.name == entry.arguments?.getString("page") } ?: InfoPage.PRIVACY
+            InfoScreen(navController = navController, page = page)
         }
         composable(
             route = Screen.Trailer.route,

@@ -164,7 +164,8 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
                         },
                         onOpenTelegramWeb = { rootNavController.navigate(Screen.TelegramWeb.route) },
                         onNavigateToSharedList = { code -> rootNavController.navigate(Screen.SharedList.createRoute(code)) },
-                        onOpenStats = { rootNavController.navigate(Screen.Stats.route) }
+                        onOpenStats = { rootNavController.navigate(Screen.Stats.route) },
+                        onOpenInfo = { rootNavController.navigate(Screen.Info.createRoute(it)) }
                     )
                 }
             }

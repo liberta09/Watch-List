@@ -41,6 +41,7 @@ import androidx.core.os.LocaleListCompat
 import com.kaan.watchlist.BuildConfig
 import com.kaan.watchlist.R
 import com.kaan.watchlist.data.repository.UpdateStatus
+import com.kaan.watchlist.navigation.InfoPage
 import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.ErrorText
 import com.kaan.watchlist.ui.theme.PanelDivider
@@ -139,7 +140,7 @@ internal fun LanguageSection(viewModel: MediaViewModel) {
 }
 
 @Composable
-internal fun AppSection(viewModel: MediaViewModel, onOpenTelegramWeb: () -> Unit) {
+internal fun AppSection(viewModel: MediaViewModel, onOpenTelegramWeb: () -> Unit, onOpenInfo: (InfoPage) -> Unit) {
     val context = LocalContext.current
     val updateStatus by viewModel.updateStatus.collectAsState()
     val icon = remember { context.packageManager.getApplicationIcon(context.packageName).toBitmap(192, 192).asImageBitmap() }
@@ -187,7 +188,9 @@ internal fun AppSection(viewModel: MediaViewModel, onOpenTelegramWeb: () -> Unit
                 if (!opened) onOpenTelegramWeb()
             },
             description = stringResource(R.string.settings_telegram_desc),
-            icon = R.drawable.ic_wl_telegram, divider = false
+            icon = R.drawable.ic_wl_telegram
         )
+        SettingRow(stringResource(R.string.privacy_title), onClick = { onOpenInfo(InfoPage.PRIVACY) }, icon = R.drawable.ic_wl_shield)
+        SettingRow(stringResource(R.string.sources_title), onClick = { onOpenInfo(InfoPage.SOURCES) }, icon = R.drawable.ic_wl_document, divider = false)
     }
 }
