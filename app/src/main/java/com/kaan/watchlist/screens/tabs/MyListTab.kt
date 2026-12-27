@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,7 +34,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -40,38 +47,46 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kaan.watchlist.R
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.MyListTabKind
 import com.kaan.watchlist.domain.model.MyListTabs
+import com.kaan.watchlist.domain.model.NextEpisode
 import com.kaan.watchlist.domain.model.mediaKey
-import com.kaan.watchlist.ui.components.rememberIsTv
 import com.kaan.watchlist.ui.components.FilterChip
 import com.kaan.watchlist.ui.components.MediaCard
 import com.kaan.watchlist.ui.components.MessagePane
 import com.kaan.watchlist.ui.components.OptionRow
 import com.kaan.watchlist.ui.components.RequestTvFocus
 import com.kaan.watchlist.ui.components.RoundIconButton
+import com.kaan.watchlist.ui.components.WindowSize
 import com.kaan.watchlist.ui.components.WlIcon
 import com.kaan.watchlist.ui.components.WlSheet
 import com.kaan.watchlist.ui.components.episodeProgress
-import com.kaan.watchlist.ui.components.posterGridCells
+import com.kaan.watchlist.ui.components.posterColumns
+import com.kaan.watchlist.ui.components.rememberIsTv
+import com.kaan.watchlist.ui.components.rememberWindowSize
 import com.kaan.watchlist.ui.components.tvFocusable
 import com.kaan.watchlist.ui.theme.AccentLine
 import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.AppBackground
+import com.kaan.watchlist.ui.theme.ButtonLight
 import com.kaan.watchlist.ui.theme.Hairline
-import com.kaan.watchlist.ui.theme.ScreenPadding
+import com.kaan.watchlist.ui.theme.OnButtonLight
+import com.kaan.watchlist.ui.theme.PanelColor
 import com.kaan.watchlist.ui.theme.Shapes
 import com.kaan.watchlist.ui.theme.TextMuted
 import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.ui.theme.TextSecondary
+import com.kaan.watchlist.ui.theme.TextSoft
 import com.kaan.watchlist.util.PlayProgressItem
 import com.kaan.watchlist.util.UiText
 import com.kaan.watchlist.viewmodel.MediaViewModel
 
-private const val ALL = "ALL"
+internal const val ALL = "ALL"
+internal const val SORT_ADDED = "ADDED_DESC"
 
 @Composable
 fun MyListTab(
@@ -88,8 +103,9 @@ fun MyListTab(
     var selectedTab by rememberSaveable { mutableStateOf(MyListTabKind.WATCHING) }
     var filterType by rememberSaveable { mutableStateOf(ALL) } // ALL, MOVIE, TV
     var filterGenre by rememberSaveable { mutableStateOf(ALL) }
-    var sortBy by rememberSaveable { mutableStateOf("ADDED_DESC") }
+    var sortBy by rememberSaveable { mutableStateOf(SORT_ADDED) }
     var showSortSheet by remember { mutableStateOf(false) }
+    val window = rememberWindowSize()
 
     val playByKey = remember(playProgress) { playProgress.associateBy { it.tmdbId to it.mediaType } }
     val groups = remember(myList, playByKey) { MyListTabs.split(myList, playByKey.keys) }
@@ -104,50 +120,43 @@ fun MyListTab(
     val shown = groups[selectedTab].orEmpty()
         .filter { (filterType == ALL || it.type.name == filterType) && (genre == ALL || genre in it.genres) }
         .distinctBy { it.mediaKey }
-        .sortedWith(comparator(sortBy))
+        .sortedWith(mediaComparator(sortBy))
 
     Column(Modifier.fillMaxSize().background(AppBackground).statusBarsPadding()) {
+        val tabs = listOf(
+            MyListTabKind.WATCHING to R.string.my_list_tab_watching,
+            MyListTabKind.TO_WATCH to R.string.my_list_tab_to_watch,
+            MyListTabKind.WATCHED to R.string.my_list_tab_watched
+        )
         Row(
-            Modifier.fillMaxWidth().padding(start = ScreenPadding, end = 8.dp, top = 12.dp, bottom = 6.dp),
+            Modifier.fillMaxWidth()
+                .padding(start = window.side, end = if (window.isPhone) 8.dp else window.side, top = if (window.isPhone || window.isShort) 12.dp else 24.dp, bottom = if (window.isPhone) 6.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(R.string.home_tab_my_list), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, modifier = Modifier.weight(1f))
+            ScreenTitle(stringResource(R.string.home_tab_my_list), window, Modifier.weight(1f))
+            if (!window.isPhone) {
+                Row(Modifier.clip(RoundedCornerShape(28.dp)).background(PanelColor).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    tabs.forEach { (kind, title) -> SegmentTab(title, groups[kind].orEmpty().size, selectedTab == kind) { selectedTab = kind } }
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             RoundIconButton(R.drawable.ic_wl_stats, stringResource(R.string.stats_title), onNavigateToStats)
         }
 
-        Row(Modifier.padding(horizontal = ScreenPadding)) {
-            ListTab(R.string.my_list_tab_watching, groups[MyListTabKind.WATCHING].orEmpty().size, selectedTab == MyListTabKind.WATCHING, Modifier.weight(1f)) { selectedTab = MyListTabKind.WATCHING }
-            ListTab(R.string.my_list_tab_to_watch, groups[MyListTabKind.TO_WATCH].orEmpty().size, selectedTab == MyListTabKind.TO_WATCH, Modifier.weight(1f)) { selectedTab = MyListTabKind.TO_WATCH }
-            ListTab(R.string.my_list_tab_watched, groups[MyListTabKind.WATCHED].orEmpty().size, selectedTab == MyListTabKind.WATCHED, Modifier.weight(1f)) { selectedTab = MyListTabKind.WATCHED }
+        if (window.isPhone) {
+            Row(Modifier.padding(horizontal = window.side), verticalAlignment = Alignment.Bottom) {
+                tabs.forEach { (kind, title) -> ListTab(title, groups[kind].orEmpty().size, selectedTab == kind, Modifier.weight(1f)) { selectedTab = kind } }
+            }
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(start = ScreenPadding, end = 14.dp, top = 10.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().padding(start = window.side, end = window.side, top = 10.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(stringResource(R.string.my_list_all), filterType == ALL, { filterType = ALL })
-            FilterChip(stringResource(R.string.my_list_movie), filterType == MediaType.MOVIE.name, { filterType = MediaType.MOVIE.name })
-            FilterChip(stringResource(R.string.my_list_tv), filterType == MediaType.TV.name, { filterType = MediaType.TV.name })
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .tvFocusable(shape = Shapes.chip, onClick = { showSortSheet = true })
-                    .semantics { role = Role.Button }
-                    .heightIn(min = 44.dp)
-                    .padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            TypeChips(filterType) { filterType = it }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 val filtered = genre != ALL
-                WlIcon(R.drawable.ic_wl_sort, tint = if (filtered) AccentText else TextSecondary, size = 20.dp)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (filtered) genre else stringResource(sortLabel(sortBy)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (filtered) AccentText else TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                SortButton(if (filtered) genre else stringResource(sortLabel(sortBy)), active = filtered, large = !window.isPhone) { showSortSheet = true }
             }
         }
 
@@ -168,10 +177,10 @@ fun MyListTab(
             )
         } else {
             LazyVerticalGrid(
-                columns = posterGridCells(),
-                contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = if (rememberIsTv()) 6.dp else 0.dp, bottom = bottomSpace),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                columns = GridCells.Fixed(posterColumns(window)),
+                contentPadding = PaddingValues(start = window.side, end = window.side, top = if (rememberIsTv()) 6.dp else 0.dp, bottom = bottomSpace),
+                horizontalArrangement = Arrangement.spacedBy(if (window.isPhone) 12.dp else 20.dp),
+                verticalArrangement = Arrangement.spacedBy(if (window.isPhone) 18.dp else 26.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(shown, key = { "${it.type}-${it.id}" }) { media ->
@@ -180,6 +189,7 @@ fun MyListTab(
                         media = media,
                         onClick = { onMediaClick(media) },
                         fillWidth = true,
+                        large = !window.isPhone,
                         subtitle = cardInfo(media, selectedTab, play, media.mediaKey in nextEpisodes, nextEpisodes[media.mediaKey]),
                         progress = media.episodeProgress() ?: play?.let { it.percent / 100f },
                         onToggleWatched = { viewModel.toggleWatchedStatus(it) },
@@ -212,6 +222,57 @@ private fun cardInfo(
     else -> null
 }
 
+/** Sekmelerin büyük başlığı; geniş ekranda daha iri. */
+@Composable
+internal fun ScreenTitle(text: String, window: WindowSize, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.headlineLarge
+    Text(
+        text, style = if (window.isPhone || window.isShort) style else style.copy(fontSize = 44.sp, lineHeight = 50.sp),
+        color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier
+    )
+}
+
+@Composable
+internal fun TypeChips(selected: String, onSelect: (String) -> Unit) {
+    FilterChip(stringResource(R.string.my_list_all), selected == ALL, { onSelect(ALL) })
+    FilterChip(stringResource(R.string.my_list_movie), selected == MediaType.MOVIE.name, { onSelect(MediaType.MOVIE.name) })
+    FilterChip(stringResource(R.string.my_list_tv), selected == MediaType.TV.name, { onSelect(MediaType.TV.name) })
+}
+
+@Composable
+internal fun SortButton(text: String, active: Boolean, large: Boolean, onClick: () -> Unit) {
+    val color = if (active) AccentText else TextSoft
+    Row(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .tvFocusable(shape = Shapes.chip, onClick = onClick)
+            .semantics { role = Role.Button }
+            .heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        WlIcon(R.drawable.ic_wl_sort, tint = color, size = 19.dp)
+        Spacer(Modifier.width(7.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium.copy(fontSize = if (large) 15.sp else 14.sp), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Geniş ekranda başlığın sağındaki sekme. */
+@Composable
+private fun SegmentTab(title: Int, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        Modifier.tvFocusable(shape = shape, scaleOnFocus = 1f, onClick = onClick)
+            .semantics { role = Role.Tab; this.selected = selected }
+            .clip(shape)
+            .background(if (selected) ButtonLight else Color.Transparent)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("${stringResource(title)} $count", style = MaterialTheme.typography.labelLarge, color = if (selected) OnButtonLight else TextSecondary, maxLines = 1)
+    }
+}
+
 @Composable
 private fun ListTab(title: Int, count: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Column(
@@ -234,7 +295,7 @@ private fun ListTab(title: Int, count: Int, selected: Boolean, modifier: Modifie
     }
 }
 
-private fun sortLabel(key: String): Int = when (key) {
+internal fun sortLabel(key: String): Int = when (key) {
     "VOTE_DESC" -> R.string.sort_tmdb_score_short
     "RATING_DESC" -> R.string.sort_my_score_short
     "NAME_ASC" -> R.string.sort_name_short
@@ -242,7 +303,7 @@ private fun sortLabel(key: String): Int = when (key) {
     else -> R.string.sort_date_added_short
 }
 
-private fun comparator(sortBy: String): Comparator<MediaItem> = Comparator { a, b ->
+internal fun mediaComparator(sortBy: String): Comparator<MediaItem> = Comparator { a, b ->
     when (sortBy) {
         "VOTE_DESC" -> (b.voteAverage ?: 0.0).compareTo(a.voteAverage ?: 0.0)
         "RATING_DESC" -> (b.userRating ?: 0).compareTo(a.userRating ?: 0)
@@ -255,7 +316,7 @@ private fun comparator(sortBy: String): Comparator<MediaItem> = Comparator { a, 
 /** Sıralama ve tür (kategori) filtresi aynı pencerede. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SortSheet(
+internal fun SortSheet(
     sortBy: String,
     onSort: (String) -> Unit,
     genres: List<String>,
@@ -267,7 +328,7 @@ private fun SortSheet(
     RequestTvFocus(focus)
     WlSheet(onDismiss, stringResource(R.string.sort_title)) {
         listOf(
-            "ADDED_DESC" to R.string.sort_date_added,
+            SORT_ADDED to R.string.sort_date_added,
             "VOTE_DESC" to R.string.sort_tmdb_score,
             "RATING_DESC" to R.string.sort_my_score,
             "NAME_ASC" to R.string.sort_name,
