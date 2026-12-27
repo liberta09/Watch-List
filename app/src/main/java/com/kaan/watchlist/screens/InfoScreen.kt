@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -57,15 +58,16 @@ fun InfoScreen(navController: NavController, page: InfoPage) {
     Box(Modifier.fillMaxSize().background(AppBackground).scrollWithDpad(scroll)) {
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().navigationBarsPadding()
-                .padding(start = window.side, end = window.side, top = 8.dp, bottom = 40.dp)
+                .padding(start = window.side, end = window.side, top = 8.dp, bottom = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.general_back), { navController.popBackStack() }, Modifier.offset(x = (-12).dp), focusRequester = backFocus)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                stringResource(if (page == InfoPage.PRIVACY) R.string.privacy_title else R.string.sources_title),
-                style = MaterialTheme.typography.headlineLarge, color = TextPrimary, modifier = Modifier.semantics { heading() }
-            )
-            Column(Modifier.widthIn(max = 720.dp)) {
+            Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
+                RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.general_back), { navController.popBackStack() }, Modifier.offset(x = (-12).dp), focusRequester = backFocus)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(if (page == InfoPage.PRIVACY) R.string.privacy_title else R.string.sources_title),
+                    style = MaterialTheme.typography.headlineLarge, color = TextPrimary, modifier = Modifier.semantics { heading() }
+                )
                 if (page == InfoPage.PRIVACY) PrivacyText() else Sources()
             }
         }
