@@ -4,13 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -72,8 +73,8 @@ fun Artwork(url: String, title: String, modifier: Modifier = Modifier, shape: Sh
 
 /** [minShown]: yuvarlak köşede kaybolmasın diye başlanmış yapımda çizilen en kısa pay. */
 @Composable
-fun ProgressLine(progress: Float, modifier: Modifier = Modifier, height: Dp = 5.dp, minShown: Float = 0f) {
-    Box(modifier.fillMaxWidth().height(height).background(ProgressTrack)) {
+fun ProgressLine(progress: Float, modifier: Modifier = Modifier, height: Dp = 5.dp, minShown: Float = 0f, track: Color = ProgressTrack) {
+    Box(modifier.fillMaxWidth().height(height).background(track)) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(if (progress > 0f) progress.coerceIn(minShown, 1f) else 0f).background(AccentLine))
     }
 }
@@ -91,21 +92,26 @@ fun MediaCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
+    width: Dp = 124.dp,
+    large: Boolean = false,
+    title: String = media.title,
     subtitle: String? = null,
+    subtitleColor: Color = TextSecondary,
     progress: Float? = media.episodeProgress(),
     showWatched: Boolean = media.isWatched,
     onToggleWatched: ((MediaItem) -> Unit)? = null,
     onToggleList: ((MediaItem) -> Unit)? = null
 ) {
     var showPreview by remember { mutableStateOf(false) }
+    val shape = if (large) Shapes.wideCard else Shapes.poster
 
     Column(
         modifier = modifier
-            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(116.dp))
-            .tvFocusable(shape = Shapes.poster, onClick = onClick, onLongClick = { showPreview = true })
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(width))
+            .tvFocusable(shape = shape, onClick = onClick, onLongClick = { showPreview = true })
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(Shapes.poster)) {
-            Artwork(media.posterUrl, media.title, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(shape)) {
+            Artwork(media.posterUrl, media.title, Modifier.fillMaxSize(), shape)
             if (showWatched) {
                 CheckMark(
                     checked = true,
@@ -130,8 +136,8 @@ fun MediaCard(
             if (shownProgress != null) ProgressLine(shownProgress, Modifier.align(Alignment.BottomCenter), minShown = 0.14f)
         }
         Spacer(Modifier.height(8.dp))
-        Text(media.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle ?: media.year, style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitle ?: media.year, style = MaterialTheme.typography.bodySmall, color = subtitleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 
     if (showPreview) {
@@ -140,7 +146,7 @@ fun MediaCard(
 }
 
 @Composable
-private fun MediaPreviewDialog(
+fun MediaPreviewDialog(
     media: MediaItem,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,

@@ -513,4 +513,19 @@
     <string name="stats_no_ratings">Titles you rate will appear here.</string>
     <string name="stats_genres">Your most watched genres</string>
     <string name="stats_actors">Actors you see often</string>
+    <string name="search_placeholder_wide">What do you want to watch?</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_clear">Clear recent searches</string>
+    <string name="search_most_watched">Most watched right now</string>
+    <string name="search_trending_empty">Trending titles could not be loaded. You can still search.</string>
+    <string name="search_add">Add %1$s to my list</string>
+    <string name="search_remove">Remove %1$s from my list</string>
+    <string name="search_ranked_title">%1$d. %2$s</string>
+    <plurals name="favorites_count">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="favorites_best">Your highest score</string>
+    <string name="favorites_best_score">Your highest score, %1$d</string>
+    <string name="favorites_your_score">your score %1$d</string>
 </resources>

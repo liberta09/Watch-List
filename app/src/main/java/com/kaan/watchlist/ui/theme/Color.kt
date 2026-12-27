@@ -16,10 +16,13 @@ val PanelDivider = Color(0xFF262C39)
 val ButtonDark = Color(0xFF2D3442)
 val ChipBorder = Color(0xFF3A4252)
 val BarColor = Color(0xFF2D3A50)
+/** Detaydaki yarı saydam panel. */
+val DetailPanel = Color(0xF012151D)
 val EpisodeTrack = Color(0xFF252A35)
 
 val TextPrimary = Color(0xFFF4F5F7)
-/** Görsel üstündeki ikincil yazı. */
+/** Geniş görsel üstündeki açıklama ve görsel üstündeki ikincil yazı. */
+val TextOnImage = Color(0xFFE3E6EB)
 val TextSoft = Color(0xFFC5CAD4)
 val TextSecondary = Color(0xFFA3AAB8)
 val TextMuted = Color(0xFF8F97A6)

@@ -18,14 +18,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +57,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.kaan.watchlist.R
 import com.kaan.watchlist.ui.theme.AccentText
@@ -65,6 +71,7 @@ import com.kaan.watchlist.ui.theme.SurfaceColor
 import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.util.DeviceUtils
 import com.kaan.watchlist.viewmodel.UiMessage
+import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
 @Composable
@@ -97,12 +104,13 @@ fun StatusBarShade(visible: Boolean) {
 }
 
 @Composable
-fun SectionTitle(title: String, modifier: Modifier = Modifier) {
+fun SectionTitle(title: String, modifier: Modifier = Modifier, side: Dp = ScreenPadding) {
+    val style = MaterialTheme.typography.titleLarge
     Text(
         title,
-        style = MaterialTheme.typography.titleLarge,
+        style = if (side > ScreenPadding) style.copy(fontSize = 21.sp, lineHeight = 26.sp) else style,
         color = TextPrimary,
-        modifier = modifier.padding(start = ScreenPadding, end = ScreenPadding, bottom = 12.dp)
+        modifier = modifier.padding(start = side, end = side, bottom = if (side > ScreenPadding) 14.dp else 12.dp)
     )
 }
 
@@ -110,6 +118,14 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier) {
 @Composable
 fun posterGridCells(): GridCells =
     if (LocalConfiguration.current.screenWidthDp < 600) GridCells.Fixed(3) else GridCells.Adaptive(128.dp)
+
+/** Afiş ızgarasının sütun sayısı: telefonda 3, geniş ekranda 6 (sığmazsa daha az). */
+fun posterColumns(window: WindowSize): Int = when {
+    window.isPhone -> 3
+    window.width >= 1100.dp -> 6
+    window.isWide -> 5
+    else -> 4
+}
 
 /** Yazının altındaki görselle karıştığı kararma: üstte hafif, altta zemine tam karışır. */
 fun heroScrim(): Brush = Brush.verticalGradient(
@@ -156,12 +172,12 @@ fun SkeletonGrid(modifier: Modifier = Modifier, rows: Int = 3) {
 }
 
 @Composable
-fun SkeletonRow(color: Color, wide: Boolean = false) {
-    Column(Modifier.padding(start = ScreenPadding, bottom = 28.dp).clipToBounds()) {
+fun SkeletonRow(color: Color, wide: Boolean = false, side: Dp = ScreenPadding) {
+    Column(Modifier.padding(start = side, bottom = 28.dp).clipToBounds()) {
         SkeletonBox(color, Modifier.width(150.dp).height(20.dp))
         Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(if (wide) 2 else 3) {
+        Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat((if (wide) 2 else 3) * (if (side > ScreenPadding) 3 else 1)) {
                 SkeletonBox(color, if (wide) Modifier.width(214.dp).height(120.dp) else Modifier.width(116.dp).height(174.dp))
             }
         }
@@ -169,56 +185,44 @@ fun SkeletonRow(color: Color, wide: Boolean = false) {
 }
 
 /**
- * Giriş ve kayıt ekranının üst yarısı: hafif eğik, yan yana kayık duran afişler. Yalnızca dekor; tıklanmaz, odak
- * almaz, ekran okuyucuda okunmaz. Afiş yoksa sade zemin kalır.
+ * Giriş ve kayıt ekranının zemini: hafif eğik, yan yana kayık duran afişler. Telefonda üst yarıda, geniş ekranda sağda.
+ * Yalnızca dekor; tıklanmaz, odak almaz, ekran okuyucuda okunmaz. Afiş yoksa sade zemin kalır.
  */
 @Composable
-fun PosterCollage(posters: List<String>, modifier: Modifier = Modifier) {
+fun PosterCollage(posters: List<String>, wide: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.clipToBounds().focusProperties { canFocus = false }.clearAndSetSemantics { }) {
-        if (posters.size >= 8) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val columns = maxOf(4, (maxWidth / 125.dp).toInt() + 2)
-                val rows = 4
-                val cardWidth = 122.dp
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .graphicsLayer { rotationZ = -9f }
-                        .wrapUnbounded(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    repeat(columns) { column ->
-                        Column(
-                            modifier = Modifier.graphicsLayer { translationY = (if (column % 2 == 0) -46.dp else 34.dp).toPx() },
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            repeat(rows) { row ->
-                                AsyncImage(
-                                    model = posters[(column * rows + row) % posters.size],
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.width(cardWidth).aspectRatio(2f / 3f).clip(Shapes.poster)
-                                )
-                            }
+        if (posters.size < 8) return@Box
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val gap = if (wide) 18.dp else 12.dp
+            val cardWidth = if (wide) 178.dp else 121.dp
+            val columns = if (wide) ceil(maxWidth * 0.75f / (cardWidth + gap)).toInt().coerceAtLeast(3) else ceil((maxWidth + 130.dp) / (cardWidth + gap)).toInt()
+            val rows = if (wide) ceil((maxHeight + 300.dp) / (cardWidth * 1.5f + gap)).toInt() else 3
+            val tops = if (wide) listOf(0, -120, -40, -170, -80) else listOf(0, -64, -18, -90, -40)
+            Row(
+                modifier = Modifier
+                    .align(if (wide) Alignment.TopEnd else Alignment.TopStart)
+                    .wrapContentSize(if (wide) Alignment.TopEnd else Alignment.TopStart, unbounded = true)
+                    .offset(x = if (wide) 90.dp else (-60).dp, y = if (wide) (-130).dp else (-70).dp)
+                    .graphicsLayer { rotationZ = -9f },
+                horizontalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                repeat(columns) { column ->
+                    Column(Modifier.graphicsLayer { translationY = tops[column % tops.size].dp.toPx() }, verticalArrangement = Arrangement.spacedBy(gap)) {
+                        repeat(rows) { row ->
+                            AsyncImage(
+                                model = posters[(column * rows + row) % posters.size],
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.width(cardWidth).aspectRatio(2f / 3f).clip(if (wide) RoundedCornerShape(16.dp) else Shapes.poster)
+                            )
                         }
                     }
                 }
             }
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(
-                        0f to AppBackground.copy(alpha = 0.25f),
-                        0.45f to AppBackground.copy(alpha = 0.45f),
-                        0.8f to AppBackground.copy(alpha = 0.92f),
-                        1f to AppBackground
-                    )
-                )
-            )
         }
+        Box(Modifier.fillMaxSize().background(if (wide) sideScrim(0.34f to 1f, 0.52f to 0.75f, 0.8f to 0.12f) else scrim(0f to 0.18f, 0.22f to 0.3f, 0.41f to 0.9f, 0.48f to 1f)))
     }
 }
-
-private fun Modifier.wrapUnbounded(): Modifier = wrapContentSize(Alignment.Center, unbounded = true)
 
 /** Ekranın altındaki kısa bilgi; "Geri al" varsa daha uzun durur. */
 @Composable

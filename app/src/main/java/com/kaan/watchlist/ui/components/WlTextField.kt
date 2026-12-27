@@ -46,10 +46,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kaan.watchlist.R
 import com.kaan.watchlist.ui.theme.AccentLine
+import com.kaan.watchlist.ui.theme.ChipBorder
 import com.kaan.watchlist.ui.theme.FieldColor
 import com.kaan.watchlist.ui.theme.OutlineColor
+import com.kaan.watchlist.ui.theme.PanelColor
 import com.kaan.watchlist.ui.theme.Shapes
 import com.kaan.watchlist.ui.theme.TextMuted
 import com.kaan.watchlist.ui.theme.TextPrimary
@@ -77,8 +80,11 @@ fun WlTextField(
     focusRequester: FocusRequester = remember { FocusRequester() },
     onDown: FocusRequester? = null,
     onUp: FocusRequester? = null,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    shape: androidx.compose.ui.graphics.Shape = Shapes.button,
+    large: Boolean = false
 ) {
+    val textStyle = MaterialTheme.typography.bodyLarge.let { if (large) it.copy(fontSize = 20.sp, lineHeight = 26.sp) else it }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     var visible by rememberSaveable { mutableStateOf(false) }
@@ -94,22 +100,22 @@ fun WlTextField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(Shapes.button)
-            .background(FieldColor)
-            .border(if (focused) 2.dp else 1.dp, if (focused) AccentLine else OutlineColor, Shapes.button)
+            .clip(shape)
+            .background(if (large) PanelColor else FieldColor)
+            .border(if (focused) 2.dp else 1.dp, if (focused) AccentLine else if (large) ChipBorder else OutlineColor, shape)
             .heightIn(min = minHeight.dp)
-            .padding(start = 18.dp, end = if (password || trailing != null) 6.dp else 18.dp),
+            .padding(start = if (large) 24.dp else 18.dp, end = if (password || trailing != null) 6.dp else 18.dp),
         verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top
     ) {
         if (leadingIcon != null) {
-            WlIcon(leadingIcon, tint = TextMuted, size = 22.dp)
-            Spacer(Modifier.width(12.dp))
+            WlIcon(leadingIcon, tint = TextMuted, size = if (large) 26.dp else 22.dp)
+            Spacer(Modifier.width(if (large) 16.dp else 12.dp))
         }
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = singleLine,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
+            textStyle = textStyle.copy(color = TextPrimary),
             cursorBrush = SolidColor(AccentLine),
             interactionSource = interaction,
             visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
@@ -148,7 +154,7 @@ fun WlTextField(
                 },
             decorationBox = { field ->
                 Box(Modifier.padding(vertical = 14.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
-                    if (value.isEmpty()) Text(label, style = MaterialTheme.typography.bodyLarge, color = TextMuted, maxLines = 1)
+                    if (value.isEmpty()) Text(label, style = textStyle, color = TextMuted, maxLines = 1)
                     field()
                 }
             }

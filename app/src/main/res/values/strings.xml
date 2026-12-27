@@ -507,4 +507,18 @@
     <string name="stats_no_ratings">Puan verdiğin yapımlar burada görünür.</string>
     <string name="stats_genres">En çok izlediğin türler</string>
     <string name="stats_actors">Sık gördüğün oyuncular</string>
+    <string name="search_placeholder_wide">Ne izlemek istiyorsun?</string>
+    <string name="search_recent">Son aramalar</string>
+    <string name="search_recent_clear">Son aramaları temizle</string>
+    <string name="search_most_watched">Şu an en çok izlenenler</string>
+    <string name="search_trending_empty">Trendler yüklenemedi. Yine de film veya dizi arayabilirsin.</string>
+    <string name="search_add">%1$s, listeme ekle</string>
+    <string name="search_remove">%1$s, listemden çıkar</string>
+    <string name="search_ranked_title">%1$d. %2$s</string>
+    <plurals name="favorites_count">
+        <item quantity="other">%1$d yapım</item>
+    </plurals>
+    <string name="favorites_best">En yüksek puanın</string>
+    <string name="favorites_best_score">En yüksek puanın, %1$d</string>
+    <string name="favorites_your_score">puanın %1$d</string>
 </resources>

@@ -7,12 +7,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -50,7 +54,6 @@ import com.kaan.watchlist.screens.tabs.FavoritesTab
 import com.kaan.watchlist.screens.tabs.MyListTab
 import com.kaan.watchlist.screens.tabs.SearchTab
 import com.kaan.watchlist.screens.tabs.SettingsTab
-import com.kaan.watchlist.ui.components.leaveWithDpad
 import com.kaan.watchlist.ui.components.BottomMenu
 import com.kaan.watchlist.ui.components.BottomMenuHeight
 import com.kaan.watchlist.ui.components.DialogButtons
@@ -62,6 +65,7 @@ import com.kaan.watchlist.ui.components.RequestTvFocus
 import com.kaan.watchlist.ui.components.SideMenu
 import com.kaan.watchlist.ui.components.SideMenuWidth
 import com.kaan.watchlist.ui.components.WlDialog
+import com.kaan.watchlist.ui.components.leaveWithDpad
 import com.kaan.watchlist.ui.components.rememberIsTv
 import com.kaan.watchlist.ui.theme.AppBackground
 import com.kaan.watchlist.util.UiText
@@ -194,7 +198,8 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (isTv) 24.dp else bottomSpace - 12.dp)
+                // Arama yazılırken "Geri al" klavyenin arkasında kalmasın.
+                .windowInsetsPadding(WindowInsets.ime.add(WindowInsets(bottom = 12.dp)).union(WindowInsets(bottom = if (isTv) 24.dp else bottomSpace - 12.dp)))
                 .onFocusChanged { undoFocused = it.hasFocus }
                 .leaveWithDpad(isTv) { runCatching { contentFocus.requestFocus() } }
         ) {

@@ -31,6 +31,12 @@ object UiText {
         else stringResource(R.string.play_minutes_left, minutes)
     }
 
+    /** "Dizi, 2024" */
+    @Composable
+    fun typeAndYear(media: MediaItem): String = listOfNotNull(
+        stringResource(if (media.type == MediaType.TV) R.string.my_list_tv else R.string.my_list_movie), media.year.takeIf { it.isNotBlank() }
+    ).joinToString(", ")
+
     /** "2024, 2 sezon, dram ve gizem" */
     @Composable
     fun detailMeta(media: MediaItem): String {

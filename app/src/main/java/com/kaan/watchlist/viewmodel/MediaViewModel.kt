@@ -152,6 +152,7 @@ class MediaViewModel(
     }
 
     fun setLoggedIn(loggedIn: Boolean) {
+        if (!loggedIn) clearRecentSearches()
         repository.isLoggedIn = loggedIn
         if (loggedIn) syncPlayWatched()
     }
@@ -284,6 +285,10 @@ class MediaViewModel(
     private val _isSearching = MutableStateFlow(false)
     val isSearching = _isSearching.asStateFlow()
 
+    private val searchPrefs by lazy { repository.context.getSharedPreferences("recent_searches", android.content.Context.MODE_PRIVATE) }
+    private val _recentSearches = MutableStateFlow<List<String>>(emptyList())
+    val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
+
     init {
         loadHomeData()
         viewModelScope.launch {
@@ -310,6 +315,7 @@ class MediaViewModel(
                     }
                 }
         }
+        loadRecentSearches()
         checkForUpdates()
         loadAnnouncement()
         viewModelScope.launch {
@@ -353,6 +359,7 @@ class MediaViewModel(
         _nextEpisodes.value = emptyMap()
         _message.value = null
         _searchResults.value = emptyList()
+        clearRecentSearches()
         _isSearching.value = false
         _selectedMedia.value = null
         _traktDeviceCode.value = null
@@ -487,6 +494,22 @@ class MediaViewModel(
         }
     }
     
+    // --- Son aramalar: yalnızca cihazda durur, çıkışta silinir ---
+
+    fun loadRecentSearches() {
+        _recentSearches.value = searchPrefs.getString("queries", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+    }
+
+    fun rememberSearch(query: String) {
+        _recentSearches.value = com.kaan.watchlist.domain.model.RecentSearches.add(_recentSearches.value, query)
+        searchPrefs.edit().putString("queries", _recentSearches.value.joinToString("\n")).apply()
+    }
+
+    fun clearRecentSearches() {
+        _recentSearches.value = emptyList()
+        searchPrefs.edit().clear().apply()
+    }
+
     fun clearSearch() {
         _searchResults.value = emptyList()
     }
