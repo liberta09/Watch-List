@@ -1,8 +1,7 @@
 package com.kaan.watchlist.screens.tabs
 
-import androidx.compose.runtime.LaunchedEffect
-
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -10,926 +9,619 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.foundation.clickable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.kaan.watchlist.BuildConfig
-import com.kaan.watchlist.data.repository.UpdateStatus
-import com.kaan.watchlist.ui.components.tvFocusable
-import com.kaan.watchlist.ui.theme.BlueAccent
-import com.kaan.watchlist.ui.theme.DarkNavy
-import com.kaan.watchlist.ui.theme.DarkSurface
-import com.kaan.watchlist.ui.theme.LightText
-import com.kaan.watchlist.util.NotificationHelper
-import com.kaan.watchlist.util.UpdateHelper
-import com.kaan.watchlist.viewmodel.MediaViewModel
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
-import androidx.compose.ui.res.stringResource
-import kotlinx.coroutines.delay
+import com.kaan.watchlist.BuildConfig
 import com.kaan.watchlist.R
+import com.kaan.watchlist.data.repository.UpdateStatus
+import com.kaan.watchlist.domain.model.ShareFilter
+import com.kaan.watchlist.domain.model.SharedListInfo
+import com.kaan.watchlist.ui.components.DialogButtons
+import com.kaan.watchlist.ui.components.DialogText
+import com.kaan.watchlist.ui.components.OptionRow
+import com.kaan.watchlist.ui.components.PrimaryButton
+import com.kaan.watchlist.ui.components.ProgressLine
+import com.kaan.watchlist.ui.components.RequestTvFocus
+import com.kaan.watchlist.ui.components.SecondaryButton
+import com.kaan.watchlist.ui.components.TextAction
+import com.kaan.watchlist.ui.components.WlDialog
+import com.kaan.watchlist.ui.components.WlIcon
+import com.kaan.watchlist.ui.components.WlSheet
+import com.kaan.watchlist.ui.components.WlTextField
+import com.kaan.watchlist.ui.components.rememberIsTv
+import com.kaan.watchlist.ui.components.tvFocusable
+import com.kaan.watchlist.ui.theme.AccentText
+import com.kaan.watchlist.ui.theme.AppBackground
+import com.kaan.watchlist.ui.theme.CheckBlue
+import com.kaan.watchlist.ui.theme.ErrorText
+import com.kaan.watchlist.ui.theme.OnCheck
+import com.kaan.watchlist.ui.theme.OutlineColor
+import com.kaan.watchlist.ui.theme.ProgressTrack
+import com.kaan.watchlist.ui.theme.ScreenPadding
+import com.kaan.watchlist.ui.theme.SelectedSurface
+import com.kaan.watchlist.ui.theme.Shapes
+import com.kaan.watchlist.ui.theme.SurfaceColor
+import com.kaan.watchlist.ui.theme.TextMuted
+import com.kaan.watchlist.ui.theme.TextPrimary
+import com.kaan.watchlist.util.NotificationHelper
+import com.kaan.watchlist.util.TraktSyncWorker
+import com.kaan.watchlist.util.UiText
+import com.kaan.watchlist.util.UpcomingScheduler
+import com.kaan.watchlist.util.UpdateHelper
+import com.kaan.watchlist.viewmodel.ImportState
+import com.kaan.watchlist.viewmodel.MediaViewModel
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+
+private const val TELEGRAM_URL = "https://t.me/+o-RFlV4U3UY5NGU8"
 
 @Composable
 fun SettingsTab(
     viewModel: MediaViewModel,
+    bottomSpace: Dp,
     onLogout: () -> Unit,
-    onOpenTelegramWeb: (() -> Unit)? = null,
-    onNavigateToSharedList: (String) -> Unit = {}
+    onOpenTelegramWeb: () -> Unit,
+    onNavigateToSharedList: (String) -> Unit
 ) {
-    val context = LocalContext.current
-    val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
-    val updateStatus by viewModel.updateStatus.collectAsState()
-
-            val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            viewModel.setNotificationsEnabled(true)
-            com.kaan.watchlist.util.UpcomingScheduler.schedule(context)
-            NotificationHelper.sendTestNotification(context)
-        } else {
-            viewModel.setNotificationsEnabled(false)
-            com.kaan.watchlist.util.UpcomingScheduler.cancel(context)
-            Toast.makeText(context, context.getString(R.string.toast_notification_permission_denied), Toast.LENGTH_SHORT).show()
-        }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(AppBackground)
+            .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(start = ScreenPadding, end = ScreenPadding, top = 12.dp, bottom = bottomSpace)
     ) {
-        Text(
-            text = stringResource(R.string.home_tab_settings),
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-            color = LightText
-        )
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        // --- Language Section ---
-        var showLanguageDialog by remember { mutableStateOf(false) }
-        val currentLocales = AppCompatDelegate.getApplicationLocales()
-        val currentLangCode = if (currentLocales.isEmpty) "system" else currentLocales.get(0)?.language ?: "system"
-        val currentLangLabel = when (currentLangCode) {
-            "tr" -> stringResource(R.string.settings_lang_tr)
-            "en" -> stringResource(R.string.settings_lang_en)
-            else -> stringResource(R.string.settings_lang_system)
+        Column(Modifier.widthIn(max = 720.dp)) {
+            Text(stringResource(R.string.home_tab_settings), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, modifier = Modifier.padding(vertical = 2.dp))
+            AccountGroup(viewModel, onLogout)
+            TraktGroup(viewModel)
+            SharingGroup(viewModel, onNavigateToSharedList)
+            if (!rememberIsTv()) NotificationsGroup(viewModel)
+            LanguageGroup(viewModel)
+            AppGroup(viewModel, onOpenTelegramWeb)
         }
+    }
+}
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(DarkSurface, RoundedCornerShape(16.dp))
-                .padding(16.dp)
-                .clickable { showLanguageDialog = true }
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_language),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = LightText
-                )
-                Text(
-                    text = currentLangLabel,
-                    fontSize = 16.sp,
-                    color = BlueAccent
-                )
-            }
+@Composable
+private fun Group(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleSmall, color = TextMuted, modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp))
+    Column(Modifier.fillMaxWidth().clip(Shapes.button).background(SurfaceColor).padding(4.dp), content = content)
+}
+
+/** Ayar satırı: solda ad ve açıklama, sağda değer, ok veya anahtar. [onClick] yoksa yalnızca bilgi gösterir. */
+@Composable
+private fun SettingRow(
+    title: String,
+    onClick: (() -> Unit)? = null,
+    description: String? = null,
+    value: String? = null,
+    titleColor: Color = TextPrimary,
+    descriptionColor: Color = TextMuted,
+    checked: Boolean? = null
+) {
+    val base = Modifier.fillMaxWidth()
+    val action = if (onClick == null) base else base
+        .tvFocusable(shape = Shapes.chip, scaleOnFocus = 1.01f, onClick = onClick)
+        .semantics {
+            role = if (checked != null) Role.Switch else Role.Button
+            if (checked != null) toggleableState = ToggleableState(checked)
         }
-
-        if (showLanguageDialog) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showLanguageDialog = false },
-                containerColor = DarkSurface,
-                title = { Text(stringResource(R.string.settings_language), color = LightText, fontWeight = FontWeight.Bold) },
-                text = {
-                    Column {
-                        val options = listOf(
-                            "system" to stringResource(R.string.settings_lang_system),
-                            "tr" to stringResource(R.string.settings_lang_tr),
-                            "en" to stringResource(R.string.settings_lang_en)
-                        )
-                        options.forEach { (code, label) ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        showLanguageDialog = false
-                                        val locales = if (code == "system") LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(code)
-                                        AppCompatDelegate.setApplicationLocales(locales)
-                                        // Cache temizliği ve refresh viewmodel üzerinden yapılmalı, bunu birazdan viewmodela ekleyeceğiz
-                                        viewModel.onLanguageChanged()
-                                    }
-                                    .padding(vertical = 12.dp)
-                            ) {
-                                androidx.compose.material3.RadioButton(
-                                    selected = currentLangCode == code,
-                                    onClick = null,
-                                    colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = BlueAccent)
-                                )
-                                Text(label, color = LightText, modifier = Modifier.padding(start = 8.dp))
-                            }
-                        }
-                    }
-                },
-                confirmButton = {}
-            )
+    Row(action.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = titleColor)
+            if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = descriptionColor)
         }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        // App Update Section Card
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(DarkSurface, RoundedCornerShape(16.dp))
-                .padding(16.dp)
-        ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.settings_app_update),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = LightText
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.settings_current_version, BuildConfig.VERSION_NAME),
-                    fontSize = 14.sp,
-                    color = LightText.copy(alpha = 0.7f)
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                when (val status = updateStatus) {
-                    is UpdateStatus.Idle -> {
-                        Button(
-                            onClick = { viewModel.checkForUpdates() },
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .tvFocusable(shape = RoundedCornerShape(12.dp))
-                        ) {
-                            Text(stringResource(R.string.settings_check_update), color = LightText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        }
-                    }
-                    is UpdateStatus.Checking -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .background(DarkNavy, RoundedCornerShape(12.dp)),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = BlueAccent,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(stringResource(R.string.settings_checking), color = LightText, fontSize = 15.sp)
-                        }
-                    }
-                    is UpdateStatus.UpToDate -> {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.Green)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.settings_up_to_date), color = LightText, fontSize = 15.sp)
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(
-                            onClick = { viewModel.checkForUpdates() },
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp)
-                                .tvFocusable(shape = RoundedCornerShape(12.dp))
-                        ) {
-                            Text(stringResource(R.string.settings_recheck), color = LightText, fontSize = 14.sp)
-                        }
-                    }
-                    is UpdateStatus.UpdateAvailable -> {
-                        Text(
-                            text = stringResource(R.string.settings_new_version_available, status.version),
-                            color = BlueAccent,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        val onDownload = {
-                            UpdateHelper.downloadAndInstallApk(context, status.downloadUrl)
-                        }
-                        Button(
-                            onClick = onDownload,
-                            colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .tvFocusable(shape = RoundedCornerShape(12.dp), onClick = onDownload)
-                        ) {
-                            Text(stringResource(R.string.settings_download_update), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        }
-                    }
-                    is UpdateStatus.Error -> {
-                        Text(
-                            text = status.message,
-                            color = Color(0xFFFF6B6B),
-                            fontSize = 14.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Button(
-                            onClick = { viewModel.checkForUpdates() },
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp)
-                                .tvFocusable(shape = RoundedCornerShape(12.dp))
-                        ) {
-                            Text(stringResource(R.string.general_retry), color = LightText, fontSize = 14.sp)
-                        }
-                    }
-                }
-            }
+        if (value != null) {
+            Spacer(Modifier.width(12.dp))
+            Text(value, style = MaterialTheme.typography.labelMedium, color = AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Notifications Toggle Section
-        val isTvDevice = com.kaan.watchlist.util.DeviceUtils.isTv(context)
-
-        if (!isTvDevice) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-                    .tvFocusable(shape = RoundedCornerShape(12.dp)),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(stringResource(R.string.settings_notifications_enable), color = LightText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        when {
+            checked != null -> {
+                Spacer(Modifier.width(12.dp))
                 Switch(
-                    checked = notificationsEnabled,
-                    onCheckedChange = { isChecked ->
-                        if (isChecked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            viewModel.setNotificationsEnabled(isChecked)
-                            if (isChecked) com.kaan.watchlist.util.UpcomingScheduler.schedule(context)
-                            else com.kaan.watchlist.util.UpcomingScheduler.cancel(context)
-                        }
-                    },
+                    checked = checked,
+                    onCheckedChange = null,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = BlueAccent,
-                        uncheckedThumbColor = Color.Gray,
-                        uncheckedTrackColor = DarkNavy
+                        checkedThumbColor = OnCheck,
+                        checkedTrackColor = CheckBlue,
+                        uncheckedThumbColor = TextMuted,
+                        uncheckedTrackColor = SelectedSurface,
+                        uncheckedBorderColor = OutlineColor
                     )
                 )
             }
-    
-            Spacer(modifier = Modifier.height(12.dp))
-    
-            Button(
-                onClick = {
-                    if (notificationsEnabled) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            NotificationHelper.sendTestNotification(context)
-                        }
-                    } else {
-                        Toast.makeText(context, context.getString(R.string.toast_notifications_disabled), Toast.LENGTH_SHORT).show()
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .tvFocusable(shape = RoundedCornerShape(12.dp))
-            ) {
-                Text(text = stringResource(R.string.settings_test_notification), color = LightText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            onClick != null -> {
+                Spacer(Modifier.width(8.dp))
+                WlIcon(R.drawable.ic_wl_chevron_right, tint = TextMuted, size = 18.dp)
             }
-    
-            Spacer(modifier = Modifier.height(12.dp))
-    
-            Button(
-                onClick = {
-                    com.kaan.watchlist.util.UpcomingScheduler.checkNow(context)
-                    Toast.makeText(context, context.getString(R.string.toast_check_started), Toast.LENGTH_SHORT).show()
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-                    .tvFocusable(shape = RoundedCornerShape(12.dp))
-            ) {
-                Text(text = stringResource(R.string.settings_check_upcoming_now), color = LightText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            }
-            
-            Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+}
 
-        // --- Paylaşım Kartı ---
-        var showShareDialog by remember { mutableStateOf(false) }
-        var showOpenDialog by remember { mutableStateOf(false) }
-        var showMySharesDialog by remember { mutableStateOf(false) }
+@Composable
+private fun InfoLine(text: String, color: Color = TextMuted) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
+}
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(DarkSurface, RoundedCornerShape(16.dp))
-                .padding(16.dp)
-        ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.settings_share_list),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = LightText
+@Composable
+private fun AccountGroup(viewModel: MediaViewModel, onLogout: () -> Unit) {
+    val guestAddVisible by viewModel.guestAddVisible.collectAsState()
+    var askGuestAdd by remember { mutableStateOf(false) }
+
+    Group(stringResource(R.string.settings_group_account)) {
+        if (guestAddVisible) {
+            SettingRow(stringResource(R.string.settings_add_guest_list), onClick = { askGuestAdd = true })
+        }
+        SettingRow(stringResource(R.string.settings_logout), onClick = onLogout, titleColor = ErrorText)
+    }
+
+    if (askGuestAdd) {
+        val added = stringResource(R.string.msg_guest_list_added)
+        val failed = stringResource(R.string.msg_guest_list_failed)
+        val focus = remember { FocusRequester() }
+        RequestTvFocus(focus)
+        WlDialog(
+            onDismissRequest = { askGuestAdd = false },
+            buttons = {
+                DialogButtons(
+                    confirmText = stringResource(R.string.guest_merge_add),
+                    onConfirm = {
+                        askGuestAdd = false
+                        viewModel.showMessage(if (viewModel.addGuestListToAccount()) added else failed)
+                    },
+                    dismissText = stringResource(R.string.general_cancel),
+                    onDismiss = { askGuestAdd = false },
+                    confirmFocus = focus
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = { showShareDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(stringResource(R.string.settings_share_my_list), color = Color.White, fontWeight = FontWeight.Bold)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = { showOpenDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(stringResource(R.string.settings_open_with_code), color = Color.White, fontWeight = FontWeight.Bold)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = { showMySharesDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(stringResource(R.string.settings_share_my_shares), color = Color.White, fontWeight = FontWeight.Bold)
-                }
             }
+        ) {
+            DialogText(stringResource(R.string.guest_merge_question))
         }
+    }
+}
 
-        if (showShareDialog) {
-            var title by rememberSaveable { mutableStateOf("") }
-            var filter by remember { mutableStateOf(com.kaan.watchlist.domain.model.ShareFilter.ALL) }
-            var loading by remember { mutableStateOf(false) }
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showShareDialog = false },
-                containerColor = DarkSurface,
-                title = { Text(stringResource(R.string.settings_share_my_list), color = LightText, fontWeight = FontWeight.Bold) },
-                text = {
-                    Column {
-                        Text(stringResource(R.string.settings_share_desc), color = Color.Gray, fontSize = 12.sp)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        androidx.compose.material3.OutlinedTextField(
-                            value = title,
-                            onValueChange = { title = it },
-                            label = { Text(stringResource(R.string.settings_share_list_name), color = Color.Gray) },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = LightText,
-                                unfocusedTextColor = LightText,
-                                focusedBorderColor = BlueAccent
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(stringResource(R.string.settings_share_content), color = LightText)
-                        val filters = listOf(
-                            stringResource(R.string.settings_share_filter_all) to com.kaan.watchlist.domain.model.ShareFilter.ALL,
-                            stringResource(R.string.settings_share_filter_watchlist) to com.kaan.watchlist.domain.model.ShareFilter.WATCHLIST,
-                            stringResource(R.string.settings_share_filter_watched) to com.kaan.watchlist.domain.model.ShareFilter.WATCHED,
-                            stringResource(R.string.settings_share_filter_movies) to com.kaan.watchlist.domain.model.ShareFilter.MOVIES,
-                            stringResource(R.string.settings_share_filter_shows) to com.kaan.watchlist.domain.model.ShareFilter.SHOWS
-                        )
-                        filters.forEach { (label, enumValue) ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { filter = enumValue }
-                                    .padding(vertical = 4.dp)
-                            ) {
-                                androidx.compose.material3.RadioButton(
-                                    selected = filter == enumValue,
-                                    onClick = { filter = enumValue },
-                                    colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = BlueAccent)
-                                )
-                                Text(label, color = LightText, modifier = Modifier.padding(start = 8.dp))
-                            }
-                        }
-                        if (loading) {
-                            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally), color = BlueAccent)
-                        }
-                    }
-                },
-                confirmButton = {
-                    androidx.compose.material3.TextButton(onClick = {
-                        loading = true
-                        viewModel.shareList(title, filter) { code ->
-                            loading = false
-                            showShareDialog = false
-                            if (code != null) {
-                                val sendIntent: Intent = Intent().apply {
-                                    action = Intent.ACTION_SEND
-                                    putExtra(Intent.EXTRA_TEXT, context.resources.getString(R.string.settings_share_list_msg, code))
-                                    type = "text/plain"
-                                }
-                                val shareIntent = Intent.createChooser(sendIntent, null)
-                                context.startActivity(shareIntent)
-                            } else {
-                                Toast.makeText(context, context.getString(R.string.toast_share_list_failed), Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }) {
-                        Text(stringResource(R.string.settings_share_btn), color = BlueAccent)
-                    }
-                },
-                dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { showShareDialog = false }) {
-                        Text(stringResource(R.string.general_cancel), color = LightText)
-                    }
-                }
-            )
-        }
+@Composable
+private fun TraktGroup(viewModel: MediaViewModel) {
+    val context = LocalContext.current
+    val connected by viewModel.traktConnected.collectAsState()
+    val importState by viewModel.traktImportState.collectAsState()
 
-        if (showOpenDialog) {
-            var code by rememberSaveable { mutableStateOf("") }
-            var loading by remember { mutableStateOf(false) }
-            
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showOpenDialog = false },
-                containerColor = DarkSurface,
-                title = { Text(stringResource(R.string.settings_open_with_code), color = LightText, fontWeight = FontWeight.Bold) },
-                text = {
-                    Column {
-                        androidx.compose.material3.OutlinedTextField(
-                            value = code,
-                            onValueChange = { code = it.uppercase().replace(" ", "") },
-                            label = { Text(stringResource(R.string.settings_open_code_label), color = Color.Gray) },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = LightText,
-                                unfocusedTextColor = LightText,
-                                focusedBorderColor = BlueAccent
-                            )
-                        )
-                        if (loading) {
-                            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp), color = BlueAccent)
-                        }
-                    }
-                },
-                confirmButton = {
-                    androidx.compose.material3.TextButton(onClick = {
-                        if (code.length == 8) {
-                            loading = true
-                            viewModel.fetchSharedList(code) { list ->
-                                loading = false
-                                if (list != null) {
-                                    showOpenDialog = false
-                                    onNavigateToSharedList(code)
-                                } else {
-                                    Toast.makeText(context, context.getString(R.string.toast_invalid_share_code), Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    }) {
-                        Text(stringResource(R.string.settings_open_btn), color = BlueAccent)
-                    }
-                },
-                dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { showOpenDialog = false }) {
-                        Text(stringResource(R.string.general_cancel), color = LightText)
-                    }
-                }
-            )
-        }
+    LaunchedEffect(Unit) { viewModel.checkTraktConnection() }
 
-        if (showMySharesDialog) {
-            var myShares by remember { mutableStateOf<List<com.kaan.watchlist.domain.model.SharedListInfo>?>(null) }
-            
+    Group(stringResource(R.string.settings_trakt_title)) {
+        if (!viewModel.traktConfigured) {
+            SettingRow(stringResource(R.string.settings_trakt_not_configured), titleColor = TextMuted)
+        } else if (!connected) {
+            SettingRow(stringResource(R.string.settings_trakt_connect), onClick = { viewModel.startTraktAuth() })
+        } else {
+            var autoPush by remember { mutableStateOf(viewModel.isTraktAutoPushEnabled()) }
+            var pendingCount by remember { mutableStateOf(0) }
+            var lastSuccessAt by remember { mutableStateOf(0L) }
+            var lastStatus by remember { mutableStateOf<String?>(null) }
+            var lastEnqueue by remember { mutableStateOf<String?>(null) }
+
             LaunchedEffect(Unit) {
-                viewModel.getMySharedLists { myShares = it }
-            }
-            
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showMySharesDialog = false },
-                containerColor = DarkSurface,
-                title = { Text(stringResource(R.string.settings_share_my_shares), color = LightText, fontWeight = FontWeight.Bold) },
-                text = {
-                    if (myShares == null) {
-                        CircularProgressIndicator(color = BlueAccent)
-                    } else if (myShares!!.isEmpty()) {
-                        Text(stringResource(R.string.settings_no_active_shares), color = LightText)
-                    } else {
-                        Column(modifier = Modifier.fillMaxWidth().height(300.dp).verticalScroll(rememberScrollState())) {
-                            myShares!!.forEach { share ->
-                                Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).background(DarkNavy, RoundedCornerShape(8.dp)).padding(8.dp)) {
-                                    Column {
-                                        Text(share.title.ifBlank { stringResource(R.string.settings_unnamed_list) }, color = LightText, fontWeight = FontWeight.Bold)
-                                        Text(stringResource(R.string.settings_share_code, share.code), color = Color.Gray, fontSize = 12.sp)
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                            androidx.compose.material3.TextButton(onClick = {
-                                                val sendIntent: Intent = Intent().apply {
-                                                    action = Intent.ACTION_SEND
-                                                    putExtra(Intent.EXTRA_TEXT, context.resources.getString(R.string.settings_share_list_msg, share.code))
-                                                    type = "text/plain"
-                                                }
-                                                val shareIntent = Intent.createChooser(sendIntent, null)
-                                                context.startActivity(shareIntent)
-                                            }) {
-                                                Text(stringResource(R.string.general_copy), color = BlueAccent, fontSize = 12.sp)
-                                            }
-                                            androidx.compose.material3.TextButton(onClick = {
-                                                viewModel.removeSharedList(share.code) {
-                                                    viewModel.getMySharedLists { myShares = it }
-                                                }
-                                            }) {
-                                                Text(stringResource(R.string.general_close), color = Color(0xFFFF6B6B), fontSize = 12.sp)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    androidx.compose.material3.TextButton(onClick = { showMySharesDialog = false }) {
-                        Text(stringResource(R.string.general_close), color = BlueAccent)
-                    }
+                while (true) {
+                    pendingCount = viewModel.getTraktPendingCount(context)
+                    lastSuccessAt = viewModel.getTraktLastSyncSuccessAt()
+                    lastStatus = viewModel.getTraktLastSyncStatus()
+                    lastEnqueue = viewModel.getTraktLastEnqueueStatus()
+                    delay(2000)
                 }
+            }
+
+            SettingRow(stringResource(R.string.settings_trakt_connected), titleColor = AccentText)
+            SettingRow(
+                stringResource(R.string.settings_trakt_auto_push),
+                onClick = {
+                    autoPush = !autoPush
+                    viewModel.setTraktAutoPush(autoPush)
+                },
+                checked = autoPush
+            )
+            SettingRow(stringResource(R.string.settings_trakt_sync_now), onClick = { TraktSyncWorker.enqueue(context) })
+            InfoLine(stringResource(R.string.settings_trakt_pending, pendingCount))
+            InfoLine(
+                stringResource(
+                    R.string.settings_trakt_last_sync_success,
+                    if (lastSuccessAt > 0) SimpleDateFormat("dd MMM HH:mm", UiText.locale).format(Date(lastSuccessAt))
+                    else stringResource(R.string.settings_trakt_never_synced)
+                )
+            )
+            lastStatus?.takeIf { it.isNotBlank() }?.let { status ->
+                val text = when (status) {
+                    "OK" -> stringResource(R.string.settings_trakt_status_ok)
+                    "NOT_CONNECTED" -> stringResource(R.string.settings_trakt_status_not_connected)
+                    "AUTO_PUSH_OFF" -> stringResource(R.string.settings_trakt_status_auto_push_off)
+                    "AUTH_EXPIRED" -> stringResource(R.string.settings_trakt_auth_expired)
+                    "NO_PERMISSION" -> stringResource(R.string.settings_trakt_no_permission)
+                    "RATE_LIMIT" -> stringResource(R.string.settings_trakt_status_rate_limit)
+                    else -> status
+                }
+                InfoLine(stringResource(R.string.settings_trakt_last_status, text), if (status == "OK" || status == "AUTO_PUSH_OFF") TextMuted else ErrorText)
+            }
+            lastEnqueue?.takeIf { it.isNotBlank() }?.let { enqueue ->
+                val text = when (enqueue) {
+                    "QUEUED" -> stringResource(R.string.settings_trakt_enqueue_queued)
+                    "SKIPPED_NOT_CONNECTED" -> stringResource(R.string.settings_trakt_enqueue_skipped_not_connected)
+                    "SKIPPED_AUTO_PUSH_OFF" -> stringResource(R.string.settings_trakt_enqueue_skipped_auto_push_off)
+                    "SKIPPED_ALREADY_PUSHED" -> stringResource(R.string.settings_trakt_enqueue_skipped_already_pushed)
+                    else -> enqueue
+                }
+                InfoLine(stringResource(R.string.settings_trakt_last_action, text))
+            }
+            Spacer(Modifier.height(4.dp))
+            SettingRow(
+                stringResource(R.string.settings_trakt_import_btn),
+                onClick = { if (importState !is ImportState.InProgress) viewModel.importFromTrakt() }
+            )
+            SettingRow(stringResource(R.string.settings_trakt_disconnect_btn), onClick = { viewModel.disconnectTrakt() }, titleColor = ErrorText)
+        }
+    }
+    TraktDialogs(viewModel, importState)
+}
+
+@Composable
+private fun TraktDialogs(viewModel: MediaViewModel, importState: ImportState) {
+    val deviceCode by viewModel.traktDeviceCode.collectAsState()
+    deviceCode?.let { device ->
+        val focus = remember { FocusRequester() }
+        RequestTvFocus(focus)
+        WlDialog(
+            onDismissRequest = { viewModel.cancelTraktAuth() },
+            title = stringResource(R.string.settings_trakt_connection_title),
+            buttons = { SecondaryButton(stringResource(R.string.general_cancel), { viewModel.cancelTraktAuth() }, Modifier.fillMaxWidth(), focusRequester = focus) }
+        ) {
+            DialogText(stringResource(R.string.settings_trakt_activation_desc))
+            Text(
+                device.user_code.uppercase(),
+                style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 4.sp),
+                color = AccentText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp)
+            )
+            Text(stringResource(R.string.settings_trakt_waiting), style = MaterialTheme.typography.bodySmall, color = TextMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+    }
+
+    when (importState) {
+        is ImportState.InProgress -> WlDialog(
+            onDismissRequest = { },
+            title = stringResource(R.string.settings_trakt_importing_title),
+            dismissable = false
+        ) {
+            DialogText(stringResource(R.string.settings_trakt_importing_desc, importState.done, importState.total))
+            Spacer(Modifier.height(12.dp))
+            ProgressLine(
+                if (importState.total > 0) importState.done.toFloat() / importState.total else 0f,
+                Modifier.fillMaxWidth().clip(Shapes.small).background(ProgressTrack)
             )
         }
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        // --- Trakt.tv Card ---
-        val traktConfigured = viewModel.traktConfigured
-        val traktConnected by viewModel.traktConnected.collectAsState()
-        val deviceCode by viewModel.traktDeviceCode.collectAsState()
-        val importState by viewModel.traktImportState.collectAsState()
-
-        LaunchedEffect(Unit) {
-            viewModel.checkTraktConnection()
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(DarkSurface, RoundedCornerShape(16.dp))
-                .padding(16.dp)
-        ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.settings_trakt_sync_title),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = LightText
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (!traktConfigured) {
-                    Text(
-                        text = stringResource(R.string.settings_trakt_not_configured),
-                        color = Color.Gray,
-                        fontSize = 14.sp
-                    )
-                } else if (!traktConnected) {
-                    Button(
-                        onClick = { viewModel.startTraktAuth() },
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .tvFocusable(shape = RoundedCornerShape(12.dp))
-                    ) {
-                        Text(stringResource(R.string.settings_trakt_connect), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
+        is ImportState.Completed -> {
+            val result = importState.result
+            val focus = remember { FocusRequester() }
+            RequestTvFocus(focus)
+            WlDialog(
+                onDismissRequest = { viewModel.resetTraktImportState() },
+                title = stringResource(if (result.errorMessage != null) R.string.settings_trakt_import_failed else R.string.settings_trakt_import_success),
+                buttons = { PrimaryButton(stringResource(R.string.general_ok), { viewModel.resetTraktImportState() }, Modifier.fillMaxWidth(), focusRequester = focus) }
+            ) {
+                if (result.errorMessage != null) {
+                    DialogText(result.errorMessage)
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = stringResource(R.string.settings_trakt_connected), color = Color(0xFF4CAF50), fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Spacer(modifier = Modifier.weight(1f))
-                        androidx.compose.material3.TextButton(
-                            onClick = { viewModel.disconnectTrakt() },
-                            modifier = Modifier.tvFocusable()
-                        ) {
-                            Text(stringResource(R.string.settings_trakt_disconnect_btn), color = Color(0xFFFF6B6B), fontSize = 14.sp)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = { viewModel.importFromTrakt() },
-                        enabled = importState !is com.kaan.watchlist.viewmodel.ImportState.InProgress,
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .tvFocusable(shape = RoundedCornerShape(12.dp))
-                    ) {
-                        Text(stringResource(R.string.settings_trakt_import_btn), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    var autoPushEnabled by remember { mutableStateOf(viewModel.isTraktAutoPushEnabled()) }
-                    var pendingCount by remember { mutableStateOf(0) }
-                    var lastSyncSuccessAt by remember { mutableStateOf(0L) }
-                    var lastSyncStatus by remember { mutableStateOf<String?>(null) }
-                    var lastEnqueueStatus by remember { mutableStateOf<String?>(null) }
-
-                    LaunchedEffect(Unit) {
-                        while (true) {
-                            pendingCount = viewModel.getTraktPendingCount(context)
-                            lastSyncSuccessAt = viewModel.getTraktLastSyncSuccessAt()
-                            lastSyncStatus = viewModel.getTraktLastSyncStatus()
-                            lastEnqueueStatus = viewModel.getTraktLastEnqueueStatus()
-                            delay(2000)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_trakt_auto_push),
-                            color = LightText,
-                            fontSize = 14.sp
-                        )
-                        androidx.compose.material3.Switch(
-                            checked = autoPushEnabled,
-                            onCheckedChange = { checked ->
-                                autoPushEnabled = checked
-                                viewModel.setTraktAutoPush(checked)
-                            }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.settings_trakt_pending, pendingCount),
-                        color = LightText.copy(alpha = 0.8f),
-                        fontSize = 12.sp
-                    )
-
-                    val lastSyncTimeStr = if (lastSyncSuccessAt > 0) {
-                        val locale = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().let {
-                            if (it.isEmpty) java.util.Locale.getDefault() else it.get(0) ?: java.util.Locale.getDefault()
-                        }
-                        val sdf = java.text.SimpleDateFormat("dd MMM HH:mm", locale)
-                        sdf.format(java.util.Date(lastSyncSuccessAt))
-                    } else {
-                        stringResource(R.string.settings_trakt_never_synced)
-                    }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.settings_trakt_last_sync_success, lastSyncTimeStr),
-                        color = LightText.copy(alpha = 0.8f),
-                        fontSize = 12.sp
-                    )
-
-                    if (!lastSyncStatus.isNullOrBlank()) {
-                        val status = lastSyncStatus!!
-                        val (statusText, statusColor) = when {
-                            status == "OK" -> stringResource(R.string.settings_trakt_status_ok) to Color(0xFF4CAF50)
-                            status == "NOT_CONNECTED" -> stringResource(R.string.settings_trakt_status_not_connected) to Color(0xFFFF6B6B)
-                            status == "AUTO_PUSH_OFF" -> stringResource(R.string.settings_trakt_status_auto_push_off) to Color.Gray
-                            status == "AUTH_EXPIRED" -> stringResource(R.string.settings_trakt_auth_expired) to Color(0xFFFF6B6B)
-                            status == "NO_PERMISSION" -> stringResource(R.string.settings_trakt_no_permission) to Color(0xFFFF6B6B)
-                            status == "RATE_LIMIT" -> stringResource(R.string.settings_trakt_status_rate_limit) to Color(0xFFFF6B6B)
-                            status.startsWith("HTTP_") -> status to Color(0xFFFF6B6B)
-                            status.startsWith("NETWORK_") -> status to Color(0xFFFF6B6B)
-                            else -> status to Color(0xFFFF6B6B)
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.settings_trakt_last_status, statusText),
-                            color = statusColor,
-                            fontSize = 12.sp
-                        )
-                    }
-
-                    if (!lastEnqueueStatus.isNullOrBlank()) {
-                        val enqueue = lastEnqueueStatus!!
-                        val enqueueText = when (enqueue) {
-                            "QUEUED" -> stringResource(R.string.settings_trakt_enqueue_queued)
-                            "SKIPPED_NOT_CONNECTED" -> stringResource(R.string.settings_trakt_enqueue_skipped_not_connected)
-                            "SKIPPED_AUTO_PUSH_OFF" -> stringResource(R.string.settings_trakt_enqueue_skipped_auto_push_off)
-                            "SKIPPED_ALREADY_PUSHED" -> stringResource(R.string.settings_trakt_enqueue_skipped_already_pushed)
-                            else -> enqueue
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.settings_trakt_last_action, enqueueText),
-                            color = LightText.copy(alpha = 0.7f),
-                            fontSize = 12.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Button(
-                        onClick = {
-                            com.kaan.watchlist.util.TraktSyncWorker.enqueue(context)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .tvFocusable(shape = RoundedCornerShape(8.dp))
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_trakt_sync_now),
-                            color = LightText,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    DialogText(stringResource(R.string.settings_trakt_items_added, result.itemsAdded))
+                    DialogText(stringResource(R.string.settings_trakt_episodes_added, result.episodesAdded))
+                    DialogText(stringResource(R.string.settings_trakt_items_updated, result.itemsUpdated))
+                    if (result.unmatched > 0) {
+                        Text(stringResource(R.string.settings_trakt_unmatched, result.unmatched), style = MaterialTheme.typography.bodyMedium, color = ErrorText)
                     }
                 }
             }
         }
+        else -> {}
+    }
+}
 
-        // Auth Dialog
-        if (deviceCode != null) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { viewModel.cancelTraktAuth() },
-                containerColor = DarkSurface,
-                title = { Text(stringResource(R.string.settings_trakt_connection_title), color = LightText, fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.settings_trakt_activation_desc), color = LightText, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = deviceCode!!.user_code.uppercase(),
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = BlueAccent,
-                            letterSpacing = 4.sp
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        androidx.compose.material3.CircularProgressIndicator(color = BlueAccent, modifier = Modifier.size(24.dp))
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(stringResource(R.string.settings_trakt_waiting), color = LightText.copy(alpha=0.7f), fontSize = 12.sp)
+private fun sendShareCode(context: Context, code: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        putExtra(Intent.EXTRA_TEXT, context.getString(R.string.settings_share_list_msg, code))
+        type = "text/plain"
+    }
+    context.startActivity(Intent.createChooser(send, null))
+}
+
+@Composable
+private fun SharingGroup(viewModel: MediaViewModel, onNavigateToSharedList: (String) -> Unit) {
+    var showShare by remember { mutableStateOf(false) }
+    var showOpen by remember { mutableStateOf(false) }
+    var showMine by remember { mutableStateOf(false) }
+
+    Group(stringResource(R.string.settings_group_sharing)) {
+        SettingRow(stringResource(R.string.settings_share_my_list), onClick = { showShare = true })
+        SettingRow(stringResource(R.string.settings_open_with_code), onClick = { showOpen = true })
+        SettingRow(stringResource(R.string.settings_share_my_shares), onClick = { showMine = true })
+    }
+    if (showShare) ShareDialog(viewModel) { showShare = false }
+    if (showOpen) OpenCodeDialog(viewModel, onNavigateToSharedList) { showOpen = false }
+    if (showMine) MySharesDialog(viewModel) { showMine = false }
+}
+
+@Composable
+private fun ShareDialog(viewModel: MediaViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var title by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf(ShareFilter.ALL) }
+    var loading by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    RequestTvFocus(focus)
+    WlDialog(
+        onDismissRequest = onClose,
+        title = stringResource(R.string.settings_share_my_list),
+        buttons = {
+            DialogButtons(
+                confirmText = stringResource(if (loading) R.string.general_loading else R.string.settings_share_btn),
+                confirmEnabled = !loading,
+                onConfirm = {
+                    loading = true
+                    viewModel.shareList(title, filter) { code ->
+                        loading = false
+                        onClose()
+                        if (code != null) sendShareCode(context, code)
+                        else Toast.makeText(context, context.getString(R.string.toast_share_list_failed), Toast.LENGTH_LONG).show()
                     }
                 },
-                confirmButton = {},
-                dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { viewModel.cancelTraktAuth() }, modifier = Modifier.tvFocusable()) {
-                        Text(stringResource(R.string.general_cancel), color = LightText)
-                    }
-                }
+                dismissText = stringResource(R.string.general_cancel),
+                onDismiss = onClose
             )
         }
+    ) {
+        DialogText(stringResource(R.string.settings_share_desc))
+        Spacer(Modifier.height(14.dp))
+        WlTextField(title, { title = it }, stringResource(R.string.settings_share_list_name), focusRequester = focus)
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.settings_share_content), style = MaterialTheme.typography.titleSmall, color = TextMuted)
+        listOf(
+            R.string.settings_share_filter_all to ShareFilter.ALL,
+            R.string.settings_share_filter_watchlist to ShareFilter.WATCHLIST,
+            R.string.settings_share_filter_watched to ShareFilter.WATCHED,
+            R.string.settings_share_filter_movies to ShareFilter.MOVIES,
+            R.string.settings_share_filter_shows to ShareFilter.SHOWS
+        ).forEach { (label, value) -> OptionRow(stringResource(label), filter == value, { filter = value }) }
+    }
+}
 
-        // Import Dialog
-        when (val state = importState) {
-            is com.kaan.watchlist.viewmodel.ImportState.InProgress -> {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { /* No dismiss */ },
-                    containerColor = DarkSurface,
-                    title = { Text(stringResource(R.string.settings_trakt_importing_title), color = LightText, fontWeight = FontWeight.Bold) },
-                    text = {
-                        Column {
-                            Text(stringResource(R.string.settings_trakt_importing_desc, state.done, state.total), color = LightText)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            if (state.total > 0) {
-                                androidx.compose.material3.LinearProgressIndicator(
-                                    progress = { state.done.toFloat() / state.total },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = BlueAccent,
-                                    trackColor = DarkNavy
-                                )
-                            } else {
-                                androidx.compose.material3.LinearProgressIndicator(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = BlueAccent,
-                                    trackColor = DarkNavy
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {}
-                )
-            }
-            is com.kaan.watchlist.viewmodel.ImportState.Completed -> {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { viewModel.resetTraktImportState() },
-                    containerColor = DarkSurface,
-                    title = { 
-                        if (state.result.errorMessage != null) {
-                            Text(stringResource(R.string.settings_trakt_import_failed), color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold)
+@Composable
+private fun OpenCodeDialog(viewModel: MediaViewModel, onOpen: (String) -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var code by rememberSaveable { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    RequestTvFocus(focus)
+    WlDialog(
+        onDismissRequest = onClose,
+        title = stringResource(R.string.settings_open_with_code),
+        buttons = {
+            DialogButtons(
+                confirmText = stringResource(if (loading) R.string.general_loading else R.string.settings_open_btn),
+                confirmEnabled = code.length == 8 && !loading,
+                onConfirm = {
+                    loading = true
+                    viewModel.fetchSharedList(code) { list ->
+                        loading = false
+                        if (list != null) {
+                            onClose()
+                            onOpen(code)
                         } else {
-                            Text(stringResource(R.string.settings_trakt_import_success), color = Color(0xFF4CAF50), fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    text = {
-                        Column {
-                            if (state.result.errorMessage != null) {
-                                Text(state.result.errorMessage, color = LightText)
-                            } else {
-                                Text(stringResource(R.string.settings_trakt_items_added, state.result.itemsAdded), color = LightText)
-                                Text(stringResource(R.string.settings_trakt_episodes_added, state.result.episodesAdded), color = LightText)
-                                Text(stringResource(R.string.settings_trakt_items_updated, state.result.itemsUpdated), color = LightText)
-                                if (state.result.unmatched > 0) {
-                                    Text(stringResource(R.string.settings_trakt_unmatched, state.result.unmatched), color = Color(0xFFFF6B6B))
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton(onClick = { viewModel.resetTraktImportState() }, modifier = Modifier.tvFocusable()) {
-                            Text(stringResource(R.string.general_ok), color = BlueAccent, fontWeight = FontWeight.Bold)
+                            Toast.makeText(context, context.getString(R.string.toast_invalid_share_code), Toast.LENGTH_SHORT).show()
                         }
                     }
+                },
+                dismissText = stringResource(R.string.general_cancel),
+                onDismiss = onClose
+            )
+        }
+    ) {
+        WlTextField(code, { code = it.uppercase().replace(" ", "") }, stringResource(R.string.settings_open_code_label), focusRequester = focus)
+    }
+}
+
+@Composable
+private fun MySharesDialog(viewModel: MediaViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var shares by remember { mutableStateOf<List<SharedListInfo>?>(null) }
+    val focus = remember { FocusRequester() }
+    RequestTvFocus(focus)
+    LaunchedEffect(Unit) { viewModel.getMySharedLists { shares = it } }
+    WlDialog(
+        onDismissRequest = onClose,
+        title = stringResource(R.string.settings_share_my_shares),
+        buttons = { SecondaryButton(stringResource(R.string.general_close), onClose, Modifier.fillMaxWidth(), focusRequester = focus) }
+    ) {
+        val list = shares
+        when {
+            list == null -> DialogText(stringResource(R.string.general_loading))
+            list.isEmpty() -> DialogText(stringResource(R.string.settings_no_active_shares))
+            else -> list.forEach { share ->
+                Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(Shapes.chip).background(SelectedSurface).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text(share.title.ifBlank { stringResource(R.string.settings_unnamed_list) }, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                    Text(stringResource(R.string.settings_share_code, share.code), style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextAction(stringResource(R.string.settings_share_btn), { sendShareCode(context, share.code) })
+                        TextAction(
+                            stringResource(R.string.settings_stop_sharing),
+                            { viewModel.removeSharedList(share.code) { viewModel.getMySharedLists { shares = it } } },
+                            color = ErrorText
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationsGroup(viewModel: MediaViewModel) {
+    val context = LocalContext.current
+    val enabled by viewModel.notificationsEnabled.collectAsState()
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.setNotificationsEnabled(granted)
+        if (granted) {
+            UpcomingScheduler.schedule(context)
+            NotificationHelper.sendTestNotification(context)
+        } else {
+            UpcomingScheduler.cancel(context)
+            Toast.makeText(context, context.getString(R.string.toast_notification_permission_denied), Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun permissionMissing() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    Group(stringResource(R.string.settings_notifications_title)) {
+        SettingRow(
+            stringResource(R.string.settings_notifications_enable),
+            onClick = {
+                val turnOn = !enabled
+                if (turnOn && permissionMissing()) {
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    viewModel.setNotificationsEnabled(turnOn)
+                    if (turnOn) UpcomingScheduler.schedule(context) else UpcomingScheduler.cancel(context)
+                }
+            },
+            checked = enabled
+        )
+        SettingRow(stringResource(R.string.settings_test_notification), onClick = {
+            when {
+                !enabled -> Toast.makeText(context, context.getString(R.string.toast_notifications_disabled), Toast.LENGTH_SHORT).show()
+                permissionMissing() -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else -> NotificationHelper.sendTestNotification(context)
+            }
+        })
+        SettingRow(stringResource(R.string.settings_check_upcoming_now), onClick = {
+            UpcomingScheduler.checkNow(context)
+            Toast.makeText(context, context.getString(R.string.toast_check_started), Toast.LENGTH_SHORT).show()
+        })
+    }
+}
+
+@Composable
+private fun LanguageGroup(viewModel: MediaViewModel) {
+    var showSheet by remember { mutableStateOf(false) }
+    val locales = AppCompatDelegate.getApplicationLocales()
+    val current = if (locales.isEmpty) "system" else locales.get(0)?.language ?: "system"
+    val options = listOf(
+        "system" to stringResource(R.string.settings_lang_system),
+        "tr" to stringResource(R.string.settings_lang_tr),
+        "en" to stringResource(R.string.settings_lang_en)
+    )
+
+    Group(stringResource(R.string.settings_group_language)) {
+        SettingRow(
+            stringResource(R.string.settings_language),
+            onClick = { showSheet = true },
+            value = (options.firstOrNull { it.first == current } ?: options.first()).second
+        )
+    }
+    if (showSheet) {
+        val focus = remember { FocusRequester() }
+        RequestTvFocus(focus)
+        WlSheet({ showSheet = false }, stringResource(R.string.settings_language)) {
+            options.forEach { (code, label) ->
+                OptionRow(
+                    label, code == current,
+                    onClick = {
+                        showSheet = false
+                        AppCompatDelegate.setApplicationLocales(
+                            if (code == "system") LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(code)
+                        )
+                        viewModel.onLanguageChanged()
+                    },
+                    focusRequester = if (code == current) focus else null
                 )
             }
-            else -> {}
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(32.dp))
+@Composable
+private fun AppGroup(viewModel: MediaViewModel, onOpenTelegramWeb: () -> Unit) {
+    val context = LocalContext.current
+    val updateStatus by viewModel.updateStatus.collectAsState()
 
-        Button(
-            onClick = onLogout,
-            colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .tvFocusable(shape = RoundedCornerShape(12.dp))
-        ) {
-            Text(text = stringResource(R.string.settings_logout), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+    Group(stringResource(R.string.settings_group_app)) {
+        val version = stringResource(R.string.settings_current_version, BuildConfig.VERSION_NAME)
+        when (val status = updateStatus) {
+            is UpdateStatus.Idle -> SettingRow(stringResource(R.string.settings_check_update), { viewModel.checkForUpdates() }, version)
+            is UpdateStatus.Checking -> SettingRow(stringResource(R.string.settings_checking), {}, version)
+            is UpdateStatus.UpToDate -> SettingRow(
+                stringResource(R.string.settings_recheck), { viewModel.checkForUpdates() },
+                "$version\n${stringResource(R.string.settings_up_to_date)}"
+            )
+            is UpdateStatus.UpdateAvailable -> SettingRow(
+                stringResource(R.string.settings_download_update),
+                { UpdateHelper.downloadAndInstallApk(context, status.downloadUrl) },
+                "$version\n${stringResource(R.string.settings_new_version_available, status.version)}",
+                titleColor = AccentText
+            )
+            is UpdateStatus.Error -> SettingRow(
+                stringResource(R.string.general_retry), { viewModel.checkForUpdates() },
+                "$version\n${status.message}", descriptionColor = ErrorText
+            )
         }
+        SettingRow(stringResource(R.string.telegram_channel), onClick = {
+            // Telegram yüklüyse orada, değilse uygulama içindeki sayfada açılır.
+            val opened = listOf("org.telegram.messenger", "org.telegram.messenger.web").any { pkg ->
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(TELEGRAM_URL)).setPackage(pkg)) }.isSuccess
+            }
+            if (!opened) onOpenTelegramWeb()
+        })
     }
 }

@@ -21,6 +21,8 @@ import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.RemovedRecord
+import com.kaan.watchlist.domain.model.UndoRules
 import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.indexOfMedia
@@ -140,6 +142,14 @@ class MediaRepository(val context: Context) {
     private val _guestMergePrompt = MutableStateFlow(false)
     val guestMergePrompt: StateFlow<Boolean> = _guestMergePrompt.asStateFlow()
 
+    private val _guestNoteVisible = MutableStateFlow(false)
+    /** Giriş ve kayıt ekranındaki "Listen bu cihazda duruyor" notu. */
+    val guestNoteVisible: StateFlow<Boolean> = _guestNoteVisible.asStateFlow()
+
+    private val _guestAddVisible = MutableStateFlow(false)
+    /** Ayarlar > Hesap içindeki "Cihazdaki misafir listesini ekle" satırı. */
+    val guestAddVisible: StateFlow<Boolean> = _guestAddVisible.asStateFlow()
+
     val playSyncStorage get() = PrefsPlaySyncStorage(context, dataOwner ?: LocalOwnerRules.GUEST)
 
     var isLoggedIn: Boolean
@@ -167,6 +177,7 @@ class MediaRepository(val context: Context) {
         notesLoaded = false
         allCloudLoaded = false
         _guestMergePrompt.value = false
+        _guestAddVisible.value = false
         _isDataLoaded.value = false
     }
 
@@ -180,7 +191,17 @@ class MediaRepository(val context: Context) {
             allCloudLoaded = true
             prefs.edit().putString(LocalOwnerRules.cloudSyncedKey(uid), "true").apply()
             _guestMergePrompt.value = !prefs.getBoolean(guestDeclinedKey(uid), false) && !pendingGuestData().isEmpty
+            refreshGuestVisibility()
+        } else if (uid == null) {
+            refreshGuestVisibility()
         }
+    }
+
+    private fun refreshGuestVisibility() {
+        val signedIn = dataOwner != null && dataOwner != LocalOwnerRules.GUEST
+        val pending = pendingGuestData()
+        _guestNoteVisible.value = GuestMergeRules.isLoginNoteVisible(signedIn, pending)
+        _guestAddVisible.value = GuestMergeRules.isSettingsRowVisible(signedIn, allCloudLoaded, pending)
     }
 
     private fun isCloudSynced(uid: String): Boolean =
@@ -223,7 +244,11 @@ class MediaRepository(val context: Context) {
 
     private fun guestDeclinedKey(uid: String) = "guest_merge_declined_$uid"
 
-    private fun guestData(): OwnerData = try {
+    private fun guestData(): OwnerData =
+        // Misafir etkin sahipken verisi yedekte değil, etkin kopyadadır.
+        if (dataOwner == LocalOwnerRules.GUEST) OwnerData(_myList.value, _favorites.value, _notes.value) else guestBackup()
+
+    private fun guestBackup(): OwnerData = try {
         val listType = object : TypeToken<List<MediaItem>>() {}.type
         val notesType = object : TypeToken<Map<Int, String>>() {}.type
         fun read(key: String) = prefs.getString(LocalOwnerRules.backupKey(key, LocalOwnerRules.GUEST), null)
@@ -249,18 +274,33 @@ class MediaRepository(val context: Context) {
         val uid = activeUid ?: return
         if (!_guestMergePrompt.value || !isLocalOwner(uid)) return
         if (add) {
-            val pending = pendingGuestData()
-            val merged = GuestMergeRules.merge(OwnerData(_myList.value, _favorites.value, _notes.value), pending)
-            _myList.value = merged.myList
-            _favorites.value = merged.favorites
-            _notes.value = merged.notes
-            saveLocalData()
-            updateFirebase()
-            prefs.edit().putStringSet(KEY_GUEST_MERGED, mergedGuestKeys() + GuestMergeRules.keys(pending)).apply()
+            mergePendingGuestData()
         } else {
             prefs.edit().putBoolean(guestDeclinedKey(uid), true).apply()
         }
         _guestMergePrompt.value = false
+        refreshGuestVisibility()
+    }
+
+    /** Ayarlar'daki satırdan, kullanıcı onayladıktan sonra çağrılır. Eklenecek bir şey yoksa false. */
+    fun addGuestListToAccount(): Boolean {
+        val uid = activeUid ?: return false
+        if (!allCloudLoaded || !isLocalOwner(uid) || pendingGuestData().isEmpty) return false
+        mergePendingGuestData()
+        _guestMergePrompt.value = false
+        refreshGuestVisibility()
+        return true
+    }
+
+    private fun mergePendingGuestData() {
+        val pending = pendingGuestData()
+        val merged = GuestMergeRules.merge(OwnerData(_myList.value, _favorites.value, _notes.value), pending)
+        _myList.value = merged.myList
+        _favorites.value = merged.favorites
+        _notes.value = merged.notes
+        saveLocalData()
+        updateFirebase()
+        prefs.edit().putStringSet(KEY_GUEST_MERGED, mergedGuestKeys() + GuestMergeRules.keys(pending)).apply()
     }
 
     init {
@@ -812,6 +852,31 @@ class MediaRepository(val context: Context) {
         updateFirebase()
     }
 
+    /** Listeden çıkarılmadan önceki tam kayıt; [restoreRemoved] ile geri konur. */
+    fun captureForUndo(item: MediaItem): RemovedRecord? =
+        UndoRules.capture(_myList.value, _notes.value, item.id, item.type)
+
+    /** Çıkarma Trakt'a bildirilmediği için geri alma da bildirilmez. */
+    fun restoreRemoved(record: RemovedRecord) {
+        val restored = UndoRules.restore(_myList.value, _favorites.value, _notes.value, record)
+        _myList.value = restored.myList
+        _favorites.value = restored.favorites
+        _notes.value = restored.notes
+        saveLocalData()
+        updateFirebase()
+    }
+
+    /** "İzledim" işaretini geri alır; [before] işaretlemeden önceki kayıttır. */
+    fun undoEpisodeWatched(before: MediaItem, season: Int, episode: Int) {
+        if (!_myList.value.hasMedia(before.id, before.type)) return
+        setEpisodeWatched(before, season, episode, watched = false)
+        val current = _myList.value.findMedia(before.id, before.type) ?: return
+        val updated = UndoRules.undoEpisode(current, before, season, episode)
+        updateListIfNecessary(before.id, before.type, updatedItem = updated)
+        updateFavIfNecessary(before.id, before.type, updatedItem = updated)
+        updateFirebase()
+    }
+
     fun addToList(item: MediaItem, watched: Boolean) {
         val currentList = _myList.value.toMutableList()
         val exists = currentList.findMedia(item.id, item.type)
@@ -1071,6 +1136,18 @@ class MediaRepository(val context: Context) {
             Log.e("MediaRepository", "Error fetching tv season details: ${e.message}")
             null
         }
+    }
+
+    /** Play kartlarının geniş görseli; yoksa veya ağ hatasında null. */
+    suspend fun getBackdropPath(mediaId: Int, type: MediaType): String? = try {
+        if (type == MediaType.MOVIE) {
+            tmdbApi.getMovieDetails(mediaId, apiKey, language = currentLanguage, append = "").backdropPath
+        } else {
+            tmdbApi.getTvDetails(mediaId, apiKey, language = currentLanguage, append = "").backdropPath
+        }
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        null
     }
 
     suspend fun getWatchProviders(mediaId: Int, type: MediaType): WatchProviderCountryDto? {
@@ -1446,15 +1523,15 @@ class MediaRepository(val context: Context) {
     }
 
     /**
-     * Play'den yalnızca uygulamaya girilmişken (hesap veya misafir) ve veri o oturumun sahibine aitken aktarılır;
+     * Play'den yalnızca gerçek hesapla girilmişken ve veri o oturumun sahibine aitken aktarılır;
      * giriş ekranındaki veya kayıt anındaki kısa oturuma kayıt eklenmez.
      */
     private fun canSyncPlay(session: Int): Boolean =
-        _isDataLoaded.value && isLoggedIn && session == _ownerSession.value &&
+        _isDataLoaded.value && isLoggedIn && AuthRepository.isSignedIn && session == _ownerSession.value &&
             dataOwner == LocalOwnerRules.ownerOf(AuthRepository.currentUid)
 
-    /** Play'den gelen TMDB kaydı (izlenenler ve favoriler ortak); ağ hatasında null. */
-    private suspend fun fetchPlayMediaItem(tmdbId: Int, type: MediaType): MediaItem? =
+    /** Yalnızca kimliği bilinen yapımın kaydı (Play, bildirim ve widget'tan gelenler); ağ hatasında null. */
+    suspend fun fetchMediaById(tmdbId: Int, type: MediaType): MediaItem? =
         try {
             val dto = if (type == MediaType.MOVIE) {
                 tmdbApi.getMovieDetails(tmdbId, apiKey, language = currentLanguage)
@@ -1499,7 +1576,7 @@ class MediaRepository(val context: Context) {
                 myList = snapshotMyList,
                 favorites = snapshotFavorites,
                 storage = storage,
-                fetchTmdbMediaItem = { tmdbId, type -> fetchPlayMediaItem(tmdbId, type) }
+                fetchTmdbMediaItem = { tmdbId, type -> fetchMediaById(tmdbId, type) }
             )
         } ?: return
 
@@ -1557,7 +1634,7 @@ class MediaRepository(val context: Context) {
                     myList = snapshotMyList,
                     favorites = snapshotFavorites,
                     storage = storage,
-                    fetchTmdbMediaItem = { tmdbId, type -> fetchPlayMediaItem(tmdbId, type) }
+                    fetchTmdbMediaItem = { tmdbId, type -> fetchMediaById(tmdbId, type) }
                 )
             } ?: return
 

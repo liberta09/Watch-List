@@ -90,6 +90,13 @@ object GuestMergeRules {
         notes = guest.notes.filterKeys { "N_$it" !in mergedKeys }
     )
 
+    /** Giriş yapılmamışken ve cihazda henüz bir hesaba eklenmemiş misafir verisi varken. */
+    fun isLoginNoteVisible(signedIn: Boolean, pending: OwnerData): Boolean = !signedIn && !pending.isEmpty
+
+    /** Hesabın bulut verisi inmeden ekleme yapılamaz; satır da o zamana kadar görünmez. */
+    fun isSettingsRowVisible(signedIn: Boolean, cloudLoaded: Boolean, pending: OwnerData): Boolean =
+        signedIn && cloudLoaded && !pending.isEmpty
+
     /**
      * [extra] içindeki yalnızca eksik kayıtları ekler (id + tür). Hesaptaki kayıt, puan ve notlar değişmez; yapım
      * hesabın diğer listesinde zaten varsa oradaki kayıt (puanı, izlenme durumu) esas alınır.

@@ -10,7 +10,10 @@ import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaKey
+import com.kaan.watchlist.domain.model.EpisodeInfo
 import com.kaan.watchlist.domain.model.MediaListRules
+import com.kaan.watchlist.domain.model.NextEpisode
+import com.kaan.watchlist.domain.model.NextEpisodeRules
 import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.mediaKey
@@ -23,7 +26,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -101,6 +106,9 @@ class MediaViewModel(
     private val _currentSeasonKey = MutableStateFlow<String?>(null)
     val currentSeasonKey = _currentSeasonKey.asStateFlow()
     
+    private val _seasonError = MutableStateFlow(false)
+    val seasonError = _seasonError.asStateFlow()
+
     private val mediaCache = mutableMapOf<MediaKey, MediaItem>()
     private var detailJob: Job? = null
     private var homeJob: Job? = null
@@ -143,14 +151,126 @@ class MediaViewModel(
         )
     }
 
-    fun isLoggedIn(): Boolean = repository.isLoggedIn
-
     fun setLoggedIn(loggedIn: Boolean) {
         repository.isLoggedIn = loggedIn
         if (loggedIn) syncPlayWatched()
     }
 
+    /** Kayıt, gerçek oturumla aynı olsun: eski sürümde misafir kalan veya oturumu düşen kişi "girmiş" sayılmaz. */
+    fun alignLoginState() {
+        val signedIn = com.kaan.watchlist.data.repository.AuthRepository.isSignedIn
+        if (repository.isLoggedIn != signedIn) setLoggedIn(signedIn)
+    }
+
     val guestMergePrompt = repository.guestMergePrompt
+    val guestNoteVisible = repository.guestNoteVisible
+    val guestAddVisible = repository.guestAddVisible
+
+    fun addGuestListToAccount(): Boolean = repository.addGuestListToAccount()
+
+    /** Bildirimde tür yoksa kayıt listeden bulunur; yeni girilmişse önce hesabın listesinin inmesi beklenir. */
+    suspend fun awaitMediaType(mediaId: Int): MediaType? =
+        findMediaType(mediaId) ?: run {
+            withTimeoutOrNull(8_000) { repository.isDataLoaded.first { it } }
+            findMediaType(mediaId)
+        }
+
+    // --- Alt bilgi çubuğu ve "Geri al" ---
+    private val _message = MutableStateFlow<UiMessage?>(null)
+    val message: StateFlow<UiMessage?> = _message.asStateFlow()
+    private var messageId = 0
+
+    fun showMessage(text: String, onUndo: (() -> Unit)? = null) {
+        _message.value = UiMessage(++messageId, text, onUndo)
+    }
+
+    fun dismissMessage(id: Int) {
+        if (_message.value?.id == id) _message.value = null
+    }
+
+    fun undoMessage(message: UiMessage) {
+        if (_message.value?.id != message.id) return
+        _message.value = null
+        message.onUndo?.invoke()
+    }
+
+    // --- Sıradaki bölüm ---
+    private val _nextEpisodes = MutableStateFlow<Map<MediaKey, NextEpisode?>>(emptyMap())
+    /** Başlanmış dizilerin sıradaki bölümü. Anahtar yoksa henüz bakılmadı, değer null ise yayınlanmış bölüm yok. */
+    val nextEpisodes: StateFlow<Map<MediaKey, NextEpisode?>> = _nextEpisodes.asStateFlow()
+
+    private val _hero = MutableStateFlow<HeroState>(HeroState.Loading)
+    val hero: StateFlow<HeroState> = _hero.asStateFlow()
+    /** Dil değişince bölüm adı yeni dilde yeniden alınsın. */
+    private val languageVersion = MutableStateFlow(0)
+
+    private suspend fun seasonDetails(tvId: Int, season: Int): TvSeasonResponseDto? {
+        val key = "${tvId}_$season"
+        tvSeasonsCache[key]?.let { return it }
+        return repository.getTvSeasonDetails(tvId, season)?.also { tvSeasonsCache[key] = it }
+    }
+
+    suspend fun findNextEpisode(item: MediaItem): NextEpisode? {
+        if (item.type != MediaType.TV) return null
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        return NextEpisodeRules.find(item.watchedEpisodes, item.totalSeasons, today) { season ->
+            seasonDetails(item.id, season)?.episodes?.mapNotNull { ep ->
+                ep.episodeNumber?.let { EpisodeInfo(it, ep.name, ep.airDate) }
+            }
+        }
+    }
+
+    /** Listem'deki "İzliyorum" kartlarının bilgi satırı için; ekran açıkken çağrılır. */
+    suspend fun loadNextEpisodes(items: List<MediaItem>) {
+        for (chunk in items.filter { it.type == MediaType.TV && it.watchedEpisodes.isNotEmpty() }.chunked(4)) {
+            kotlinx.coroutines.coroutineScope {
+                val found = chunk.map { item -> async { item.mediaKey to findNextEpisode(item) } }.awaitAll()
+                _nextEpisodes.value = _nextEpisodes.value + found
+            }
+        }
+    }
+
+    /** Ana sayfadaki "İzledim": bölümü işaretler ve "Geri al" sunar. */
+    fun markNextWatched(item: MediaItem, next: NextEpisode, text: String) {
+        val before = myList.value.findMedia(item.id, item.type) ?: item
+        val session = repository.ownerSession.value
+        repository.setEpisodeWatched(before, next.season, next.episode, watched = true)
+        showMessage(text) {
+            if (session == repository.ownerSession.value) {
+                repository.undoEpisodeWatched(before, next.season, next.episode)
+            }
+        }
+    }
+
+    /** Uzun basma penceresi: kayıt yoksa izlendi olarak ekler, varsa durumunu değiştirir. */
+    fun toggleWatchedOrAdd(item: MediaItem) {
+        if (myList.value.hasMedia(item.id, item.type) || favorites.value.hasMedia(item.id, item.type)) {
+            repository.toggleWatchedStatus(item)
+        } else {
+            repository.addToList(item, watched = true)
+        }
+    }
+
+    /** Listede olmayan yapımın temel bilgisi; detay ekranı açılmadan önce konur. */
+    fun cacheMedia(item: MediaItem) {
+        if (mediaCache[item.mediaKey] == null) mediaCache[item.mediaKey] = item
+    }
+
+    private val _playBackdrops = MutableStateFlow<Map<MediaKey, String>>(emptyMap())
+    /** Play'de yarım kalanların geniş görsel yolu (Play yalnızca afişi verir). */
+    val playBackdrops: StateFlow<Map<MediaKey, String>> = _playBackdrops.asStateFlow()
+
+    private suspend fun loadPlayBackdrops(items: List<com.kaan.watchlist.util.PlayProgressItem>) {
+        for (item in items) {
+            val key = item.tmdbId to item.mediaType
+            if (key in _playBackdrops.value) continue
+            val known = (myList.value.findMedia(item.tmdbId, item.mediaType)
+                ?: favorites.value.findMedia(item.tmdbId, item.mediaType)
+                ?: mediaCache[key])?.backdropPath
+            val path = known ?: repository.getBackdropPath(item.tmdbId, item.mediaType) ?: continue
+            _playBackdrops.value = _playBackdrops.value + (key to path)
+        }
+    }
 
     fun answerGuestMerge(add: Boolean) {
         repository.answerGuestMerge(add)
@@ -164,6 +284,30 @@ class MediaViewModel(
 
     init {
         loadHomeData()
+        viewModelScope.launch {
+            var heroSession = repository.ownerSession.value
+            combine(repository.isDataLoaded, myList, repository.ownerSession, languageVersion) { loaded, list, session, language ->
+                Triple(loaded, NextEpisodeRules.latestShow(list), session) to language
+            }
+                .distinctUntilChanged()
+                .collectLatest { (state, _) ->
+                    val (loaded, show, session) = state
+                    if (session != heroSession) {
+                        heroSession = session
+                        _hero.value = HeroState.Loading
+                    }
+                    val next = show?.let { findNextEpisode(it) }
+                    _hero.value = when {
+                        show != null && next != null -> HeroState.Episode(show, next)
+                        // Liste inmeden "sıradaki bölüm yok" denmez; internet yoksa yerel liste kullanılır.
+                        !loaded && show == null -> {
+                            delay(4_000)
+                            HeroState.None
+                        }
+                        else -> HeroState.None
+                    }
+                }
+        }
         checkForUpdates()
         loadAnnouncement()
         viewModelScope.launch {
@@ -200,6 +344,8 @@ class MediaViewModel(
         _personalRecommendations.value = emptyList()
         _recommendationReasons.value = emptyMap()
         _recommendations.value = emptyList()
+        _nextEpisodes.value = emptyMap()
+        _message.value = null
         _searchResults.value = emptyList()
         _isSearching.value = false
         _selectedMedia.value = null
@@ -348,7 +494,9 @@ class MediaViewModel(
             val baseMedia = myList.value.findMedia(mediaId, type)
                 ?: favorites.value.findMedia(mediaId, type)
                 ?: mediaCache[mediaId to type]
-            
+                ?: repository.fetchMediaById(mediaId, type)
+            if (!isActive) return@launch
+
             _recommendations.value = emptyList()
             _watchProviders.value = null
             _currentSeasonDetails.value = null
@@ -387,6 +535,7 @@ class MediaViewModel(
     fun loadTvSeasonDetails(tvId: Int, seasonNumber: Int) {
         val cacheKey = "${tvId}_$seasonNumber"
         _currentSeasonKey.value = cacheKey
+        _seasonError.value = false
         if (tvSeasonsCache.containsKey(cacheKey)) {
             _currentSeasonDetails.value = tvSeasonsCache[cacheKey]
             return
@@ -394,9 +543,10 @@ class MediaViewModel(
 
         viewModelScope.launch {
             val details = repository.getTvSeasonDetails(tvId, seasonNumber)
-            if (details != null && _currentSeasonKey.value == cacheKey) {
-                tvSeasonsCache[cacheKey] = details
+            if (details != null) tvSeasonsCache[cacheKey] = details
+            if (_currentSeasonKey.value == cacheKey) {
                 _currentSeasonDetails.value = details
+                _seasonError.value = details == null
             }
         }
     }
@@ -413,8 +563,16 @@ class MediaViewModel(
         repository.addToList(item, watched)
     }
 
+    /** Listeden çıkarırken "Geri al" sunulur; puan, not, bölüm ve izlenme bilgisi eksiksiz geri gelir. */
     fun toggleList(item: MediaItem) {
+        val removed = repository.captureForUndo(item)
+        val session = repository.ownerSession.value
         repository.toggleList(item)
+        if (removed != null) {
+            showMessage(repository.context.getString(R.string.msg_removed_from_list, removed.item.title)) {
+                if (session == repository.ownerSession.value) repository.restoreRemoved(removed)
+            }
+        }
     }
 
     fun toggleWatchedStatus(item: MediaItem) {
@@ -559,6 +717,9 @@ class MediaViewModel(
         _popularMovies.value = emptyList()
         _popularTvShows.value = emptyList()
         _discoverError.value = null
+        tvSeasonsCache.clear()
+        _nextEpisodes.value = emptyMap()
+        languageVersion.value++
         loadHomeData()
         
         viewModelScope.launch {
@@ -597,8 +758,19 @@ class MediaViewModel(
                 com.kaan.watchlist.util.PlayBridgeClient.queryProgress(repository.context)
             }
             _playProgress.value = items.orEmpty()
+            loadPlayBackdrops(items.orEmpty())
         }
     }
+}
+
+/** Ekranın altında kısa süre görünen bilgi; [onUndo] varsa "Geri al" düğmesi çıkar. */
+data class UiMessage(val id: Int, val text: String, val onUndo: (() -> Unit)?)
+
+/** Ana sayfanın büyük alanı: sıradaki bölüm varsa o, yoksa ekran Play'e veya trendlere düşer. */
+sealed class HeroState {
+    object Loading : HeroState()
+    object None : HeroState()
+    data class Episode(val show: MediaItem, val next: NextEpisode) : HeroState()
 }
 
 sealed class ImportState {

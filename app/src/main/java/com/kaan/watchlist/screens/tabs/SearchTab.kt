@@ -6,55 +6,45 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
-import com.kaan.watchlist.R
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.kaan.watchlist.R
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.ui.components.MediaCard
-import com.kaan.watchlist.ui.theme.BlueAccent
-import com.kaan.watchlist.ui.theme.LightText
+import com.kaan.watchlist.ui.components.MessagePane
+import com.kaan.watchlist.ui.components.RoundIconButton
+import com.kaan.watchlist.ui.components.SkeletonGrid
+import com.kaan.watchlist.ui.components.WlTextField
+import com.kaan.watchlist.ui.components.posterGridCells
+import com.kaan.watchlist.ui.components.rememberIsTv
+import com.kaan.watchlist.ui.theme.AppBackground
+import com.kaan.watchlist.ui.theme.ScreenPadding
+import com.kaan.watchlist.ui.theme.TextMuted
+import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.viewmodel.MediaViewModel
 
 @Composable
-fun SearchTab(viewModel: MediaViewModel, onMediaClick: (MediaItem) -> Unit) {
-    var query by remember { mutableStateOf("") }
+fun SearchTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (MediaItem) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
 
     val searchResults by viewModel.searchResults.collectAsState()
     val isSearching by viewModel.isSearching.collectAsState()
@@ -64,99 +54,67 @@ fun SearchTab(viewModel: MediaViewModel, onMediaClick: (MediaItem) -> Unit) {
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val searchFocusRequester = remember { FocusRequester() }
+    val isTv = rememberIsTv()
 
     LaunchedEffect(Unit) {
         keyboardController?.hide()
-        focusManager.clearFocus()
+        // TV'de odak silinirse kumanda boşa düşer.
+        if (!isTv) focusManager.clearFocus()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(16.dp)
-    ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { 
-                query = it 
-                viewModel.search(it)
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(searchFocusRequester)
-                .onFocusChanged { focusState ->
-                    if (focusState.isFocused) {
-                        keyboardController?.show()
-                    }
+    Column(Modifier.fillMaxSize().background(AppBackground).statusBarsPadding()) {
+        Column(Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 12.dp, bottom = 16.dp)) {
+            Text(stringResource(R.string.home_tab_search), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, modifier = Modifier.padding(vertical = 2.dp))
+            Spacer(Modifier.height(14.dp))
+            WlTextField(
+                value = query,
+                onValueChange = {
+                    query = it
+                    viewModel.search(it)
                 },
-            placeholder = { Text(stringResource(R.string.search_placeholder)) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = LightText) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(
-                        onClick = { 
-                            query = "" 
-                            viewModel.clearSearch()
-                        }
-                    ) {
-                        Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.search_clear), tint = LightText)
+                label = stringResource(R.string.search_placeholder),
+                leadingIcon = R.drawable.ic_wl_search,
+                imeAction = ImeAction.Search,
+                onImeAction = {
+                    keyboardController?.hide()
+                    if (!isTv) focusManager.clearFocus()
+                },
+                trailing = if (query.isEmpty()) null else {
+                    {
+                        RoundIconButton(R.drawable.ic_wl_close, stringResource(R.string.search_clear), tint = TextMuted, onClick = {
+                            query = ""
+                            viewModel.search("")
+                        })
                     }
                 }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
-                keyboardController?.hide()
-                focusManager.clearFocus()
-            }),
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = BlueAccent,
-                unfocusedBorderColor = Color.Gray,
-                focusedTextColor = LightText,
-                unfocusedTextColor = LightText
-            ),
-            shape = RoundedCornerShape(12.dp)
-        )
+            )
+        }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (isSearching) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                CircularProgressIndicator(color = BlueAccent)
-            }
-        } else if (searchError != null) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(text = searchError ?: "", color = LightText, fontSize = 16.sp)
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 110.dp),
-                contentPadding = PaddingValues(bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+        val error = searchError
+        when {
+            isSearching -> SkeletonGrid(Modifier.padding(horizontal = ScreenPadding))
+            error != null -> MessagePane(
+                text = error,
+                actionText = stringResource(R.string.general_retry),
+                onAction = { viewModel.search(query) },
+                modifier = Modifier.padding(bottom = bottomSpace)
+            )
+            searchResults.isEmpty() -> MessagePane(stringResource(R.string.search_hint), Modifier.padding(bottom = bottomSpace))
+            else -> LazyVerticalGrid(
+                columns = posterGridCells(),
+                contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = if (rememberIsTv()) 6.dp else 0.dp, bottom = bottomSpace),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(searchResults) { media ->
                     val userMedia = viewModel.withUserState(media, myList, favorites)
                     MediaCard(
-                        media = userMedia, 
+                        media = userMedia,
                         onClick = { onMediaClick(userMedia) },
-                        modifier = Modifier.fillMaxWidth(),
                         fillWidth = true,
-                        onToggleList = { 
-                            if (!it.isInList) viewModel.addToList(it, watched = false) 
-                            else viewModel.toggleList(it) 
-                        }
+                        onToggleWatched = { viewModel.toggleWatchedOrAdd(it) },
+                        onToggleList = { if (!it.isInList) viewModel.addToList(it, watched = false) else viewModel.toggleList(it) }
                     )
                 }
             }

@@ -1,38 +1,51 @@
 package com.kaan.watchlist.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
 
 private val AppColorScheme = darkColorScheme(
-    primary = BlueAccent,
-    onPrimary = Color.White,
-    background = DarkBackground,
-    onBackground = LightText,
-    surface = DarkSurface,
-    onSurface = LightText,
-    secondary = DarkNavy,
-    onSecondary = LightText
+    primary = AccentLine,
+    onPrimary = OnButtonLight,
+    background = AppBackground,
+    onBackground = TextPrimary,
+    surface = SurfaceColor,
+    onSurface = TextPrimary,
+    onSurfaceVariant = TextSecondary,
+    surfaceContainerHigh = SurfaceColor,
+    surfaceContainerLow = SurfaceColor,
+    secondary = SelectedSurface,
+    onSecondary = TextPrimary,
+    outline = OutlineColor,
+    outlineVariant = Hairline,
+    error = ErrorText
 )
 
-@Composable
-fun WatchListTheme(
-    darkTheme: Boolean = true, // Force dark theme as requested
-    dynamicColor: Boolean = false, // Disable dynamic colors to enforce the custom dark/blue theme
-    content: @Composable () -> Unit
-) {
-    val colorScheme = AppColorScheme
+object Shapes {
+    val poster = RoundedCornerShape(12.dp)
+    val wideCard = RoundedCornerShape(14.dp)
+    val button = RoundedCornerShape(14.dp)
+    val chip = RoundedCornerShape(12.dp)
+    val small = RoundedCornerShape(8.dp)
+    val dialog = RoundedCornerShape(24.dp)
+    val pill = RoundedCornerShape(32.dp)
+}
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+/** Ekranların yan boşluğu. */
+val ScreenPadding = 20.dp
+
+@Composable
+fun WatchListTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = AppColorScheme, typography = Typography) {
+        CompositionLocalProvider(
+            LocalContentColor provides TextPrimary,
+            LocalTextStyle provides Typography.bodyLarge,
+            content = content
+        )
+    }
 }

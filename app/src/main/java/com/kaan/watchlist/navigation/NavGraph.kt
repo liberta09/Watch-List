@@ -1,6 +1,11 @@
 package com.kaan.watchlist.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -8,7 +13,9 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
+import com.kaan.watchlist.data.repository.AuthRepository
 import com.kaan.watchlist.data.repository.MediaRepository
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.screens.DetailScreen
@@ -18,6 +25,7 @@ import com.kaan.watchlist.screens.RegisterScreen
 import com.kaan.watchlist.screens.StatsScreen
 import com.kaan.watchlist.screens.TelegramWebScreen
 import com.kaan.watchlist.screens.TrailerScreen
+import com.kaan.watchlist.screens.UpdatePrompt
 import com.kaan.watchlist.viewmodel.MediaViewModel
 import com.kaan.watchlist.viewmodel.MediaViewModelFactory
 
@@ -26,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun SetupNavGraph(
@@ -54,10 +63,34 @@ fun SetupNavGraph(
         }
     }
 
-    LaunchedEffect(initialMediaId, initialMediaType) {
-        if (initialMediaId != null) {
+    // Ana sayfaya yalnızca gerçek hesapla girilir. Oturum internetsiz de cihazda durur, kullanıcı içeride kalır.
+    val startDestination = remember {
+        sharedViewModel.alignLoginState()
+        if (AuthRepository.isSignedIn) Screen.Home.route else Screen.Login.route
+    }
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val onAuthScreen = currentRoute == null || currentRoute == Screen.Login.route || currentRoute == Screen.Register.route
+
+    // Oturum başka yoldan kapandıysa (hesap silindi, eski ekran geri yüklendi) giriş ekranına dönülür.
+    LaunchedEffect(Unit) {
+        AuthRepository.signedInFlow.collect { signedIn ->
+            val route = snapshotFlow { navController.currentDestination?.route }.first { it != null }
+            if (!signedIn && route != Screen.Login.route && route != Screen.Register.route) {
+                sharedViewModel.setLoggedIn(false)
+                navController.navigate(Screen.Login.route) {
+                    popUpTo(navController.graph.id) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
+
+    // Bildirim veya widget'tan gelen yapım, giriş yapılmamışsa bekler ve girişten sonra açılır.
+    LaunchedEffect(initialMediaId, initialMediaType, onAuthScreen) {
+        if (initialMediaId != null && !onAuthScreen) {
             // Eski bildirimlerde tür yok; kayıt listeden bulunur.
-            val type = initialMediaType ?: sharedViewModel.findMediaType(initialMediaId)
+            val type = initialMediaType ?: sharedViewModel.awaitMediaType(initialMediaId)
             if (type != null) {
                 navController.navigate(Screen.Detail.createRoute(type, initialMediaId))
             }
@@ -67,13 +100,15 @@ fun SetupNavGraph(
 
     NavHost(
         navController = navController,
-        startDestination = if (sharedViewModel.isLoggedIn()) Screen.Home.route else Screen.Login.route
+        startDestination = startDestination,
+        enterTransition = { fadeIn(tween(200)) },
+        exitTransition = { fadeOut(tween(200)) }
     ) {
         composable(route = Screen.Login.route) {
             LoginScreen(navController = navController, viewModel = sharedViewModel)
         }
         composable(route = Screen.Register.route) {
-            RegisterScreen(navController = navController)
+            RegisterScreen(navController = navController, viewModel = sharedViewModel)
         }
         composable(route = Screen.Home.route) {
             HomeScreen(rootNavController = navController, viewModel = sharedViewModel)
@@ -87,9 +122,9 @@ fun SetupNavGraph(
                 navArgument("type") { type = NavType.StringType },
                 navArgument("mediaId") { type = NavType.IntType }
             )
-        ) { backStackEntry ->
-            val mediaId = backStackEntry.arguments?.getInt("mediaId") ?: 0
-            val mediaType = if (backStackEntry.arguments?.getString("type") == MediaType.TV.name) MediaType.TV else MediaType.MOVIE
+        ) { entry ->
+            val mediaId = entry.arguments?.getInt("mediaId") ?: 0
+            val mediaType = if (entry.arguments?.getString("type") == MediaType.TV.name) MediaType.TV else MediaType.MOVIE
             DetailScreen(navController = navController, viewModel = sharedViewModel, mediaId = mediaId, mediaType = mediaType)
         }
         composable(route = Screen.Stats.route) {
@@ -110,4 +145,5 @@ fun SetupNavGraph(
             com.kaan.watchlist.screens.SharedListScreen(navController = navController, viewModel = sharedViewModel, code = code)
         }
     }
+    UpdatePrompt(sharedViewModel, visible = currentRoute == Screen.Home.route || onAuthScreen)
 }

@@ -57,4 +57,17 @@ object DateUtils {
             dateStr
         }
     }
+
+    /** Bölüm satırındaki tarih: bu yılsa "6 Kasım", değilse "20 Ocak 2008". */
+    fun formatEpisodeDate(dateStr: String?): String {
+        if (dateStr.isNullOrBlank()) return ""
+        val thisYear = Calendar.getInstance().get(Calendar.YEAR).toString()
+        if (!dateStr.startsWith(thisYear)) return formatDisplayDate(dateStr)
+        return try {
+            val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateStr) ?: return dateStr
+            SimpleDateFormat("d MMMM", defaultLocale).format(date)
+        } catch (e: Exception) {
+            dateStr
+        }
+    }
 }

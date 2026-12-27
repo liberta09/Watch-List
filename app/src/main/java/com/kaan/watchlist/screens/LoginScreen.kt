@@ -1,73 +1,75 @@
 package com.kaan.watchlist.screens
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.kaan.watchlist.R
 import com.kaan.watchlist.data.repository.AuthRepository
 import com.kaan.watchlist.navigation.Screen
-import com.kaan.watchlist.ui.components.tvFocusable
-import com.kaan.watchlist.ui.theme.BlueAccent
-import com.kaan.watchlist.ui.theme.DarkNavy
-import com.kaan.watchlist.ui.theme.DarkSurface
-import com.kaan.watchlist.ui.theme.LightText
+import com.kaan.watchlist.ui.components.PrimaryButton
+import com.kaan.watchlist.ui.components.RequestTvFocus
+import com.kaan.watchlist.ui.components.TextAction
+import com.kaan.watchlist.ui.components.WlTextField
+import com.kaan.watchlist.ui.theme.ErrorText
+import com.kaan.watchlist.ui.theme.TextPrimary
+import com.kaan.watchlist.ui.theme.TextSecondary
 import com.kaan.watchlist.viewmodel.MediaViewModel
+
+/** Kayıt ekranı, hesap açılınca e-postayı bu anahtarla giriş ekranına bırakır. */
+const val KEY_REGISTERED_EMAIL = "registered_email"
 
 @Composable
 fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
-    var email by remember { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
     var isSendingReset by remember { mutableStateOf(false) }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val dummyFocusRequester = remember { FocusRequester() }
+    val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    val emailFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
+    val forgotFocus = remember { FocusRequester() }
+    val loginFocus = remember { FocusRequester() }
+    val registerFocus = remember { FocusRequester() }
+    RequestTvFocus(emailFocus)
 
     LaunchedEffect(Unit) {
-        dummyFocusRequester.requestFocus()
+        val handle = navController.currentBackStackEntry?.savedStateHandle ?: return@LaunchedEffect
+        handle.remove<String>(KEY_REGISTERED_EMAIL)?.let { registered ->
+            email = registered
+            infoMessage = context.getString(R.string.toast_account_created)
+        }
     }
 
     val onLogin: () -> Unit = onLogin@{
         if (isLoading) return@onLogin
+        keyboard?.hide()
         errorMessage = null
         infoMessage = null
         isLoading = true
@@ -80,6 +82,7 @@ fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
                 viewModel.setLoggedIn(true)
                 navController.navigate(Screen.Home.route) {
                     popUpTo(Screen.Login.route) { inclusive = true }
+                    launchSingleTop = true
                 }
             },
             onError = { message ->
@@ -108,175 +111,70 @@ fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
         )
     }
 
-    val onRegister = {
-        navController.navigate(Screen.Register.route)
-    }
+    AuthLayout(viewModel) {
+        AuthTitle(stringResource(R.string.app_name), stringResource(R.string.login_subtitle))
+        GuestNote(viewModel)
 
-    val onGuestLogin = {
-        AuthRepository.logout()
-        viewModel.setLoggedIn(true)
-        navController.navigate(Screen.Home.route) {
-            popUpTo(Screen.Login.route) { inclusive = true }
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        // Invisible top focus target to prevent auto-focusing on text fields on launch
-        Box(
+        WlTextField(
+            value = email,
+            onValueChange = { email = it; errorMessage = null; infoMessage = null },
+            label = stringResource(R.string.login_email),
+            keyboardType = KeyboardType.Email,
+            imeAction = ImeAction.Next,
+            onImeAction = { passwordFocus.requestFocus(); keyboard?.show() },
+            focusRequester = emailFocus,
+            onDown = passwordFocus
+        )
+        Spacer(Modifier.height(12.dp))
+        WlTextField(
+            value = password,
+            onValueChange = { password = it; errorMessage = null },
+            label = stringResource(R.string.login_password),
+            password = true,
+            imeAction = ImeAction.Done,
+            onImeAction = onLogin,
+            focusRequester = passwordFocus,
+            onUp = emailFocus,
+            onDown = forgotFocus
+        )
+        TextAction(
+            text = stringResource(if (isSendingReset) R.string.login_reset_sending else R.string.login_forgot_password),
+            onClick = onForgotPassword,
+            enabled = !isSendingReset,
+            focusRequester = forgotFocus,
             modifier = Modifier
-                .size(1.dp)
-                .focusRequester(dummyFocusRequester)
-                .focusable()
+                .align(Alignment.End)
+                .focusProperties { up = passwordFocus; down = loginFocus }
         )
 
-        Column(
-            modifier = Modifier.widthIn(max = 440.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        errorMessage?.let {
+            Text(it, color = ErrorText, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(bottom = 10.dp))
+        }
+        infoMessage?.let {
+            Text(it, color = TextPrimary, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(bottom = 10.dp))
+        }
+
+        PrimaryButton(
+            text = stringResource(if (isLoading) R.string.login_button_loading else R.string.login_button),
+            onClick = onLogin,
+            minHeight = 54.dp,
+            focusRequester = loginFocus,
+            modifier = Modifier.fillMaxWidth().focusProperties { up = forgotFocus; down = registerFocus }
+        )
+        Spacer(Modifier.height(8.dp))
+        FlowRow(
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.Center,
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_watchlist_logo),
-                contentDescription = "Watch List Logo",
-                modifier = Modifier.size(90.dp)
+            Text(stringResource(R.string.login_no_account), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+            TextAction(
+                text = stringResource(R.string.login_register_btn),
+                onClick = { navController.navigate(Screen.Register.route) { launchSingleTop = true } },
+                color = TextPrimary,
+                focusRequester = registerFocus,
+                modifier = Modifier.focusProperties { up = loginFocus }
             )
-            
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = stringResource(R.string.app_name),
-                fontSize = 36.sp,
-                fontWeight = FontWeight.Bold,
-                color = BlueAccent
-            )
-            
-            Spacer(modifier = Modifier.height(6.dp))
-            
-            Text(
-                text = stringResource(R.string.login_subtitle),
-                fontSize = 15.sp,
-                color = LightText
-            )
-            
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // 1. E-posta
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it; errorMessage = null; infoMessage = null },
-                label = { Text(stringResource(R.string.login_email)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .tvFocusable(shape = RoundedCornerShape(12.dp)),
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = BlueAccent,
-                    unfocusedBorderColor = Color.Gray,
-                    focusedLabelColor = BlueAccent,
-                    unfocusedLabelColor = Color.Gray,
-                    focusedTextColor = LightText,
-                    unfocusedTextColor = LightText
-                ),
-                shape = RoundedCornerShape(12.dp)
-            )
-            
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 2. Şifre
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it; errorMessage = null },
-                label = { Text(stringResource(R.string.login_password)) },
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .tvFocusable(shape = RoundedCornerShape(12.dp)),
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = BlueAccent,
-                    unfocusedBorderColor = Color.Gray,
-                    focusedLabelColor = BlueAccent,
-                    unfocusedLabelColor = Color.Gray,
-                    focusedTextColor = LightText,
-                    unfocusedTextColor = LightText
-                ),
-                shape = RoundedCornerShape(12.dp)
-            )
-
-            TextButton(
-                onClick = onForgotPassword,
-                enabled = !isSendingReset,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = onForgotPassword)
-            ) {
-                Text(
-                    text = stringResource(if (isSendingReset) R.string.login_reset_sending else R.string.login_forgot_password),
-                    color = BlueAccent,
-                    fontSize = 14.sp
-                )
-            }
-
-            // 3. Hata Mesajı
-            errorMessage?.let { msg ->
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(text = msg, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
-            }
-            infoMessage?.let { msg ->
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(text = msg, color = LightText, fontSize = 14.sp)
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // 4. Giriş Yap
-            Button(
-                onClick = onLogin,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .tvFocusable(shape = RoundedCornerShape(12.dp), onClick = onLogin),
-                colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(text = if (isLoading) stringResource(R.string.login_button_loading) else stringResource(R.string.login_button), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // 5. Kayıt Ol
-            Button(
-                onClick = onRegister,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .tvFocusable(shape = RoundedCornerShape(12.dp), onClick = onRegister),
-                colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(text = stringResource(R.string.login_register_btn), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = BlueAccent)
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // 6. Misafir Modu
-            Button(
-                onClick = onGuestLogin,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .tvFocusable(shape = RoundedCornerShape(12.dp), onClick = onGuestLogin),
-                colors = ButtonDefaults.buttonColors(containerColor = DarkSurface),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text(text = stringResource(R.string.login_guest_btn), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = LightText)
-            }
         }
     }
 }

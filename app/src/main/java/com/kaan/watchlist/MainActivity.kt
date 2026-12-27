@@ -7,30 +7,21 @@ import android.view.MotionEvent
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.rememberNavController
 import com.kaan.watchlist.data.repository.AuthRepository
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.navigation.SetupNavGraph
-import com.kaan.watchlist.ui.components.tvFocusable
-import com.kaan.watchlist.ui.theme.BlueAccent
-import com.kaan.watchlist.ui.theme.DarkSurface
-import com.kaan.watchlist.ui.theme.LightText
+import com.kaan.watchlist.ui.components.DialogButtons
+import com.kaan.watchlist.ui.components.DialogText
+import com.kaan.watchlist.ui.components.WlDialog
 import com.kaan.watchlist.ui.theme.WatchListTheme
 import com.kaan.watchlist.util.PresenceManager
 import com.kaan.watchlist.util.RemoteCommandListener
@@ -87,7 +78,9 @@ class MainActivity : AppCompatActivity() {
             Log.e("Firebase", "Failed to start Firebase session", e)
         }
         
-        enableEdgeToEdge()
+        // Tema hep koyu: durum ve gezinme çubuğu simgeleri açık renkli olmalı.
+        val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             WatchListTheme {
                 val navController = rememberNavController()
@@ -101,6 +94,8 @@ class MainActivity : AppCompatActivity() {
                         onInitialMediaIdHandled = {
                             openMediaId.value = null
                             openMediaType.value = null
+                            // Ekran yeniden kurulunca (dil değişimi) aynı yapım bir daha açılmasın.
+                            intent?.removeExtra("open_media_id")
                         }
                     )
 
@@ -113,43 +108,18 @@ class MainActivity : AppCompatActivity() {
                         }
                         is UpdateHelper.DownloadState.Completed -> {
                             Log.d("UpdateDebug", "Dialog gösterilmeye çalışılıyor")
-                            AlertDialog(
+                            val install = {
+                                UpdateHelper.resetDownloadState()
+                                UpdateHelper.promptInstall(this@MainActivity, state.apkFile)
+                            }
+                            WlDialog(
                                 onDismissRequest = { },
-                                title = {
-                                    Text(
-                                        text = getString(R.string.update_download_completed),
-                                        color = LightText,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 20.sp
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        text = getString(R.string.update_ready_to_install),
-                                        color = LightText.copy(alpha = 0.85f),
-                                        fontSize = 15.sp,
-                                        lineHeight = 22.sp
-                                    )
-                                },
-                                confirmButton = {
-                                    Button(
-                                        onClick = {
-                                            UpdateHelper.resetDownloadState()
-                                            UpdateHelper.promptInstall(this@MainActivity, state.apkFile)
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
-                                            UpdateHelper.resetDownloadState()
-                                            UpdateHelper.promptInstall(this@MainActivity, state.apkFile)
-                                        })
-                                    ) {
-                                        Text(getString(R.string.update_install), color = Color.White, fontWeight = FontWeight.Bold)
-                                    }
-                                },
-                                containerColor = DarkSurface,
-                                shape = RoundedCornerShape(16.dp)
-                            )
+                                title = getString(R.string.update_download_completed),
+                                dismissable = false,
+                                buttons = { DialogButtons(getString(R.string.update_install), onConfirm = install) }
+                            ) {
+                                DialogText(getString(R.string.update_ready_to_install))
+                            }
 
                             // Automatically trigger the prompt after showing the dialog
                             LaunchedEffect(state) {
