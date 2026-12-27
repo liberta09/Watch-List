@@ -5,8 +5,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.kaan.watchlist.data.repository.AccountState
 import com.kaan.watchlist.data.repository.AuthRepository
+import com.kaan.watchlist.data.repository.BackupError
+import com.kaan.watchlist.data.repository.BackupReadResult
+import com.kaan.watchlist.data.repository.BackupRules
+import com.kaan.watchlist.data.repository.BackupSummary
 import com.kaan.watchlist.data.repository.DeletionResult
 import com.kaan.watchlist.data.repository.MediaRepository
+import com.kaan.watchlist.data.repository.OwnerData
 import com.kaan.watchlist.data.api.TvSeasonResponseDto
 import com.kaan.watchlist.data.api.WatchProviderCountryDto
 import com.kaan.watchlist.domain.model.Announcement
@@ -21,6 +26,7 @@ import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.R
+import com.kaan.watchlist.util.BackupFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +44,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 import com.kaan.watchlist.data.repository.UpdateRepository
@@ -221,6 +228,47 @@ class MediaViewModel(
             _loginNotice.value = if (state == AccountState.DELETED) R.string.login_account_gone else R.string.login_session_ended
             AuthRepository.logout()
         }
+    }
+
+    // --- Yedek ---
+    private val _restore = MutableStateFlow<RestorePreview?>(null)
+    /** Okunmuş ve onay bekleyen yedek. */
+    val restore: StateFlow<RestorePreview?> = _restore.asStateFlow()
+
+    val hasBackupContent: Boolean get() = !repository.currentData().isEmpty
+
+    fun writeBackup(uri: android.net.Uri, onResult: (Boolean) -> Unit) {
+        val data = repository.currentData()
+        viewModelScope.launch {
+            onResult(withContext(Dispatchers.IO) { BackupFiles.write(repository.context, uri, BackupRules.write(data, java.util.Date())) })
+        }
+    }
+
+    fun readBackup(uri: android.net.Uri, onError: (BackupError) -> Unit) {
+        val session = repository.ownerSession.value
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { BackupFiles.read(repository.context, uri) }
+            if (session != repository.ownerSession.value) return@launch
+            when (result) {
+                is BackupReadResult.Failed -> onError(result.error)
+                is BackupReadResult.Ok -> {
+                    val current = repository.currentData()
+                    val summary = withContext(Dispatchers.Default) { BackupRules.summary(current, result.data) }
+                    _restore.value = RestorePreview(result.data, summary, result.skipped)
+                }
+            }
+        }
+    }
+
+    /** Onaylanan yedeği ekler ve listeye yeni giren yapım sayısını döndürür. */
+    fun confirmRestore(): Int {
+        val preview = _restore.value ?: return 0
+        _restore.value = null
+        return repository.restoreBackup(preview.data)
+    }
+
+    fun dismissRestore() {
+        _restore.value = null
     }
 
     val guestMergePrompt = repository.guestMergePrompt
@@ -418,6 +466,7 @@ class MediaViewModel(
         _recommendations.value = emptyList()
         _nextEpisodes.value = emptyMap()
         _message.value = null
+        _restore.value = null
         _searchResults.value = emptyList()
         clearRecentSearches()
         _isSearching.value = false
@@ -853,6 +902,8 @@ class MediaViewModel(
 }
 
 private val deletionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+data class RestorePreview(val data: OwnerData, val summary: BackupSummary, val skipped: Int)
 
 sealed class DeletionState {
     object Idle : DeletionState()

@@ -621,4 +621,41 @@
         <item quantity="one">Wait %1$d second before sending again.</item>
         <item quantity="other">Wait %1$d seconds before sending again.</item>
     </plurals>
+    <string name="backup_create">Back up</string>
+    <string name="backup_create_desc">Your list, ratings, episodes and notes are saved to a file</string>
+    <string name="backup_restore">Restore from backup</string>
+    <string name="backup_restore_desc">Records in the backup are added to your list, nothing is deleted</string>
+    <string name="backup_saved">Backup saved.</string>
+    <string name="backup_save_failed">The backup could not be saved. Choose another location and try again.</string>
+    <string name="backup_nothing">Your list is empty, there is nothing to back up.</string>
+    <string name="backup_no_picker">Files cannot be selected on this device.</string>
+    <string name="backup_restored">The backup was added to your list.</string>
+    <plurals name="backup_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <plurals name="backup_favorites">
+        <item quantity="one">%1$d favorite</item>
+        <item quantity="other">%1$d favorites</item>
+    </plurals>
+    <plurals name="backup_notes">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <plurals name="backup_missing">
+        <item quantity="one">%1$d is not in your list.</item>
+        <item quantity="other">%1$d are not in your list.</item>
+    </plurals>
+    <string name="backup_keep">Your current records, ratings and notes are kept; what is missing is added.</string>
+    <string name="backup_all_known">Everything in this backup is already in your list.</string>
+    <plurals name="backup_skipped">
+        <item quantity="one">%1$d record could not be read and will be skipped.</item>
+        <item quantity="other">%1$d records could not be read and will be skipped.</item>
+    </plurals>
+    <string name="backup_err_empty">This file is empty. Your list was not changed.</string>
+    <string name="backup_err_large">This file is too large (20 MB at most). Your list was not changed.</string>
+    <string name="backup_err_corrupt">This backup is damaged or incomplete. Your list was not changed.</string>
+    <string name="backup_err_foreign">This file is not a Watch List backup. Your list was not changed.</string>
+    <string name="backup_err_newer">This backup was made with a newer version. Update the app and try again.</string>
+    <string name="backup_err_unreadable">The file could not be read. Your list was not changed.</string>
 </resources>

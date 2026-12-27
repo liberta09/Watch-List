@@ -22,6 +22,17 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="tg" />
         </intent>
+        <!-- Yedek alma ve geri yükleme satırları yalnızca dosya penceresi olan cihazda görünür. -->
+        <intent>
+            <action android:name="android.intent.action.CREATE_DOCUMENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="application/json" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="*/*" />
+        </intent>
         <package android:name="org.telegram.messenger" />
         <provider android:authorities="com.kaan.play.watched" />
         <!-- Play'e salt okunur izlenecekler: çağıranın imzası doğrulanır (WatchListItemsProvider). -->

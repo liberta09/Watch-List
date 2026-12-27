@@ -1,6 +1,7 @@
 package com.kaan.watchlist.screens.tabs.settings
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +24,7 @@ import com.kaan.watchlist.data.repository.PasswordResult
 import com.kaan.watchlist.ui.components.DialogButtons
 import com.kaan.watchlist.ui.components.DialogText
 import com.kaan.watchlist.ui.components.RequestTvFocus
+import com.kaan.watchlist.ui.components.SecondaryButton
 import com.kaan.watchlist.ui.components.WlDialog
 import com.kaan.watchlist.ui.components.WlTextField
 import com.kaan.watchlist.ui.theme.DangerText
@@ -32,7 +34,7 @@ import com.kaan.watchlist.viewmodel.MediaViewModel
 
 /** Hesap silme penceresi. Silme sürerken kapanmaz; bitince giriş ekranına geçildiği için kendiliğinden gider. */
 @Composable
-internal fun DeleteAccountDialog(viewModel: MediaViewModel, state: DeletionState, onDismiss: () -> Unit) {
+internal fun DeleteAccountDialog(viewModel: MediaViewModel, state: DeletionState, onBackup: (() -> Unit)?, backupResult: String?, onDismiss: () -> Unit) {
     // Şifre bilerek kaydedilmez: ekran yeniden kurulursa baştan yazılır.
     var password by remember { mutableStateOf("") }
     val running = state is DeletionState.Running
@@ -48,7 +50,7 @@ internal fun DeleteAccountDialog(viewModel: MediaViewModel, state: DeletionState
             DialogButtons(
                 confirmText = stringResource(if (running) R.string.delete_account_running else R.string.delete_account),
                 onConfirm = delete,
-                dismissText = stringResource(R.string.settings_logout_stay),
+                dismissText = stringResource(R.string.general_cancel),
                 onDismiss = { if (!running) onDismiss() },
                 confirmEnabled = password.isNotEmpty() && !running
             )
@@ -57,6 +59,14 @@ internal fun DeleteAccountDialog(viewModel: MediaViewModel, state: DeletionState
         DialogText(stringResource(R.string.delete_account_what))
         Spacer(Modifier.height(10.dp))
         Text(stringResource(R.string.delete_account_irreversible), style = MaterialTheme.typography.titleMedium, color = DangerText)
+        if (onBackup != null) {
+            Spacer(Modifier.height(14.dp))
+            SecondaryButton(stringResource(R.string.backup_create), { if (!running) onBackup() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_wl_document)
+            if (backupResult != null) {
+                Spacer(Modifier.height(8.dp))
+                DialogText(backupResult)
+            }
+        }
         Spacer(Modifier.height(16.dp))
         WlTextField(
             value = password,

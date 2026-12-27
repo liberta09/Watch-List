@@ -552,6 +552,20 @@ class MediaRepository(val context: Context) {
         ImportStats(updatedCount, addedCount)
     }
 
+    fun currentData(): OwnerData = OwnerData(_myList.value, _favorites.value, _notes.value)
+
+    /** Yedeği şimdiki listeye ekler; hiçbir kayıt silinmez. Eklenen yapım sayısını döndürür. */
+    fun restoreBackup(backup: OwnerData): Int {
+        val before = currentData()
+        val merged = BackupRules.merge(before, backup)
+        _myList.value = merged.myList
+        _favorites.value = merged.favorites
+        _notes.value = merged.notes
+        saveLocalData()
+        updateFirebase()
+        return merged.myList.size - before.myList.size
+    }
+
     /** Kullanıcının [saveLocalData] ile kuyruğa giren değişikliklerini buluta gönderir. */
     private fun updateFirebase() {
         val uid = auth.currentUser?.takeIf { !it.isAnonymous }?.uid
