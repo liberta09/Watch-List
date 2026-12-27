@@ -3,18 +3,23 @@ package com.kaan.watchlist.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.style.TextAlign
+import com.kaan.watchlist.ui.components.RequestTvFocus
+import com.kaan.watchlist.ui.components.RoundIconButton
+import com.kaan.watchlist.ui.components.SecondaryButton
+import com.kaan.watchlist.ui.theme.OverlayButton
+import com.kaan.watchlist.ui.theme.OverlayRound
+import com.kaan.watchlist.ui.theme.TextPrimary
+import com.kaan.watchlist.ui.theme.VideoBackground
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,17 +28,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.kaan.watchlist.R
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
-import com.kaan.watchlist.ui.components.tvFocusable
-import com.kaan.watchlist.ui.theme.BlueAccent
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
@@ -46,11 +47,14 @@ fun TrailerScreen(navController: NavController, trailerKey: String) {
     val lifecycleOwner = LocalLifecycleOwner.current
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    val openInYouTube = {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$trailerKey")))
+    val backFocus = remember { FocusRequester() }
+    RequestTvFocus(backFocus)
+
+    val openInYouTube: () -> Unit = {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$trailerKey"))) }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(VideoBackground)) {
         AndroidView(
             factory = { ctx ->
                 YouTubePlayerView(ctx).apply {
@@ -77,33 +81,20 @@ fun TrailerScreen(navController: NavController, trailerKey: String) {
         errorText?.let {
             Text(
                 text = it,
-                color = Color.White,
-                fontSize = 16.sp,
-                modifier = Modifier.align(Alignment.Center).padding(24.dp)
+                color = TextPrimary,
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center).padding(32.dp)
             )
         }
 
-        IconButton(
-            onClick = { navController.popBackStack() },
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(12.dp)
-                .tvFocusable(shape = CircleShape, onClick = { navController.popBackStack() })
+        Row(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(start = 14.dp, end = 14.dp, top = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.general_cancel), tint = Color.White)
-        }
-
-        Button(
-            onClick = openInYouTube,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(12.dp)
-                .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = openInYouTube),
-            colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-            shape = RoundedCornerShape(8.dp)
-        ) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
-            Text(stringResource(R.string.trailer_open_youtube), color = Color.White, fontSize = 13.sp)
+            RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.general_back), { navController.popBackStack() }, background = OverlayRound, focusRequester = backFocus)
+            SecondaryButton(stringResource(R.string.trailer_open_youtube), openInYouTube, icon = R.drawable.ic_wl_play, minHeight = 44.dp, background = OverlayButton)
         }
     }
 }

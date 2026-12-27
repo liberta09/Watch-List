@@ -1,1104 +1,780 @@
 package com.kaan.watchlist.screens
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusGroup
+import com.kaan.watchlist.ui.components.leaveWithDpad
+import com.kaan.watchlist.ui.components.rememberIsTv
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
-import com.kaan.watchlist.R
-import com.kaan.watchlist.util.PlayLink
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.border
-import androidx.compose.material.icons.filled.CheckCircle
 import coil.compose.AsyncImage
-import kotlinx.coroutines.delay
-import com.kaan.watchlist.navigation.Screen
-import com.kaan.watchlist.domain.model.MediaItem
-import com.kaan.watchlist.domain.model.MediaType
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import com.kaan.watchlist.ui.components.MediaCard
-import com.kaan.watchlist.ui.components.tvFocusable
-import com.kaan.watchlist.ui.theme.BlueAccent
-import com.kaan.watchlist.ui.theme.DarkNavy
-import com.kaan.watchlist.ui.theme.DarkSurface
-import com.kaan.watchlist.ui.theme.LightText
-import com.kaan.watchlist.viewmodel.MediaViewModel
-import java.util.Locale
-
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.LinearProgressIndicator
+import com.kaan.watchlist.R
+import com.kaan.watchlist.data.api.EpisodeDto
+import com.kaan.watchlist.data.api.TvSeasonResponseDto
 import com.kaan.watchlist.data.api.WatchProviderCountryDto
 import com.kaan.watchlist.data.api.WatchProviderItemDto
-import com.kaan.watchlist.data.api.TvSeasonResponseDto
-import android.content.Intent
-import android.net.Uri
+import com.kaan.watchlist.domain.model.MediaItem
+import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.NextEpisode
+import com.kaan.watchlist.domain.model.NextEpisodeRules
+import com.kaan.watchlist.navigation.Screen
+import com.kaan.watchlist.ui.components.scrollWithDpad
+import com.kaan.watchlist.ui.components.scrolledPastTop
+import com.kaan.watchlist.ui.components.StatusBarShade
+import com.kaan.watchlist.ui.components.CheckMark
+import com.kaan.watchlist.ui.components.DialogText
+import com.kaan.watchlist.ui.components.MediaCard
+import com.kaan.watchlist.ui.components.MessageBar
+import com.kaan.watchlist.ui.components.MessagePane
+import com.kaan.watchlist.ui.components.OptionRow
+import com.kaan.watchlist.ui.components.PrimaryButton
+import com.kaan.watchlist.ui.components.ProgressLine
+import com.kaan.watchlist.ui.components.RequestTvFocus
+import com.kaan.watchlist.ui.components.RoundIconButton
+import com.kaan.watchlist.ui.components.SecondaryButton
+import com.kaan.watchlist.ui.components.SectionTitle
+import com.kaan.watchlist.ui.components.SkeletonBox
+import com.kaan.watchlist.ui.components.TextAction
+import com.kaan.watchlist.ui.components.WlDialog
+import com.kaan.watchlist.ui.components.WlIcon
+import com.kaan.watchlist.ui.components.WlSheet
+import com.kaan.watchlist.ui.components.WlTextField
+import com.kaan.watchlist.ui.components.heroScrim
+import com.kaan.watchlist.ui.components.skeletonColor
+import com.kaan.watchlist.ui.components.tvFocusable
+import com.kaan.watchlist.ui.theme.AccentText
+import com.kaan.watchlist.ui.theme.AppBackground
+import com.kaan.watchlist.ui.theme.ErrorText
+import com.kaan.watchlist.ui.theme.Hairline
+import com.kaan.watchlist.ui.theme.OnButtonLight
+import com.kaan.watchlist.ui.theme.OverlayRound
+import com.kaan.watchlist.ui.theme.ScreenPadding
+import com.kaan.watchlist.ui.theme.SelectedSurface
+import com.kaan.watchlist.ui.theme.Shapes
+import com.kaan.watchlist.ui.theme.TextMuted
+import com.kaan.watchlist.ui.theme.TextPrimary
+import com.kaan.watchlist.ui.theme.TextSecondary
+import com.kaan.watchlist.ui.theme.WarmAccent
+import com.kaan.watchlist.util.DateUtils
+import com.kaan.watchlist.util.PlayLink
+import com.kaan.watchlist.util.UiText
+import com.kaan.watchlist.viewmodel.MediaViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val NOTE_LIMIT = 500
+private val ContentWidth = 800.dp
+
 @Composable
-fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaId: Int) {
+fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaId: Int, mediaType: MediaType) {
     val selectedMedia by viewModel.selectedMedia.collectAsState()
-    val isLoading by viewModel.isLoadingDetails.collectAsState()
     val detailNotFound by viewModel.detailNotFound.collectAsState()
+    val isLoading by viewModel.isLoadingDetails.collectAsState()
     val myList by viewModel.myList.collectAsState()
     val favorites by viewModel.favorites.collectAsState()
+    val message by viewModel.message.collectAsState()
+    val listState = rememberLazyListState()
+    val back: () -> Unit = { navController.popBackStack() }
+    val isTv = rememberIsTv()
+    val contentFocus = remember { FocusRequester() }
+    val undoFocus = remember { FocusRequester() }
+    var undoFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mediaId, mediaType) {
+        viewModel.loadMediaDetails(mediaId, mediaType)
+    }
+
+    Box(Modifier.fillMaxSize().background(AppBackground)) {
+        val rawMedia = selectedMedia?.takeIf { it.id == mediaId && it.type == mediaType }
+        when {
+            rawMedia != null -> Box(
+                Modifier
+                    .onPreviewKeyEvent { event ->
+                        // TV: "Geri al" görünürken ilk aşağı tuşu ona gider.
+                        if (isTv && message?.onUndo != null && event.key == Key.DirectionDown) {
+                            if (event.type == KeyEventType.KeyDown) runCatching { undoFocus.requestFocus() }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .focusRequester(contentFocus)
+                    .focusRestorer()
+                    .focusGroup()
+            ) {
+                DetailContent(viewModel.withUserState(rawMedia, myList, favorites), viewModel, navController, listState)
+            }
+            detailNotFound && !isLoading -> MessagePane(
+                text = stringResource(R.string.detail_load_failed),
+                title = stringResource(R.string.error_title),
+                actionText = stringResource(R.string.general_retry),
+                onAction = { viewModel.loadMediaDetails(mediaId, mediaType) }
+            )
+            else -> DetailSkeleton()
+        }
+        val scrolled by remember { derivedStateOf { listState.scrolledPastTop() } }
+        StatusBarShade(scrolled)
+        RoundIconButton(
+            icon = R.drawable.ic_wl_back,
+            description = stringResource(R.string.general_back),
+            onClick = back,
+            background = OverlayRound,
+            modifier = Modifier.statusBarsPadding().padding(start = 14.dp, top = 6.dp)
+        )
+        MessageBar(
+            message = message,
+            onUndo = { if (isTv) runCatching { contentFocus.requestFocus() }; viewModel.undoMessage(it) },
+            onTimeout = { if (undoFocused) runCatching { contentFocus.requestFocus() }; viewModel.dismissMessage(it) },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 20.dp)
+                .onFocusChanged { undoFocused = it.hasFocus }
+                .leaveWithDpad(isTv) { runCatching { contentFocus.requestFocus() } },
+            undoFocus = undoFocus
+        )
+    }
+}
+
+@Composable
+private fun DetailContent(
+    media: MediaItem,
+    viewModel: MediaViewModel,
+    navController: NavController,
+    listState: androidx.compose.foundation.lazy.LazyListState
+) {
+    val context = LocalContext.current
     val notes by viewModel.notes.collectAsState()
     val watchProviders by viewModel.watchProviders.collectAsState()
     val seasonDetails by viewModel.currentSeasonDetails.collectAsState()
     val currentSeasonKey by viewModel.currentSeasonKey.collectAsState()
-
-    LaunchedEffect(mediaId) {
-        viewModel.loadMediaDetails(mediaId)
-    }
-
-    if (detailNotFound) {
-        LaunchedEffect(Unit) {
-            navController.popBackStack()
-        }
-        return
-    }
-
-    val rawMedia = selectedMedia
-    if (rawMedia == null || rawMedia.id != mediaId) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(color = BlueAccent)
-        }
-        return
-    }
-
-    val media = viewModel.withUserState(rawMedia, myList, favorites)
-
+    val seasonError by viewModel.seasonError.collectAsState()
+    val recommendations by viewModel.recommendations.collectAsState()
+    val myList by viewModel.myList.collectAsState()
+    val favorites by viewModel.favorites.collectAsState()
     val currentNote = notes[media.id]
-    var isEditingNote by remember { mutableStateOf(false) }
-    var noteText by remember { mutableStateOf(currentNote ?: "") }
-    var showSuccessOverlay by remember { mutableStateOf(false) }
-    var showAddToListDialog by remember { mutableStateOf(false) }
-    
-    val initialFocusRequester = remember { FocusRequester() }
-    val context = androidx.compose.ui.platform.LocalContext.current
 
-    LaunchedEffect(showSuccessOverlay) {
-        if (showSuccessOverlay) {
-            delay(1500)
-            showSuccessOverlay = false
+    var showAddDialog by remember { mutableStateOf(false) }
+    var showRating by remember { mutableStateOf(false) }
+    var showNote by remember { mutableStateOf(false) }
+    var showSeasons by remember { mutableStateOf(false) }
+    // 0: kullanıcı seçmedi, sıradaki bölümün sezonu gösterilir.
+    var pickedSeason by rememberSaveable(media.id, media.type) { mutableStateOf(0) }
+    var next by remember(media.id, media.type) { mutableStateOf<NextEpisode?>(null) }
+    var nextReady by remember(media.id, media.type) { mutableStateOf(media.type == MediaType.MOVIE) }
+
+    LaunchedEffect(media.id, media.type, media.watchedEpisodes, media.totalSeasons) {
+        if (media.type == MediaType.TV) {
+            next = viewModel.findNextEpisode(media)
+            nextReady = true
         }
     }
 
-    LaunchedEffect(currentNote) {
-        if (!isEditingNote) {
-            noteText = currentNote ?: ""
+    val lastWatchedSeason = NextEpisodeRules.lastWatched(media.watchedEpisodes)?.first
+    val season = if (pickedSeason > 0) pickedSeason else next?.season ?: lastWatchedSeason ?: 1
+    if (media.type == MediaType.TV) {
+        LaunchedEffect(media.id, season, nextReady) {
+            if (nextReady) viewModel.loadTvSeasonDetails(media.id, season)
         }
     }
 
-    LaunchedEffect(Unit) {
-        try {
-            initialFocusRequester.requestFocus()
-        } catch (e: Exception) {
-            // Ignore if requestFocus fails
+    val playFocus = remember { FocusRequester() }
+    RequestTvFocus(playFocus, media.id to media.type)
+
+    val addedText = stringResource(R.string.msg_added_to_list, media.title)
+
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().scrollWithDpad(listState), contentPadding = PaddingValues(bottom = 60.dp)) {
+        item(key = "head") {
+            DetailHead(media, onRate = { showRating = true })
         }
-    }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("") },
-                navigationIcon = {
-                    IconButton(
-                        onClick = { navController.popBackStack() },
-                        modifier = Modifier
-                            .background(Color.Black.copy(alpha = 0.5f), CircleShape)
-                            .tvFocusable(shape = CircleShape, onClick = { navController.popBackStack() })
-                    ) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.general_back), tint = LightText)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    navigationIconContentColor = LightText
-                )
-            )
-        }
-    ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(top = innerPadding.calculateTopPadding(), bottom = innerPadding.calculateBottomPadding())
-                    .verticalScroll(rememberScrollState())
-            ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 120.dp, max = 150.dp)
-            ) {
-                AsyncImage(
-                    model = media.backdropUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background),
-                                startY = 20f
-                            )
-                        )
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 800.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    AsyncImage(
-                        model = media.posterUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .width(90.dp)
-                            .aspectRatio(2f / 3f)
-                            .clip(RoundedCornerShape(8.dp))
-                    )
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Column {
-                        Text(
-                            text = media.title,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = LightText
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = media.year,
-                                fontSize = 15.sp,
-                                color = LightText.copy(alpha = 0.7f)
-                            )
-                            if (media.runtime != null && media.runtime > 0) {
-                                Text(
-                                    text = stringResource(R.string.detail_runtime_mins, media.runtime.toString()),
-                                    fontSize = 15.sp,
-                                    color = LightText.copy(alpha = 0.7f)
-                                )
-                            }
-                            if (media.voteAverage != null && media.voteAverage > 0) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(Icons.Default.Star, contentDescription = stringResource(R.string.detail_rating_desc), tint = Color(0xFFFFD700), modifier = Modifier.size(14.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = String.format(Locale.US, "%.1f", media.voteAverage),
-                                    fontSize = 15.sp,
-                                    color = LightText.copy(alpha = 0.9f),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                        if (media.genres.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = media.genres.take(3).joinToString(", "),
-                                fontSize = 13.sp,
-                                color = LightText.copy(alpha = 0.6f)
-                            )
-                        }
-                        
-                        // Upcoming Info
-                        if (media.type == MediaType.TV) {
-                            if (!media.nextEpisodeAirDate.isNullOrBlank()) {
-                                val s = media.nextEpisodeSeason ?: 1
-                                val e = media.nextEpisodeNumber ?: 1
-                                val date = com.kaan.watchlist.util.DateUtils.formatDisplayDate(media.nextEpisodeAirDate)
-                                val text = if (e == 1) {
-                                    stringResource(R.string.detail_new_season_starts, s.toString(), date)
-                                } else {
-                                    stringResource(R.string.detail_next_episode, s.toString(), e.toString(), date)
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(text = text, fontSize = 13.sp, color = BlueAccent, fontWeight = FontWeight.Medium)
-                            } else {
-                                val statusText = when (media.showStatus) {
-                                    "Ended" -> stringResource(R.string.detail_status_ended)
-                                    "Canceled" -> stringResource(R.string.detail_status_canceled)
-                                    "Returning Series" -> stringResource(R.string.detail_waiting_new_season)
-                                    else -> null
-                                }
-                                if (statusText != null) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(text = statusText, fontSize = 13.sp, color = LightText.copy(alpha = 0.6f))
-                                }
-                            }
-                        } else if (media.type == MediaType.MOVIE) {
-                            val daysUntil = com.kaan.watchlist.util.DateUtils.getDaysUntil(media.releaseDate)
-                            if (daysUntil != null && daysUntil >= 0) {
-                                val date = com.kaan.watchlist.util.DateUtils.formatDisplayDate(media.releaseDate)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(text = stringResource(R.string.detail_release_date, date), fontSize = 13.sp, color = BlueAccent, fontWeight = FontWeight.Medium)
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Action Buttons
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val onToggleList = {
-                        val wasInList = media.isInList
-                        if (!wasInList) {
-                            showAddToListDialog = true
-                        } else {
-                            viewModel.toggleList(media)
-                        }
-                    }
-
-                    Button(
-                        onClick = onToggleList,
-                        modifier = Modifier
-                            .weight(1f)
-                            .tvFocusable(
-                                shape = RoundedCornerShape(8.dp),
-                                focusRequester = initialFocusRequester,
-                                onClick = onToggleList
-                            ),
-                        colors = ButtonDefaults.buttonColors(containerColor = if (media.isInList) DarkNavy else BlueAccent),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (media.isInList) Icons.Default.Check else Icons.Default.Add,
-                            contentDescription = null
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (media.isInList) stringResource(R.string.detail_added_to_list) else stringResource(R.string.detail_add_to_list))
-                    }
-
-                    Button(
-                        onClick = { viewModel.toggleFavorite(media) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = { viewModel.toggleFavorite(media) }),
-                        colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (media.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            contentDescription = null,
-                            tint = if (media.isFavorite) Color.Red else LightText
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (media.isFavorite) stringResource(R.string.detail_in_favorites) else stringResource(R.string.detail_add_to_favorite))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-                
-                val playUrl = PlayLink.build(media.type, media.id)
+        item(key = "actions") {
+            Centered {
+                // Bağlantı koşulu eskisiyle aynı; dizide emin olunan sıradaki bölüm varsa o açılır.
+                val playUrl = next?.let { PlayLink.build(media.type, media.id, it.season, it.episode) } ?: PlayLink.build(media.type, media.id)
                 if (playUrl != null) {
-                    val onPlayClick = {
-                        PlayLink.open(context, playUrl)
-                    }
-
-                    Button(
-                        onClick = onPlayClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = onPlayClick),
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.detail_watch_on_play),
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
-
-                if (media.videoKey != null) {
-                    val onWatchTrailer = {
-                        navController.navigate(Screen.Trailer.createRoute(media.videoKey))
-                    }
-
-                    Button(
-                        onClick = onWatchTrailer,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = onWatchTrailer),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914)),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(stringResource(R.string.detail_watch_trailer), color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
-
-                // User Rating Section
-                UserRatingSection(
-                    currentRating = media.userRating,
-                    onRatingSelected = { rating ->
-                        viewModel.setUserRating(media, rating)
-                    }
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Personal Note Section
-                Text(
-                    text = stringResource(R.string.detail_personal_note),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = LightText
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-
-                if (isEditingNote) {
-                    OutlinedTextField(
-                        value = noteText,
-                        onValueChange = { if (it.length <= 500) noteText = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(130.dp)
-                            .tvFocusable(shape = RoundedCornerShape(8.dp)),
-                        placeholder = { Text(stringResource(R.string.detail_note_placeholder)) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = BlueAccent,
-                            unfocusedBorderColor = Color.Gray,
-                            focusedTextColor = LightText,
-                            unfocusedTextColor = LightText
-                        ),
-                        supportingText = {
-                            Text(
-                                text = "${noteText.length}/500",
-                                color = if (noteText.length == 500) Color.Red else Color.Gray,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.End
-                            )
-                        }
+                    PrimaryButton(
+                        text = next?.let { stringResource(R.string.detail_watch_on_play_episode, it.season, it.episode) }
+                            ?: stringResource(R.string.detail_watch_on_play),
+                        onClick = { PlayLink.open(context, playUrl) },
+                        icon = R.drawable.ic_wl_play,
+                        minHeight = 52.dp,
+                        focusRequester = playFocus,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(
-                            onClick = {
-                                isEditingNote = false
-                                noteText = currentNote ?: ""
-                            },
-                            modifier = Modifier.tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
-                                isEditingNote = false
-                                noteText = currentNote ?: ""
-                            })
-                        ) {
-                            Text(stringResource(R.string.general_cancel), color = Color.Gray)
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = {
-                                if (noteText.isNotBlank()) {
-                                    if (!media.isInList && !media.isFavorite) {
-                                        viewModel.addToList(media, watched = false)
-                                    }
-                                    viewModel.saveNote(media.id, noteText)
-                                    isEditingNote = false
-                                }
-                            },
-                            enabled = noteText.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                            modifier = Modifier.tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
-                                if (noteText.isNotBlank()) {
-                                    if (!media.isInList && !media.isFavorite) {
-                                        viewModel.addToList(media, watched = false)
-                                    }
-                                    viewModel.saveNote(media.id, noteText)
-                                    isEditingNote = false
-                                }
-                            })
-                        ) {
-                            Text(stringResource(R.string.general_save))
+                    Spacer(Modifier.height(12.dp))
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    ActionIcon(
+                        icon = if (media.isInList) R.drawable.ic_wl_bookmark_fill else R.drawable.ic_wl_plus,
+                        text = stringResource(if (media.isInList) R.string.detail_in_list else R.string.detail_add),
+                        active = media.isInList,
+                        modifier = Modifier.weight(1f)
+                    ) { if (media.isInList) viewModel.toggleList(media) else showAddDialog = true }
+                    ActionIcon(
+                        icon = if (media.isFavorite) R.drawable.ic_wl_heart_fill else R.drawable.ic_wl_heart,
+                        text = stringResource(R.string.detail_favorite),
+                        active = media.isFavorite,
+                        modifier = Modifier.weight(1f)
+                    ) { viewModel.toggleFavorite(media) }
+                    media.videoKey?.let { key ->
+                        ActionIcon(R.drawable.ic_wl_trailer, stringResource(R.string.detail_trailer), false, Modifier.weight(1f)) {
+                            navController.navigate(Screen.Trailer.createRoute(key))
                         }
                     }
-                } else {
-                    if (currentNote != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(DarkSurface, RoundedCornerShape(8.dp))
-                                .padding(12.dp)
-                        ) {
-                            Text(text = currentNote, color = LightText, fontSize = 14.sp)
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(
-                                onClick = { viewModel.removeNote(media.id) },
-                                modifier = Modifier.tvFocusable(shape = RoundedCornerShape(8.dp), onClick = { viewModel.removeNote(media.id) })
-                            ) {
-                                Text(stringResource(R.string.detail_delete_note), color = Color.Red.copy(alpha = 0.8f))
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Button(
-                                onClick = {
-                                    noteText = currentNote
-                                    isEditingNote = true
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                                modifier = Modifier.tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
-                                    noteText = currentNote
-                                    isEditingNote = true
-                                })
-                            ) {
-                                Text(stringResource(R.string.detail_edit_note), color = LightText)
-                            }
-                        }
-                    } else {
-                        Button(
-                            onClick = { isEditingNote = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = { isEditingNote = true })
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.detail_add_note), color = LightText)
-                        }
-                    }
+                    ActionIcon(
+                        icon = if (currentNote != null) R.drawable.ic_wl_pencil_fill else R.drawable.ic_wl_pencil,
+                        text = stringResource(R.string.detail_note),
+                        active = currentNote != null,
+                        modifier = Modifier.weight(1f)
+                    ) { showNote = true }
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // TV Show Episodes
-                if (media.type == MediaType.TV) {
-                    TvEpisodesSection(
-                        media = media,
-                        seasonDetails = seasonDetails,
-                        currentSeasonKey = currentSeasonKey,
-                        onSelectSeason = { season ->
-                            viewModel.loadTvSeasonDetails(media.id, season)
-                        },
-                        onToggleEpisode = { s, ep, watched ->
-                            viewModel.setEpisodeWatched(media, s, ep, watched)
-                        },
-                        onToggleSeason = { s, count, watched ->
-                            viewModel.setSeasonWatched(media, s, count, watched)
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
-
-                // Watch Providers
-                WatchProvidersSection(providers = watchProviders)
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Description Section
-                Text(
-                    text = stringResource(R.string.detail_description),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = LightText
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = if (media.overview.isNotBlank()) media.overview else stringResource(R.string.detail_no_overview),
-                    fontSize = 14.sp,
-                    color = LightText.copy(alpha = 0.8f),
-                    lineHeight = 20.sp
-                )
-                
-                if (!media.director.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.director),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = LightText
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = media.director,
-                        fontSize = 14.sp,
-                        color = LightText.copy(alpha = 0.8f)
-                    )
-                }
-
-                if (media.cast.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.cast),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = LightText
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = media.cast.joinToString(", "),
-                        fontSize = 14.sp,
-                        color = LightText.copy(alpha = 0.8f),
-                        lineHeight = 20.sp
-                    )
-                }
-
-                // Recommendations (AŞAMA 7)
-                val recommendations by viewModel.recommendations.collectAsState()
-                if (recommendations.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.detail_similar),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = LightText
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(recommendations) { rec ->
-                            val userMedia = viewModel.withUserState(rec, myList, favorites)
-                            MediaCard(
-                                media = userMedia,
-                                onClick = { navController.navigate(Screen.Detail.createRoute(userMedia.id)) },
-                                onToggleList = {
-                                    if (!it.isInList) {
-                                        viewModel.addToList(it, watched = false)
-                                    } else {
-                                        viewModel.toggleList(it)
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(48.dp))
+                Spacer(Modifier.height(16.dp))
+                Overview(media)
+                Spacer(Modifier.height(28.dp))
             }
-            
-            AnimatedVisibility(
-                visible = showSuccessOverlay,
-                enter = fadeIn(tween(300)) + scaleIn(initialScale = 0.8f, animationSpec = tween(300)),
-                exit = fadeOut(tween(300)) + scaleOut(targetScale = 0.8f, animationSpec = tween(300))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .widthIn(min = 260.dp, max = 340.dp)
-                        .background(DarkSurface, RoundedCornerShape(16.dp))
-                        .border(2.dp, BlueAccent.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Success",
-                            tint = BlueAccent,
-                            modifier = Modifier.size(72.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(R.string.detail_added_to_list),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = LightText,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = if (media.type == MediaType.MOVIE) stringResource(R.string.detail_movie_added) else stringResource(R.string.detail_tv_added),
-                            fontSize = 16.sp,
-                            color = LightText.copy(alpha = 0.8f),
-                            textAlign = TextAlign.Center
+        }
+
+        if (media.type == MediaType.TV) {
+            val loaded = seasonDetails.takeIf { currentSeasonKey == "${media.id}_$season" }
+            episodeItems(
+                media = media,
+                season = season,
+                details = loaded,
+                failed = seasonError && nextReady,
+                onRetry = { viewModel.loadTvSeasonDetails(media.id, season) },
+                onPickSeason = { showSeasons = true },
+                onToggleEpisode = { ep, watched -> viewModel.setEpisodeWatched(media, season, ep, watched) },
+                onToggleSeason = { count, watched -> viewModel.setSeasonWatched(media, season, count, watched) }
+            )
+        }
+
+        item(key = "providers") { Centered { WatchProviders(watchProviders) } }
+
+        if (!media.director.isNullOrBlank() || media.cast.isNotEmpty()) {
+            item(key = "people") {
+                Centered {
+                    if (!media.director.isNullOrBlank()) InfoBlock(stringResource(R.string.director), media.director)
+                    if (media.cast.isNotEmpty()) InfoBlock(stringResource(R.string.cast), media.cast.joinToString(", "))
+                }
+            }
+        }
+
+        if (recommendations.isNotEmpty()) {
+            item(key = "similar") {
+                SectionTitle(stringResource(R.string.detail_similar))
+                LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(recommendations) { rec ->
+                        val userMedia = viewModel.withUserState(rec, myList, favorites)
+                        MediaCard(
+                            media = userMedia,
+                            onClick = { navController.navigate(Screen.Detail.createRoute(userMedia.type, userMedia.id)) },
+                            onToggleWatched = { viewModel.toggleWatchedOrAdd(it) },
+                            onToggleList = { if (!it.isInList) viewModel.addToList(it, watched = false) else viewModel.toggleList(it) }
                         )
                     }
                 }
             }
         }
-        if (showAddToListDialog) {
-            val watchLaterFocusRequester = remember { FocusRequester() }
-            LaunchedEffect(Unit) {
-                try { watchLaterFocusRequester.requestFocus() } catch (e: Exception) {}
+    }
+
+    if (showAddDialog) {
+        AddToListDialog(
+            onDismiss = { showAddDialog = false },
+            onAdd = { watched ->
+                viewModel.addToList(media, watched)
+                showAddDialog = false
+                viewModel.showMessage(addedText)
             }
-            AlertDialog(
-                onDismissRequest = { showAddToListDialog = false },
-                title = { Text(stringResource(R.string.detail_dialog_add_title), color = LightText, fontWeight = FontWeight.Bold) },
-                text = { Text(stringResource(R.string.detail_dialog_add_desc), color = LightText.copy(alpha = 0.85f)) },
-                confirmButton = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                viewModel.addToList(media, watched = false)
-                                showAddToListDialog = false
-                                showSuccessOverlay = true
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                            modifier = Modifier
-                                .weight(1f)
-                                .tvFocusable(shape = RoundedCornerShape(8.dp), focusRequester = watchLaterFocusRequester, onClick = {
-                                    viewModel.addToList(media, watched = false)
-                                    showAddToListDialog = false
-                                    showSuccessOverlay = true
-                                })
-                        ) {
-                            Text(stringResource(R.string.detail_dialog_to_watch), color = Color.White)
-                        }
-                        Button(
-                            onClick = {
-                                viewModel.addToList(media, watched = true)
-                                showAddToListDialog = false
-                                showSuccessOverlay = true
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkNavy),
-                            modifier = Modifier
-                                .weight(1f)
-                                .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
-                                    viewModel.addToList(media, watched = true)
-                                    showAddToListDialog = false
-                                    showSuccessOverlay = true
-                                })
-                        ) {
-                            Text(stringResource(R.string.detail_dialog_watched), color = Color.White)
-                        }
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = { showAddToListDialog = false },
-                        modifier = Modifier.tvFocusable(shape = RoundedCornerShape(8.dp), onClick = { showAddToListDialog = false })
-                    ) {
-                        Text(stringResource(R.string.general_cancel), color = Color.Gray)
-                    }
-                },
-                containerColor = DarkSurface
-            )
+        )
+    }
+    if (showRating) {
+        RatingDialog(media.userRating, onDismiss = { showRating = false }) { rating ->
+            viewModel.setUserRating(media, rating)
+            showRating = false
+        }
+    }
+    if (showNote) {
+        NoteSheet(
+            note = currentNote,
+            onDismiss = { showNote = false },
+            onSave = { text ->
+                if (!media.isInList && !media.isFavorite) viewModel.addToList(media, watched = false)
+                viewModel.saveNote(media.id, text)
+                showNote = false
+            },
+            onDelete = {
+                viewModel.removeNote(media.id)
+                showNote = false
+            }
+        )
+    }
+    if (showSeasons) {
+        val focus = remember { FocusRequester() }
+        RequestTvFocus(focus)
+        WlSheet({ showSeasons = false }, stringResource(R.string.seasons)) {
+            for (s in 1..maxOf(media.totalSeasons ?: 1, season)) {
+                OptionRow(
+                    stringResource(R.string.detail_season_name, s), s == season,
+                    onClick = { pickedSeason = s; showSeasons = false },
+                    focusRequester = if (s == season) focus else null
+                )
+            }
         }
     }
 }
+
+/** Geniş ekranda okunur genişlikte ortalanan içerik. */
+@Composable
+private fun Centered(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = ContentWidth).fillMaxWidth().padding(horizontal = ScreenPadding), content = content)
+    }
 }
 
 @Composable
-fun UserRatingSection(
-    currentRating: Int?,
-    onRatingSelected: (Int?) -> Unit
+private fun DetailHead(media: MediaItem, onRate: () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(300.dp)) {
+            val image = media.backdropUrl.ifEmpty { media.posterUrl }
+            if (image.isNotEmpty()) {
+                AsyncImage(model = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            Box(Modifier.fillMaxSize().background(heroScrim()))
+        }
+        Column(Modifier.padding(top = 232.dp)) {
+            Centered {
+                Text(media.title, style = MaterialTheme.typography.displaySmall, color = TextPrimary)
+                Spacer(Modifier.height(8.dp))
+                Text(UiText.detailMeta(media), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                StatusLine(media)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    media.voteAverage?.takeIf { it > 0 }?.let {
+                        Text(ratingText(UiText.rating(it), "TMDB", TextPrimary), style = MaterialTheme.typography.bodyMedium, color = TextMuted)
+                        Spacer(Modifier.width(16.dp))
+                    }
+                    Box(
+                        Modifier
+                            .tvFocusable(shape = Shapes.small, onClick = onRate)
+                            .semantics { role = Role.Button }
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (media.userRating != null) {
+                            Text(
+                                ratingText(media.userRating.toString(), stringResource(R.string.detail_your_rating), WarmAccent),
+                                style = MaterialTheme.typography.bodyMedium, color = TextMuted
+                            )
+                        } else {
+                            Text(stringResource(R.string.rate), style = MaterialTheme.typography.labelMedium, color = AccentText)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+private fun ratingText(value: String, label: String, color: androidx.compose.ui.graphics.Color) = buildAnnotatedString {
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color)) { append(value) }
+    append(" ")
+    append(label)
+}
+
+/** Yeni bölüm / vizyon tarihi veya dizinin durumu. */
+@Composable
+private fun StatusLine(media: MediaItem) {
+    var highlighted = true
+    val text: String? = if (media.type == MediaType.TV) {
+        if (!media.nextEpisodeAirDate.isNullOrBlank()) {
+            val s = (media.nextEpisodeSeason ?: 1).toString()
+            val e = media.nextEpisodeNumber ?: 1
+            val date = DateUtils.formatDisplayDate(media.nextEpisodeAirDate)
+            if (e == 1) stringResource(R.string.detail_new_season_starts, s, date)
+            else stringResource(R.string.detail_next_episode, s, e.toString(), date)
+        } else {
+            highlighted = false
+            when (media.showStatus) {
+                "Ended" -> stringResource(R.string.detail_status_ended)
+                "Canceled" -> stringResource(R.string.detail_status_canceled)
+                "Returning Series" -> stringResource(R.string.detail_waiting_new_season)
+                else -> null
+            }
+        }
+    } else {
+        DateUtils.getDaysUntil(media.releaseDate)?.takeIf { it >= 0 }
+            ?.let { stringResource(R.string.detail_release_date, DateUtils.formatDisplayDate(media.releaseDate)) }
+    }
+    if (text != null) {
+        Spacer(Modifier.height(4.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = if (highlighted) AccentText else TextMuted)
+    }
+}
+
+@Composable
+private fun ActionIcon(@DrawableRes icon: Int, text: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier
+            .tvFocusable(shape = Shapes.chip, onClick = onClick)
+            .semantics { role = Role.Button }
+            .heightIn(min = 60.dp)
+            .padding(vertical = 8.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        WlIcon(icon, tint = if (active) AccentText else TextSecondary, size = 22.dp)
+        Spacer(Modifier.height(6.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = if (active) AccentText else TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun Overview(media: MediaItem) {
+    var expanded by rememberSaveable(media.id, media.type) { mutableStateOf(false) }
+    var overflows by remember(media.id, media.type) { mutableStateOf(false) }
+    Text(
+        media.overview.ifBlank { stringResource(R.string.detail_no_overview) },
+        style = MaterialTheme.typography.bodyMedium,
+        color = TextSecondary,
+        maxLines = if (expanded) Int.MAX_VALUE else 4,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow }
+    )
+    if (overflows || expanded) {
+        TextAction(stringResource(if (expanded) R.string.general_show_less else R.string.detail_more), onClick = { expanded = !expanded })
+    }
+}
+
+private fun LazyListScope.episodeItems(
+    media: MediaItem,
+    season: Int,
+    details: TvSeasonResponseDto?,
+    failed: Boolean,
+    onRetry: () -> Unit,
+    onPickSeason: () -> Unit,
+    onToggleEpisode: (Int, Boolean) -> Unit,
+    onToggleSeason: (Int, Boolean) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.detail_your_rating_title),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = LightText
-        )
-        Spacer(modifier = Modifier.height(6.dp))
+    val episodes = details?.episodes.orEmpty()
+    val isWatched = { ep: EpisodeDto -> "S${season}_E${ep.episodeNumber}" in media.watchedEpisodes }
+
+    item(key = "episodes_head") {
+        Centered {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.detail_episodes), style = MaterialTheme.typography.titleLarge, color = TextPrimary, modifier = Modifier.weight(1f))
+                Row(
+                    Modifier
+                        .tvFocusable(shape = Shapes.small, onClick = onPickSeason)
+                        .semantics { role = Role.DropdownList }
+                        .heightIn(min = 44.dp)
+                        .padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.detail_season_name, season), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                    Spacer(Modifier.width(4.dp))
+                    WlIcon(R.drawable.ic_wl_chevron_down, size = 18.dp)
+                }
+            }
+            if (episodes.isNotEmpty()) {
+                val watchedInSeason = episodes.count(isWatched)
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ProgressLine(watchedInSeason.toFloat() / episodes.size, Modifier.weight(1f).clip(Shapes.small).background(SelectedSurface))
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.detail_season_progress, watchedInSeason, episodes.size), style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val total = media.totalEpisodes
+                    Text(
+                        if (total != null) stringResource(R.string.detail_watched_count, media.watchedEpisodes.size, total)
+                        else stringResource(R.string.detail_watched_count_no_total, media.watchedEpisodes.size),
+                        style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.weight(1f)
+                    )
+                    val all = watchedInSeason == episodes.size
+                    TextAction(
+                        stringResource(if (all) R.string.detail_season_undo else R.string.detail_season_complete),
+                        onClick = { onToggleSeason(episodes.size, !all) }
+                    )
+                }
+            }
+        }
+    }
+
+    if (details == null) {
+        item(key = "episodes_loading") {
+            Centered {
+                if (failed) {
+                    DialogText(stringResource(R.string.detail_episodes_failed))
+                    TextAction(stringResource(R.string.general_retry), onRetry)
+                } else {
+                    val color = skeletonColor()
+                    repeat(4) { SkeletonBox(color, Modifier.padding(vertical = 6.dp).fillMaxWidth().height(50.dp)) }
+                }
+            }
+        }
+    }
+    items(episodes) { ep ->
+        Centered { EpisodeRow(media, season, ep, isWatched(ep)) { onToggleEpisode(ep.episodeNumber ?: 1, !isWatched(ep)) } }
+    }
+    item(key = "episodes_end") { Spacer(Modifier.height(28.dp)) }
+}
+
+@Composable
+private fun EpisodeRow(media: MediaItem, season: Int, ep: EpisodeDto, watched: Boolean, onToggle: () -> Unit) {
+    val context = LocalContext.current
+    val number = ep.episodeNumber ?: 1
+    val state = stringResource(if (watched) R.string.my_list_tab_watched else R.string.episode_not_watched)
+    Column {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .tvFocusable(shape = Shapes.small, scaleOnFocus = 1.01f, onClick = onToggle)
+                .semantics { role = Role.Checkbox; stateDescription = state }
+                .heightIn(min = 62.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            for (i in 1..10) {
-                val isSelected = currentRating != null && i <= currentRating
-                IconButton(
-                    onClick = {
-                        if (currentRating == i) {
-                            onRatingSelected(null)
-                        } else {
-                            onRatingSelected(i)
-                        }
-                    },
-                    modifier = Modifier
-                        .size(32.dp)
-                        .tvFocusable(shape = CircleShape, onClick = {
-                            if (currentRating == i) {
-                                onRatingSelected(null)
-                            } else {
-                                onRatingSelected(i)
-                            }
-                        })
-                ) {
-                    Icon(
-                        imageVector = if (isSelected) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = stringResource(R.string.detail_rating_stars, i.toString()),
-                        tint = if (isSelected) Color(0xFFFFD700) else Color.Gray,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        }
-        if (currentRating != null) {
-            Text(
-                text = stringResource(R.string.detail_rating_format, currentRating.toString()),
-                fontSize = 13.sp,
-                color = BlueAccent,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-    }
-}
-
-@Composable
-fun WatchProvidersSection(
-    providers: WatchProviderCountryDto?
-) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.where_to_watch_short),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = LightText
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-
-        if (providers == null || (providers.flatrate.isNullOrEmpty() && providers.rent.isNullOrEmpty() && providers.buy.isNullOrEmpty())) {
-            Text(
-                text = stringResource(R.string.where_to_watch_not_found),
-                fontSize = 14.sp,
-                color = LightText.copy(alpha = 0.6f)
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!providers.flatrate.isNullOrEmpty()) {
-                    ProviderCategoryRow(stringResource(R.string.provider_flatrate), providers.flatrate, providers.link, context)
-                }
-                if (!providers.rent.isNullOrEmpty()) {
-                    ProviderCategoryRow(stringResource(R.string.provider_rent), providers.rent, providers.link, context)
-                }
-                if (!providers.buy.isNullOrEmpty()) {
-                    ProviderCategoryRow(stringResource(R.string.provider_buy), providers.buy, providers.link, context)
-                }
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.source_justwatch),
-                fontSize = 11.sp,
-                color = Color.Gray
-            )
-        }
-    }
-}
-
-@Composable
-fun ProviderCategoryRow(
-    title: String,
-    items: List<WatchProviderItemDto>,
-    link: String?,
-    context: android.content.Context
-) {
-    Column {
-        Text(text = title, fontSize = 13.sp, color = LightText.copy(alpha = 0.7f), fontWeight = FontWeight.Medium)
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items.forEach { item ->
-                if (!item.logoPath.isNullOrBlank()) {
-                    AsyncImage(
-                        model = "https://image.tmdb.org/t/p/w92${item.logoPath}",
-                        contentDescription = item.providerName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
-                                if (!link.isNullOrBlank()) {
-                                    try {
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
-                                        context.startActivity(intent)
-                                    } catch (e: Exception) {}
-                                }
-                            })
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun TvEpisodesSection(
-    media: MediaItem,
-    seasonDetails: TvSeasonResponseDto?,
-    currentSeasonKey: String?,
-    onSelectSeason: (Int) -> Unit,
-    onToggleEpisode: (season: Int, episode: Int, watched: Boolean) -> Unit,
-    onToggleSeason: (season: Int, episodeCount: Int, watched: Boolean) -> Unit
-) {
-    var selectedSeason by remember(media.id) { mutableStateOf(1) }
-    val totalSeasons = media.totalSeasons ?: 1
-    val context = LocalContext.current
-
-    LaunchedEffect(media.id, selectedSeason) {
-        onSelectSeason(selectedSeason)
-    }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.detail_episodes),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = LightText
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Season Chips
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            for (s in 1..totalSeasons) {
-                val isSelected = s == selectedSeason
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (isSelected) BlueAccent else DarkSurface)
-                        .tvFocusable(shape = RoundedCornerShape(16.dp), onClick = { selectedSeason = s })
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "S$s",
-                        color = LightText,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        val expectedKey = "${media.id}_$selectedSeason"
-        val isSeasonLoaded = currentSeasonKey == expectedKey && seasonDetails != null
-
-        val episodes = if (isSeasonLoaded) seasonDetails?.episodes ?: emptyList() else emptyList()
-        val totalEps = media.totalEpisodes
-        val watchedCount = media.watchedEpisodes.size
-
-        // Progress bar
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (totalEps != null) {
-                    Text(
-                        text = stringResource(R.string.detail_watched_count, watchedCount, totalEps),
-                        fontSize = 13.sp,
-                        color = LightText.copy(alpha = 0.8f)
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.detail_watched_count_no_total, watchedCount),
-                        fontSize = 13.sp,
-                        color = LightText.copy(alpha = 0.8f)
-                    )
-                }
-                if (isSeasonLoaded && episodes.isNotEmpty()) {
-                    TextButton(
-                        onClick = {
-                            val allWatchedInSeason = episodes.all { ep ->
-                                media.watchedEpisodes.containsKey("S${selectedSeason}_E${ep.episodeNumber}")
-                            }
-                            onToggleSeason(selectedSeason, episodes.size, !allWatchedInSeason)
-                        }
-                    ) {
-                        Text(
-                            text = if (episodes.all { media.watchedEpisodes.containsKey("S${selectedSeason}_E${it.episodeNumber}") }) stringResource(R.string.detail_season_undo) else stringResource(R.string.detail_season_complete),
-                            fontSize = 12.sp,
-                            color = BlueAccent
-                        )
-                    }
-                }
-            }
-
-            if (totalEps != null) {
-                val progress = if (totalEps > 0) (watchedCount.toFloat() / totalEps).coerceIn(0f, 1f) else 0f
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = BlueAccent,
-                    trackColor = DarkSurface
+            Text(number.toString(), style = MaterialTheme.typography.titleMedium, color = TextMuted, modifier = Modifier.widthIn(min = 36.dp).padding(end = 10.dp))
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(
+                    ep.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.detail_episode_fallback, number),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (watched) TextSecondary else TextPrimary,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-            }
-
-            // Next Episode
-            val nextEpText = if (totalEps != null && watchedCount >= totalEps) {
-                stringResource(R.string.detail_all_episodes_watched)
-            } else if (isSeasonLoaded && episodes.isNotEmpty()) {
-                val firstUnwatched = episodes.firstOrNull { !media.watchedEpisodes.containsKey("S${selectedSeason}_E${it.episodeNumber}") }
-                if (firstUnwatched != null) {
-                    stringResource(R.string.detail_next_up, selectedSeason.toString(), firstUnwatched.episodeNumber.toString())
-                } else if (selectedSeason < totalSeasons) {
-                    stringResource(R.string.detail_next_up, (selectedSeason + 1).toString(), "1")
-                } else {
-                    stringResource(R.string.detail_all_episodes_watched)
+                if (!ep.airDate.isNullOrBlank()) {
+                    Text(DateUtils.formatEpisodeDate(ep.airDate), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
-            } else {
-                stringResource(R.string.detail_next_up, (media.lastWatchedSeason ?: 1).toString(), ((media.lastWatchedEpisode ?: 0) + 1).toString())
             }
-            Text(text = nextEpText, fontSize = 12.sp, color = BlueAccent, fontWeight = FontWeight.Medium)
+            PlayLink.build(media.type, media.id, season, number)?.let { url ->
+                RoundIconButton(R.drawable.ic_wl_play, stringResource(R.string.detail_watch_on_play), { PlayLink.open(context, url) }, tint = TextSecondary)
+            }
+            CheckMark(watched, Modifier.padding(start = 6.dp, end = 9.dp))
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+    }
+}
 
-        Spacer(modifier = Modifier.height(12.dp))
+@Composable
+private fun InfoBlock(title: String, text: String) {
+    Text(title, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+    Spacer(Modifier.height(6.dp))
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+    Spacer(Modifier.height(24.dp))
+}
 
-        // Episode List
-        if (!isSeasonLoaded) {
-            Box(
+@Composable
+private fun WatchProviders(providers: WatchProviderCountryDto?) {
+    val context = LocalContext.current
+    Text(stringResource(R.string.where_to_watch_short), style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+    Spacer(Modifier.height(8.dp))
+    val groups = listOf(
+        R.string.provider_flatrate to providers?.flatrate,
+        R.string.provider_rent to providers?.rent,
+        R.string.provider_buy to providers?.buy
+    ).filter { !it.second.isNullOrEmpty() }
+    if (groups.isEmpty()) {
+        DialogText(stringResource(R.string.where_to_watch_not_found))
+    } else {
+        groups.forEach { (title, items) -> ProviderRow(stringResource(title), items.orEmpty(), providers?.link, context) }
+        Text(stringResource(R.string.source_justwatch), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+    }
+    Spacer(Modifier.height(24.dp))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProviderRow(title: String, items: List<WatchProviderItemDto>, link: String?, context: Context) {
+    Text(title, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+    Spacer(Modifier.height(6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.filter { !it.logoPath.isNullOrBlank() }.forEach { item ->
+            AsyncImage(
+                model = "https://image.tmdb.org/t/p/w92${item.logoPath}",
+                contentDescription = item.providerName,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = BlueAccent, modifier = Modifier.size(32.dp))
+                    .size(44.dp)
+                    .tvFocusable(shape = Shapes.chip, onClick = {
+                        if (!link.isNullOrBlank()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                    })
+                    .clip(Shapes.chip)
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun AddToListDialog(onDismiss: () -> Unit, onAdd: (Boolean) -> Unit) {
+    val focus = remember { FocusRequester() }
+    RequestTvFocus(focus)
+    WlDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.detail_dialog_add_title),
+        buttons = {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PrimaryButton(stringResource(R.string.detail_dialog_to_watch), { onAdd(false) }, Modifier.weight(1f).fillMaxHeight(), focusRequester = focus)
+                SecondaryButton(stringResource(R.string.detail_dialog_watched), { onAdd(true) }, Modifier.weight(1f).fillMaxHeight())
             }
-        } else {
-            episodes.forEach { ep ->
-                val epNum = ep.episodeNumber ?: 1
-                val epKey = "S${selectedSeason}_E$epNum"
-                val isEpWatched = media.watchedEpisodes.containsKey(epKey)
-                val epPlayUrl = PlayLink.build(media.type, media.id, selectedSeason, epNum)
+            TextAction(stringResource(R.string.general_cancel), onDismiss, Modifier.align(Alignment.CenterHorizontally), color = TextSecondary)
+        }
+    ) {
+        DialogText(stringResource(R.string.detail_dialog_add_desc))
+    }
+}
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(DarkSurface)
-                        .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
-                            onToggleEpisode(selectedSeason, epNum, !isEpWatched)
-                        })
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.detail_episode_format, epNum, ep.name ?: stringResource(R.string.detail_episode_fallback, epNum)),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = LightText
-                        )
-                        if (!ep.airDate.isNullOrBlank()) {
-                            Text(
-                                text = ep.airDate,
-                                fontSize = 11.sp,
-                                color = LightText.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (epPlayUrl != null) {
-                            val onPlayClick = { PlayLink.open(context, epPlayUrl) }
-                            IconButton(
-                                onClick = onPlayClick,
-                                modifier = Modifier.tvFocusable(
-                                    shape = CircleShape,
-                                    onClick = onPlayClick
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = stringResource(R.string.detail_watch_on_play),
-                                    tint = BlueAccent
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = { onToggleEpisode(selectedSeason, epNum, !isEpWatched) }
-                        ) {
-                            Icon(
-                                imageVector = if (isEpWatched) Icons.Default.CheckCircle else Icons.Default.Add,
-                                contentDescription = "Watched",
-                                tint = if (isEpWatched) BlueAccent else Color.Gray
-                            )
-                        }
+@Composable
+private fun RatingDialog(current: Int?, onDismiss: () -> Unit, onSelect: (Int?) -> Unit) {
+    val focus = remember { FocusRequester() }
+    RequestTvFocus(focus)
+    WlDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.detail_your_rating_title),
+        buttons = {
+            if (current != null) {
+                SecondaryButton(stringResource(R.string.detail_remove_rating), { onSelect(null) }, Modifier.fillMaxWidth(), contentColor = ErrorText)
+            }
+            TextAction(stringResource(R.string.general_cancel), onDismiss, Modifier.align(Alignment.CenterHorizontally), color = TextSecondary)
+        }
+    ) {
+        for (row in listOf(1..5, 6..10)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (value in row) {
+                    val selected = value == current
+                    val description = stringResource(R.string.detail_rating_stars, value.toString())
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .tvFocusable(shape = Shapes.chip, focusRequester = if (value == (current ?: 5)) focus else null, onClick = { onSelect(value) })
+                            .semantics { role = Role.Button; contentDescription = description }
+                            .clip(Shapes.chip)
+                            .background(if (selected) WarmAccent else SelectedSurface),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(value.toString(), style = MaterialTheme.typography.labelLarge, color = if (selected) OnButtonLight else TextPrimary, textAlign = TextAlign.Center)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NoteSheet(note: String?, onDismiss: () -> Unit, onSave: (String) -> Unit, onDelete: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(note.orEmpty()) }
+    val fieldFocus = remember { FocusRequester() }
+    val saveFocus = remember { FocusRequester() }
+    RequestTvFocus(fieldFocus)
+    WlSheet(onDismiss, stringResource(R.string.detail_personal_note)) {
+        WlTextField(
+            value = text,
+            onValueChange = { if (it.length <= NOTE_LIMIT) text = it },
+            label = stringResource(R.string.detail_note_placeholder),
+            singleLine = false,
+            minHeight = 130,
+            focusRequester = fieldFocus,
+            onDown = saveFocus
+        )
+        Text(
+            "${text.length}/$NOTE_LIMIT",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (text.length == NOTE_LIMIT) ErrorText else TextMuted,
+            textAlign = TextAlign.End,
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp)
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (note != null) {
+                SecondaryButton(stringResource(R.string.detail_delete_note), onDelete, Modifier.weight(1f), contentColor = ErrorText)
+            }
+            PrimaryButton(
+                stringResource(R.string.general_save),
+                onClick = { if (text.isNotBlank()) onSave(text) },
+                enabled = text.isNotBlank(),
+                focusRequester = saveFocus,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailSkeleton() {
+    val color = skeletonColor()
+    Column(Modifier.fillMaxSize()) {
+        Spacer(Modifier.height(240.dp))
+        Centered {
+            SkeletonBox(color, Modifier.width(240.dp).height(38.dp))
+            Spacer(Modifier.height(12.dp))
+            SkeletonBox(color, Modifier.width(180.dp).height(16.dp))
+            Spacer(Modifier.height(24.dp))
+            SkeletonBox(color, Modifier.fillMaxWidth().height(52.dp))
+            Spacer(Modifier.height(24.dp))
+            repeat(4) { SkeletonBox(color, Modifier.padding(vertical = 5.dp).fillMaxWidth().height(14.dp)) }
         }
     }
 }

@@ -11,6 +11,10 @@ import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.UserProfileChangeRequest
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Firebase Authentication (e-posta / şifre) ile giriş ve kayıt.
@@ -23,11 +27,21 @@ object AuthRepository {
     /** E-posta ile giriş yapmış gerçek bir kullanıcı var mı (anonim oturum sayılmaz). */
     val isSignedIn: Boolean get() = auth.currentUser?.isAnonymous == false
 
+    /** E-posta ile giriş yapmış hesabın uid'si; misafirken null. */
+    val currentUid: String? get() = auth.currentUser?.takeIf { !it.isAnonymous }?.uid
+
+    /** Gerçek hesapla girilmiş mi; çıkışta ve hesap değişiminde güncellenir. */
+    val signedInFlow: Flow<Boolean> = callbackFlow {
+        val listener = FirebaseAuth.AuthStateListener { trySend(isSignedIn) }
+        auth.addAuthStateListener(listener)
+        awaitClose { auth.removeAuthStateListener(listener) }
+    }.distinctUntilChanged()
+
     private var backgroundListener: FirebaseAuth.AuthStateListener? = null
 
     /**
      * Veritabanı kuralları yazma için oturum istediğinden, e-postayla giriş yapılmamışken
-     * (misafir modu, giriş ekranı, çıkış sonrası) uygulama Firebase'e anonim olarak bağlanır.
+     * (giriş ekranı, çıkış sonrası) uygulama Firebase'e anonim olarak bağlanır.
      * Her oturum hazır olduğunda [onReady] çağrılır.
      */
     fun startBackgroundSession(onReady: () -> Unit) {
@@ -104,6 +118,37 @@ object AuthRepository {
                     ?: onSuccess()
             }
             .addOnFailureListener { e -> onError(toMessage(e, context)) }
+    }
+
+    /**
+     * Şifre yenileme e-postası gönderir. Hesabın var olup olmadığı belli edilmez: kullanıcı bulunamadığında da
+     * [onSuccess] çağrılır.
+     */
+    fun sendPasswordReset(
+        email: String,
+        context: Context,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val cleanEmail = email.trim()
+        if (!Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            onError(context.getString(R.string.auth_err_invalid_email))
+            return
+        }
+
+        // Arayüz İngilizce dışındaki dillerde Türkçedir (values / values-en).
+        val language = context.resources.configuration.locales[0]?.language
+        auth.setLanguageCode(if (language == "en") "en" else "tr")
+        auth.sendPasswordResetEmail(cleanEmail)
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { e ->
+                when (e) {
+                    is FirebaseAuthInvalidUserException -> onSuccess()
+                    is FirebaseAuthInvalidCredentialsException ->
+                        onError(context.getString(R.string.auth_err_invalid_email))
+                    else -> onError(toMessage(e, context))
+                }
+            }
     }
 
     /** E-posta oturumunu kapatır; arka plan oturumu ardından otomatik olarak anonim açılır. */

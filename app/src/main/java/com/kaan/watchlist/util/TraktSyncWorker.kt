@@ -48,6 +48,8 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
             return Result.success()
         }
 
+        val owner = traktRepository.ownerUid
+
         while (true) {
             val batch = TraktSyncQueue.peekBatch(context, 100)
             if (batch.isEmpty()) break
@@ -95,7 +97,7 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
                     shows = showHistories.ifEmpty { null }
                 )
 
-                val result = executeSyncCall(traktRepository) {
+                val result = executeSyncCall(traktRepository, owner) {
                     traktRepository.traktApi.addHistory(request)
                 }
 
@@ -109,7 +111,7 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
                         }
                     }
                 } else {
-                    cleanUpPartialSuccess(successIds, pushedKeysToMark)
+                    cleanUpPartialSuccess(successIds, pushedKeysToMark, traktRepository, owner)
                     return handleFailedResult(result, traktRepository)
                 }
             }
@@ -144,14 +146,14 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
                     shows = showRatings.ifEmpty { null }
                 )
 
-                val result = executeSyncCall(traktRepository) {
+                val result = executeSyncCall(traktRepository, owner) {
                     traktRepository.traktApi.addRatings(request)
                 }
 
                 if (result is SyncCallResult.Success) {
                     successIds.addAll(ratingItems.map { it.id })
                 } else {
-                    cleanUpPartialSuccess(successIds, pushedKeysToMark)
+                    cleanUpPartialSuccess(successIds, pushedKeysToMark, traktRepository, owner)
                     return handleFailedResult(result, traktRepository)
                 }
             }
@@ -174,17 +176,20 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
                     shows = showWatchlist.ifEmpty { null }
                 )
 
-                val result = executeSyncCall(traktRepository) {
+                val result = executeSyncCall(traktRepository, owner) {
                     traktRepository.traktApi.addWatchlist(request)
                 }
 
                 if (result is SyncCallResult.Success) {
                     successIds.addAll(watchlistItems.map { it.id })
                 } else {
-                    cleanUpPartialSuccess(successIds, pushedKeysToMark)
+                    cleanUpPartialSuccess(successIds, pushedKeysToMark, traktRepository, owner)
                     return handleFailedResult(result, traktRepository)
                 }
             }
+
+            // Bağlantı bu arada başka hesaba geçtiyse eski hesabın kayıtları yenisine işlenmez.
+            if (traktRepository.ownerUid != owner) return Result.success()
 
             // Clean up successful items in this batch iteration
             if (successIds.isNotEmpty()) {
@@ -208,8 +213,11 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
 
     private suspend fun cleanUpPartialSuccess(
         successIds: List<String>,
-        pushedKeysToMark: List<String>
+        pushedKeysToMark: List<String>,
+        traktRepository: TraktRepository,
+        owner: String?
     ) {
+        if (traktRepository.ownerUid != owner) return
         if (successIds.isNotEmpty()) {
             TraktSyncQueue.removeBatch(context, successIds)
             if (pushedKeysToMark.isNotEmpty()) {
@@ -225,8 +233,13 @@ class TraktSyncWorker(private val context: Context, workerParams: WorkerParamete
 
     private suspend fun <T> executeSyncCall(
         traktRepository: TraktRepository,
+        owner: String?,
         call: suspend () -> Response<T>
     ): SyncCallResult {
+        // Çıkış yapıldıysa veya hesap değiştiyse gönderme; yeniden denemede doWork durumu baştan değerlendirir.
+        if (!traktRepository.isConnected() || traktRepository.ownerUid != owner) {
+            return SyncCallResult.Error(-1, "NOT_CONNECTED")
+        }
         return try {
             var response = call()
             if (response.code() == 401) {

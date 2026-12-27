@@ -6,6 +6,7 @@ import com.google.gson.reflect.TypeToken
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.R
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.util.DateUtils
 
 data class WidgetState(
@@ -15,6 +16,7 @@ data class WidgetState(
 
 data class WidgetRow(
     val id: Int,
+    val type: MediaType,
     val title: String,
     val subtitle: String
 )
@@ -30,7 +32,7 @@ object WidgetData {
         val myList = try { gson.fromJson<List<MediaItem>>(myListJson, type) } catch (e: Exception) { emptyList() }
         val favList = try { gson.fromJson<List<MediaItem>>(favJson, type) } catch (e: Exception) { emptyList() }
 
-        val allItems = (myList + favList).distinctBy { it.id }.map { item ->
+        val allItems = (myList + favList).distinctBy { it.mediaKey }.map { item ->
             val g: List<String>? = item.genres
             val pc: List<String>? = item.productionCountries
             val c: List<String>? = item.cast
@@ -64,7 +66,7 @@ object WidgetData {
             } else {
                 context.getString(R.string.widget_movie_release, timeStr)
             }
-            WidgetRow(media.id, media.title, subtitle)
+            WidgetRow(media.id, media.type, media.title, subtitle)
         }
 
         // Continue Watching
@@ -79,7 +81,7 @@ object WidgetData {
         val continueWatchingRows = cwItems.map { media ->
             val lastS = media.lastWatchedSeason ?: 1
             val lastE = media.lastWatchedEpisode ?: 1
-            WidgetRow(media.id, media.title, "Son: S$lastS B$lastE")
+            WidgetRow(media.id, media.type, media.title, "Son: S$lastS B$lastE")
         }
 
         return WidgetState(thisWeekRows, continueWatchingRows)

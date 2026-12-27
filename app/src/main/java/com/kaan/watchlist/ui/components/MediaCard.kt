@@ -1,53 +1,92 @@
 package com.kaan.watchlist.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.kaan.watchlist.domain.model.MediaItem
-import com.kaan.watchlist.ui.theme.DarkSurface
-import com.kaan.watchlist.ui.theme.DarkNavy
-import com.kaan.watchlist.ui.theme.BlueAccent
-import com.kaan.watchlist.ui.theme.LightText
-
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Icon
-import com.kaan.watchlist.domain.model.MediaType
-import java.util.Locale
-import androidx.compose.ui.res.stringResource
-import com.kaan.watchlist.R
-
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.kaan.watchlist.R
+import com.kaan.watchlist.domain.model.MediaItem
+import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.ui.theme.AccentLine
+import com.kaan.watchlist.ui.theme.OnButtonLight
+import com.kaan.watchlist.ui.theme.ProgressTrack
+import com.kaan.watchlist.ui.theme.Shapes
+import com.kaan.watchlist.ui.theme.SurfaceColor
+import com.kaan.watchlist.ui.theme.TextMuted
+import com.kaan.watchlist.ui.theme.TextPrimary
+import com.kaan.watchlist.ui.theme.TextSecondary
+import com.kaan.watchlist.ui.theme.WarmAccent
+import com.kaan.watchlist.util.UiText
+
+/** TMDB görseli; görsel yoksa yerinde yapımın adı yazar. */
+@Composable
+fun Artwork(url: String, title: String, modifier: Modifier = Modifier, shape: Shape = Shapes.poster, showTitle: Boolean = true) {
+    Box(modifier.clip(shape).background(SurfaceColor), contentAlignment = Alignment.Center) {
+        if (showTitle) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                color = TextMuted,
+                textAlign = TextAlign.Center,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(8.dp).clearAndSetSemantics { }
+            )
+        }
+        if (url.isNotEmpty()) {
+            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** [minShown]: yuvarlak köşede kaybolmasın diye başlanmış yapımda çizilen en kısa pay. */
+@Composable
+fun ProgressLine(progress: Float, modifier: Modifier = Modifier, height: Dp = 5.dp, minShown: Float = 0f) {
+    Box(modifier.fillMaxWidth().height(height).background(ProgressTrack)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(if (progress > 0f) progress.coerceIn(minShown, 1f) else 0f).background(AccentLine))
+    }
+}
+
+/** Dizide izlenen / toplam bölüm; hiç başlanmamışsa veya toplam bilinmiyorsa null. */
+fun MediaItem.episodeProgress(): Float? {
+    val total = totalEpisodes ?: return null
+    if (type != MediaType.TV || total <= 0 || watchedEpisodes.isEmpty()) return null
+    return (watchedEpisodes.size.toFloat() / total).coerceIn(0f, 1f)
+}
+
+private fun MediaItem.hasNewEpisode(): Boolean =
+    isInList && type == MediaType.TV && lastAiredSeason != null && lastAiredEpisode != null &&
+        watchedEpisodes.isNotEmpty() && "S${lastAiredSeason}_E$lastAiredEpisode" !in watchedEpisodes
 
 @Composable
 fun MediaCard(
@@ -56,300 +95,114 @@ fun MediaCard(
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
     subtitle: String? = null,
-    showYear: Boolean = true,
-    topBadge: String? = null,
+    progress: Float? = media.episodeProgress(),
+    showWatched: Boolean = media.isWatched,
     onToggleWatched: ((MediaItem) -> Unit)? = null,
     onToggleList: ((MediaItem) -> Unit)? = null
 ) {
     var showPreview by remember { mutableStateOf(false) }
 
-    Card(
+    Column(
         modifier = modifier
-            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(120.dp))
-            .tvFocusable(
-                shape = RoundedCornerShape(8.dp),
-                onClick = onClick,
-                onLongClick = { showPreview = true }
-            ),
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(116.dp))
+            .tvFocusable(shape = Shapes.poster, onClick = onClick, onLongClick = { showPreview = true })
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f / 3f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(DarkSurface)
-            ) {
-                AsyncImage(
-                    model = media.posterUrl,
-                    contentDescription = media.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(Shapes.poster)) {
+            Artwork(media.posterUrl, media.title, Modifier.fillMaxSize())
+            if (showWatched) {
+                CheckMark(
+                    checked = true,
+                    description = stringResource(R.string.my_list_tab_watched),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
                 )
-
-                // TMDB Rating Badge (Top Right)
-                if (media.voteAverage != null && media.voteAverage > 0) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.Black.copy(alpha = 0.75f))
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Star,
-                                contentDescription = null,
-                                tint = Color(0xFFFFD700),
-                                modifier = Modifier.height(10.dp)
-                            )
-                            Spacer(modifier = Modifier.width(2.dp))
-                            Text(
-                                text = String.format(Locale.US, "%.1f", media.voteAverage),
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                // Top Left Badges
-                Column(modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) {
-                    if (media.userRating != null) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(BlueAccent)
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.card_you_rating, media.userRating),
-                                color = Color.White,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    if (topBadge != null) {
-                        if (media.userRating != null) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFFE50914))
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = topBadge,
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                    }
-                }
-                
-                // YENI Badge (Bottom Left)
-                if (media.isInList && media.type == MediaType.TV && media.lastAiredSeason != null && media.lastAiredEpisode != null) {
-                    val lastAiredKey = "S${media.lastAiredSeason}_E${media.lastAiredEpisode}"
-                    if (!media.watchedEpisodes.containsKey(lastAiredKey) && media.watchedEpisodes.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(4.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFFE50914))
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.card_new),
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                    }
-                }
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = media.title,
-                color = LightText,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (showYear) {
+            val shownProgress = progress?.takeIf { !showWatched }
+            if (media.hasNewEpisode()) {
                 Text(
-                    text = media.year,
-                    color = LightText.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    maxLines = 1
-                )
-            }
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    color = BlueAccent,
-                    fontSize = 11.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            // Latest watched episode for TV shows
-            if (media.type == MediaType.TV && (media.lastWatchedSeason != null && media.lastWatchedEpisode != null)) {
-                Text(
-                    text = stringResource(R.string.card_season_episode, media.lastWatchedSeason, media.lastWatchedEpisode),
-                    color = BlueAccent,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-            
-            if (onToggleWatched != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Box(
+                    stringResource(R.string.card_new),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = OnButtonLight,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(if (media.isWatched) DarkNavy else BlueAccent)
-                        .tvFocusable(shape = RoundedCornerShape(4.dp), scaleOnFocus = 1.02f, onClick = { onToggleWatched(media) })
-                        .padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (media.isWatched) stringResource(R.string.card_watched) else stringResource(R.string.card_to_watch),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        .align(Alignment.BottomStart)
+                        .padding(start = 6.dp, bottom = if (shownProgress != null) 11.dp else 6.dp)
+                        .clip(Shapes.small)
+                        .background(WarmAccent)
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
+            if (shownProgress != null) ProgressLine(shownProgress, Modifier.align(Alignment.BottomCenter), minShown = 0.14f)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(media.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(subtitle ?: media.year, style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+
+    if (showPreview) {
+        MediaPreviewDialog(media, onDismiss = { showPreview = false }, onOpen = onClick, onToggleList, onToggleWatched)
+    }
+}
+
+@Composable
+private fun MediaPreviewDialog(
+    media: MediaItem,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onToggleList: ((MediaItem) -> Unit)?,
+    onToggleWatched: ((MediaItem) -> Unit)?
+) {
+    val focus = remember { FocusRequester() }
+    RequestTvFocus(focus)
+    WlDialog(
+        onDismissRequest = onDismiss,
+        buttons = {
+            PrimaryButton(
+                stringResource(R.string.card_go_to_details),
+                onClick = { onDismiss(); onOpen() },
+                modifier = Modifier.fillMaxWidth(),
+                focusRequester = focus
+            )
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onToggleList != null) {
+                    // Listeden çıkarınca pencere kapanır; altta "Geri al" görünsün.
+                    SecondaryButton(
+                        stringResource(if (media.isInList) R.string.card_remove_from_list else R.string.card_add_to_list),
+                        onClick = { if (media.isInList) onDismiss(); onToggleList(media) },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
-            } else if (media.isInList) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(if (media.isWatched) DarkNavy else BlueAccent)
-                        .padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (media.isWatched) stringResource(R.string.card_watched) else stringResource(R.string.card_to_watch),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
+                if (onToggleWatched != null) {
+                    SecondaryButton(
+                        stringResource(if (media.isWatched) R.string.card_mark_unwatched else R.string.card_mark_watched),
+                        onClick = { onToggleWatched(media) },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
             }
         }
-    }
-
-    if (showPreview) {
-        AlertDialog(
-            onDismissRequest = { showPreview = false },
-            containerColor = DarkSurface,
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(
-                        model = media.posterUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .width(60.dp)
-                            .aspectRatio(2f / 3f)
-                            .clip(RoundedCornerShape(6.dp))
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = media.title,
-                            color = LightText,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = media.year, color = LightText.copy(alpha = 0.7f), fontSize = 13.sp)
-                            if (media.voteAverage != null && media.voteAverage > 0) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFD700), modifier = Modifier.height(12.dp))
-                                Spacer(modifier = Modifier.width(2.dp))
-                                Text(
-                                    text = String.format(Locale.US, "%.1f", media.voteAverage),
-                                    color = LightText,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        if (media.genres.isNotEmpty()) {
-                            Text(
-                                text = media.genres.take(2).joinToString(", "),
-                                color = LightText.copy(alpha = 0.6f),
-                                fontSize = 12.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            },
-            text = {
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Artwork(media.posterUrl, media.title, Modifier.width(72.dp).aspectRatio(2f / 3f), Shapes.small, showTitle = false)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(media.title, style = MaterialTheme.typography.headlineSmall, color = TextPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (media.overview.isNotBlank()) media.overview else stringResource(R.string.card_no_description),
-                    color = LightText.copy(alpha = 0.85f),
-                    fontSize = 13.sp,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis
+                    listOfNotNull(
+                        media.year.takeIf { it.isNotBlank() },
+                        media.voteAverage?.takeIf { it > 0 }?.let { "${UiText.rating(it)} TMDB" },
+                        media.userRating?.let { stringResource(R.string.my_list_your_rating, it) }
+                    ).joinToString(", "),
+                    style = MaterialTheme.typography.bodySmall, color = TextSecondary
                 )
-            },
-            confirmButton = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Button(
-                        onClick = {
-                            showPreview = false
-                            onClick()
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = {
-                                showPreview = false
-                                onClick()
-                            })
-                    ) {
-                        Text(stringResource(R.string.card_go_to_details), fontSize = 13.sp)
-                    }
-
-                    if (onToggleList != null) {
-                        Button(
-                            onClick = {
-                                onToggleList(media)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = if (media.isInList) DarkNavy else BlueAccent),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .tvFocusable(shape = RoundedCornerShape(8.dp), onClick = { onToggleList(media) })
-                        ) {
-                            Text(if (media.isInList) stringResource(R.string.card_in_list) else stringResource(R.string.card_add_to_list), fontSize = 13.sp)
-                        }
-                    }
+                if (media.genres.isNotEmpty()) {
+                    Text(media.genres.take(2).joinToString(", "), style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            media.overview.ifBlank { stringResource(R.string.card_no_description) },
+            style = MaterialTheme.typography.bodyMedium, color = TextSecondary, maxLines = 4, overflow = TextOverflow.Ellipsis
         )
     }
 }

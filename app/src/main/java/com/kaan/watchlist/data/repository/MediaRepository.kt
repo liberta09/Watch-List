@@ -19,7 +19,14 @@ import com.kaan.watchlist.data.api.WatchProviderCountryDto
 import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.MediaItem
+import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.RemovedRecord
+import com.kaan.watchlist.domain.model.UndoRules
+import com.kaan.watchlist.domain.model.findMedia
+import com.kaan.watchlist.domain.model.hasMedia
+import com.kaan.watchlist.domain.model.indexOfMedia
+import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.util.PlayBridgeClient
 import com.kaan.watchlist.util.PlayFavoritesSync
 import com.kaan.watchlist.util.PlaySyncLoadingGate
@@ -125,7 +132,25 @@ class MediaRepository(val context: Context) {
     private val _isDataLoaded = MutableStateFlow(false)
     val isDataLoaded: StateFlow<Boolean> = _isDataLoaded.asStateFlow()
 
-    val playSyncStorage by lazy { PrefsPlaySyncStorage(context) }
+    /** [_myList], [_favorites] ve [_notes] içeriğinin sahibi (uid veya "guest"). */
+    private var dataOwner: String? = null
+
+    private val _ownerSession = MutableStateFlow(0)
+    /** Veri sahibi her değiştiğinde artar; önceki sahip için başlamış işlerin geç sonucu bununla ayıklanır. */
+    val ownerSession: StateFlow<Int> = _ownerSession.asStateFlow()
+
+    private val _guestMergePrompt = MutableStateFlow(false)
+    val guestMergePrompt: StateFlow<Boolean> = _guestMergePrompt.asStateFlow()
+
+    private val _guestNoteVisible = MutableStateFlow(false)
+    /** Giriş ve kayıt ekranındaki "Listen bu cihazda duruyor" notu. */
+    val guestNoteVisible: StateFlow<Boolean> = _guestNoteVisible.asStateFlow()
+
+    private val _guestAddVisible = MutableStateFlow(false)
+    /** Ayarlar > Hesap içindeki "Cihazdaki misafir listesini ekle" satırı. */
+    val guestAddVisible: StateFlow<Boolean> = _guestAddVisible.asStateFlow()
+
+    val playSyncStorage get() = PrefsPlaySyncStorage(context, dataOwner ?: LocalOwnerRules.GUEST)
 
     var isLoggedIn: Boolean
         get() = prefs.getBoolean("is_logged_in", false)
@@ -143,10 +168,16 @@ class MediaRepository(val context: Context) {
 
     private var myListLoaded = false
     private var favsLoaded = false
+    private var notesLoaded = false
+    private var allCloudLoaded = false
 
     private fun resetLoadedState() {
         myListLoaded = false
         favsLoaded = false
+        notesLoaded = false
+        allCloudLoaded = false
+        _guestMergePrompt.value = false
+        _guestAddVisible.value = false
         _isDataLoaded.value = false
     }
 
@@ -155,10 +186,125 @@ class MediaRepository(val context: Context) {
         if (PlaySyncLoadingGate.isDataReady(isLoggedInUser, myListLoaded, favsLoaded)) {
             _isDataLoaded.value = true
         }
+        val uid = activeUid
+        if (uid != null && !allCloudLoaded && myListLoaded && favsLoaded && notesLoaded) {
+            allCloudLoaded = true
+            prefs.edit().putString(LocalOwnerRules.cloudSyncedKey(uid), "true").apply()
+            _guestMergePrompt.value = !prefs.getBoolean(guestDeclinedKey(uid), false) && !pendingGuestData().isEmpty
+            refreshGuestVisibility()
+        } else if (uid == null) {
+            refreshGuestVisibility()
+        }
+    }
+
+    private fun refreshGuestVisibility() {
+        val signedIn = dataOwner != null && dataOwner != LocalOwnerRules.GUEST
+        val pending = pendingGuestData()
+        _guestNoteVisible.value = GuestMergeRules.isLoginNoteVisible(signedIn, pending)
+        _guestAddVisible.value = GuestMergeRules.isSettingsRowVisible(signedIn, allCloudLoaded, pending)
+    }
+
+    private fun isCloudSynced(uid: String): Boolean =
+        prefs.getString(LocalOwnerRules.cloudSyncedKey(uid), null) != null
+
+    private fun isLocalOwner(uid: String): Boolean =
+        dataOwner == uid && prefs.getString(LocalOwnerRules.KEY_LOCAL_OWNER, null) == uid
+
+    /**
+     * Yerel veriyi [uid] hesabına (null: misafir) geçirir: etkin kopya eski sahibin yedeğine yazılır, yeni sahibin
+     * yedeği yüklenir. Firebase dinleyicileri bağlanmadan önce çağrılır.
+     */
+    private fun switchOwner(uid: String?) {
+        val newOwner = LocalOwnerRules.ownerOf(uid)
+        val previousOwner = dataOwner
+        synchronized(ownerLock) {
+            if (!prefs.contains(LocalOwnerRules.KEY_LOCAL_OWNER)) {
+                PrefsPlaySyncStorage.adoptLegacyRecords(context, newOwner)
+                TraktRepository.adoptLegacyConnection(context, newOwner)
+            }
+            val plan = LocalOwnerRules.switchPlan({ prefs.getString(it, null) }, newOwner)
+            if (plan.isNotEmpty()) {
+                // Yedek, etkin kopya ve sahip tek seferde yazılır; yarım geçiş olmaz.
+                prefs.edit().apply { plan.forEach { (key, value) -> putString(key, value) } }.commit()
+            }
+            dataOwner = newOwner
+            loadLocalData()
+        }
+        TraktRepository(context, this).disconnectIfOtherAccount(uid)
+        if (previousOwner != null && previousOwner != newOwner) {
+            _ownerSession.value++
+            com.kaan.watchlist.widget.WidgetUpdater.requestUpdate(context)
+            // Hesap kapalıyken bekleyen Trakt gönderimleri, sahibi geri gelince sürer.
+            val traktRepo = TraktRepository(context, this)
+            if (traktRepo.isConnected() && traktRepo.isAutoPushEnabled()) {
+                com.kaan.watchlist.util.TraktSyncWorker.enqueue(context)
+            }
+        }
+    }
+
+    private fun guestDeclinedKey(uid: String) = "guest_merge_declined_$uid"
+
+    private fun guestData(): OwnerData =
+        // Misafir etkin sahipken verisi yedekte değil, etkin kopyadadır.
+        if (dataOwner == LocalOwnerRules.GUEST) OwnerData(_myList.value, _favorites.value, _notes.value) else guestBackup()
+
+    private fun guestBackup(): OwnerData = try {
+        val listType = object : TypeToken<List<MediaItem>>() {}.type
+        val notesType = object : TypeToken<Map<Int, String>>() {}.type
+        fun read(key: String) = prefs.getString(LocalOwnerRules.backupKey(key, LocalOwnerRules.GUEST), null)
+        val list: List<MediaItem>? = gson.fromJson(read(LocalOwnerRules.KEY_MY_LIST), listType)
+        val favs: List<MediaItem>? = gson.fromJson(read(LocalOwnerRules.KEY_FAVORITES), listType)
+        val guestNotes: Map<Int, String>? = gson.fromJson(read(LocalOwnerRules.KEY_NOTES), notesType)
+        OwnerData(
+            list.orEmpty().map { it.sanitized() },
+            favs.orEmpty().map { it.sanitized() },
+            guestNotes.orEmpty()
+        )
+    } catch (e: Exception) {
+        Log.e("MediaRepository", "Misafir verisi okunamadı", e)
+        OwnerData()
+    }
+
+    private fun mergedGuestKeys(): Set<String> = prefs.getStringSet(KEY_GUEST_MERGED, null).orEmpty()
+
+    private fun pendingGuestData(): OwnerData = GuestMergeRules.pending(guestData(), mergedGuestKeys())
+
+    /** "Misafir listen bu hesaba eklensin mi?" sorusunun cevabı. Misafirin kendi verisi her durumda korunur. */
+    fun answerGuestMerge(add: Boolean) {
+        val uid = activeUid ?: return
+        if (!_guestMergePrompt.value || !isLocalOwner(uid)) return
+        if (add) {
+            mergePendingGuestData()
+        } else {
+            prefs.edit().putBoolean(guestDeclinedKey(uid), true).apply()
+        }
+        _guestMergePrompt.value = false
+        refreshGuestVisibility()
+    }
+
+    /** Ayarlar'daki satırdan, kullanıcı onayladıktan sonra çağrılır. Eklenecek bir şey yoksa false. */
+    fun addGuestListToAccount(): Boolean {
+        val uid = activeUid ?: return false
+        if (!allCloudLoaded || !isLocalOwner(uid) || pendingGuestData().isEmpty) return false
+        mergePendingGuestData()
+        _guestMergePrompt.value = false
+        refreshGuestVisibility()
+        return true
+    }
+
+    private fun mergePendingGuestData() {
+        val pending = pendingGuestData()
+        val merged = GuestMergeRules.merge(OwnerData(_myList.value, _favorites.value, _notes.value), pending)
+        _myList.value = merged.myList
+        _favorites.value = merged.favorites
+        _notes.value = merged.notes
+        saveLocalData()
+        updateFirebase()
+        prefs.edit().putStringSet(KEY_GUEST_MERGED, mergedGuestKeys() + GuestMergeRules.keys(pending)).apply()
     }
 
     init {
-        loadLocalData()
+        switchOwner(AuthRepository.currentUid)
         setupAuthStateListener()
     }
 
@@ -171,18 +317,18 @@ class MediaRepository(val context: Context) {
 
             if (newUid != activeUid) {
                 detachFirebaseListeners()
+                switchOwner(newUid)
                 activeUid = newUid
 
                 if (newUid != null) {
                     attachFirebaseListeners(newUid)
                 } else {
                     // Logged out or anonymous
-                    loadLocalData()
                     checkLoaded()
                 }
             } else if (newUid == null && !_isDataLoaded.value) {
                 // Initial call when user is not logged in / anonymous (activeUid is null and newUid is null)
-                loadLocalData()
+                switchOwner(null)
                 checkLoaded()
             }
         }
@@ -210,14 +356,20 @@ class MediaRepository(val context: Context) {
         // 1. My List Listener
         myListListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
+                if (activeUid != uid || !isLocalOwner(uid)) return
                 Log.d("FirebaseSync", "READ myList: exists=${snapshot.exists()}, count=${snapshot.childrenCount}")
                 if (snapshot.exists() && snapshot.value != null) {
                     val type = object : TypeToken<List<MediaItem>>() {}.type
                     val jsonStr = gson.toJson(snapshot.value)
                     val list: List<MediaItem>? = gson.fromJson(jsonStr, type)
                     if (list != null) {
-                        _myList.value = list.map { it.sanitized() }
+                        val cloud = list.map { it.sanitized() }
+                        // Bulut ilk kez inerken bu arada eklenenler kaybolmasın.
+                        val early = if (myListLoaded || isCloudSynced(uid)) emptyList()
+                            else _myList.value.filterNot { cloud.hasMedia(it.id, it.type) }
+                        _myList.value = cloud + early
                         saveLocalData()
+                        if (early.isNotEmpty()) db.getReference("users/$uid/myList").setValue(_myList.value)
                     }
                 } else {
                     // If Firebase is empty but local has data, upload local data for first sync
@@ -239,14 +391,19 @@ class MediaRepository(val context: Context) {
         // 2. Favorites Listener
         favsListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
+                if (activeUid != uid || !isLocalOwner(uid)) return
                 Log.d("FirebaseSync", "READ favorites: exists=${snapshot.exists()}, count=${snapshot.childrenCount}")
                 if (snapshot.exists() && snapshot.value != null) {
                     val type = object : TypeToken<List<MediaItem>>() {}.type
                     val jsonStr = gson.toJson(snapshot.value)
                     val list: List<MediaItem>? = gson.fromJson(jsonStr, type)
                     if (list != null) {
-                        _favorites.value = list.map { it.sanitized() }
+                        val cloud = list.map { it.sanitized() }
+                        val early = if (favsLoaded || isCloudSynced(uid)) emptyList()
+                            else _favorites.value.filterNot { cloud.hasMedia(it.id, it.type) }
+                        _favorites.value = cloud + early
                         saveLocalData()
+                        if (early.isNotEmpty()) db.getReference("users/$uid/favorites").setValue(_favorites.value)
                     }
                 } else {
                     if (_favorites.value.isNotEmpty()) {
@@ -267,6 +424,7 @@ class MediaRepository(val context: Context) {
         // 3. Notes Listener
         notesListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
+                if (activeUid != uid || !isLocalOwner(uid)) return
                 Log.d("FirebaseSync", "READ notes: exists=${snapshot.exists()}, count=${snapshot.childrenCount}")
                 if (snapshot.exists() && snapshot.value != null) {
                     val type = object : TypeToken<Map<String, String>>() {}.type
@@ -274,8 +432,13 @@ class MediaRepository(val context: Context) {
                     val map: Map<String, String>? = gson.fromJson(jsonStr, type)
                     if (map != null) {
                         val intMap = map.mapKeys { it.key.toIntOrNull() ?: -1 }.filterKeys { it != -1 }
-                        _notes.value = intMap
+                        val early = if (notesLoaded || isCloudSynced(uid)) emptyMap()
+                            else _notes.value.filterKeys { it !in intMap }
+                        _notes.value = intMap + early
                         saveLocalData()
+                        if (early.isNotEmpty()) {
+                            db.getReference("users/$uid/notes").setValue(_notes.value.mapKeys { it.key.toString() })
+                        }
                     }
                 } else {
                     if (_notes.value.isNotEmpty()) {
@@ -284,6 +447,8 @@ class MediaRepository(val context: Context) {
                         db.getReference("users/$uid/notes").setValue(stringNotes)
                     }
                 }
+                notesLoaded = true
+                checkLoaded()
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -351,23 +516,44 @@ class MediaRepository(val context: Context) {
         val user = auth.currentUser
         if (user != null && !user.isAnonymous) {
             val uid = user.uid
+            if (!isLocalOwner(uid)) {
+                Log.d("FirebaseSync", "WRITE SKIPPED: local data belongs to another owner")
+                return
+            }
+            // Hesap bu cihazda ilk kez açıldıysa, bulut verisi inmeden eksik yerel liste üzerine yazılmaz.
+            val synced = isCloudSynced(uid)
             Log.d("FirebaseSync", "WRITE REQUEST: uid=$uid, myListCount=${_myList.value.size}, favsCount=${_favorites.value.size}, notesCount=${_notes.value.size}")
 
-            db.getReference("users/$uid/myList").setValue(_myList.value)
+            if (synced || myListLoaded) db.getReference("users/$uid/myList").setValue(_myList.value)
                 .addOnSuccessListener { Log.d("FirebaseSync", "WRITE SUCCESS: users/$uid/myList") }
                 .addOnFailureListener { e -> Log.e("FirebaseSync", "WRITE FAILURE: users/$uid/myList", e) }
 
-            db.getReference("users/$uid/favorites").setValue(_favorites.value)
+            if (synced || favsLoaded) db.getReference("users/$uid/favorites").setValue(_favorites.value)
                 .addOnSuccessListener { Log.d("FirebaseSync", "WRITE SUCCESS: users/$uid/favorites") }
                 .addOnFailureListener { e -> Log.e("FirebaseSync", "WRITE FAILURE: users/$uid/favorites", e) }
 
             val stringNotes = _notes.value.mapKeys { it.key.toString() }
-            db.getReference("users/$uid/notes").setValue(stringNotes)
+            if (synced || notesLoaded) db.getReference("users/$uid/notes").setValue(stringNotes)
                 .addOnSuccessListener { Log.d("FirebaseSync", "WRITE SUCCESS: users/$uid/notes") }
                 .addOnFailureListener { e -> Log.e("FirebaseSync", "WRITE FAILURE: users/$uid/notes", e) }
         } else {
             Log.d("FirebaseSync", "WRITE SKIPPED: User is guest or anonymous")
         }
+    }
+
+    /**
+     * Otomatik yenilemelerin buluta yazması: yalnızca bu oturumda buluttan inmiş listeler, o anki halleriyle yazılır.
+     * Notlara dokunulmaz. İki liste de yazılabildiyse true.
+     */
+    private fun autoUpdateFirebase(): Boolean {
+        val uid = auth.currentUser?.takeIf { !it.isAnonymous }?.uid
+        val owner = if (uid != null && activeUid == uid && isLocalOwner(uid)) uid else null
+        val writeList = LocalOwnerRules.canAutoWrite(uid, owner, myListLoaded)
+        val writeFavorites = LocalOwnerRules.canAutoWrite(uid, owner, favsLoaded)
+        Log.d("FirebaseSync", "AUTO WRITE: myList=$writeList (${_myList.value.size}), favorites=$writeFavorites (${_favorites.value.size})")
+        if (writeList) db.getReference("users/$uid/myList").setValue(_myList.value)
+        if (writeFavorites) db.getReference("users/$uid/favorites").setValue(_favorites.value)
+        return writeList && writeFavorites
     }
 
     private fun loadLocalData() {
@@ -389,11 +575,15 @@ class MediaRepository(val context: Context) {
     }
 
     private fun saveLocalData() {
-        prefs.edit().apply {
-            putString("my_list", gson.toJson(_myList.value))
-            putString("favorites", gson.toJson(_favorites.value))
-            putString("notes", gson.toJson(_notes.value))
-            apply()
+        synchronized(ownerLock) {
+            // Etkin kopya başka sahibe geçtiyse eski sahibin verisi üzerine yazılmaz.
+            if (prefs.getString(LocalOwnerRules.KEY_LOCAL_OWNER, null) != dataOwner) return
+            prefs.edit().apply {
+                putString("my_list", gson.toJson(_myList.value))
+                putString("favorites", gson.toJson(_favorites.value))
+                putString("notes", gson.toJson(_notes.value))
+                apply()
+            }
         }
         com.kaan.watchlist.widget.WidgetUpdater.requestUpdate(context)
     }
@@ -543,8 +733,8 @@ class MediaRepository(val context: Context) {
     }
 
     private fun mapDtoToMediaItem(dto: MediaDto, fallbackType: MediaType): MediaItem {
-        val existingFav = _favorites.value.find { it.id == dto.id }
-        val existingList = _myList.value.find { it.id == dto.id }
+        val existingFav = _favorites.value.findMedia(dto.id, fallbackType)
+        val existingList = _myList.value.findMedia(dto.id, fallbackType)
         
         val isFav = existingFav != null
         val inList = existingList != null
@@ -574,13 +764,12 @@ class MediaRepository(val context: Context) {
 
     fun toggleFavorite(item: MediaItem) {
         val currentFavs = _favorites.value.toMutableList()
-        val exists = currentFavs.find { it.id == item.id }
+        val exists = currentFavs.findMedia(item.id, item.type)
         if (exists != null) {
             currentFavs.remove(exists)
             // Elle çıkarılan favori Play'den geri eklenmesin.
             PlayFavoritesSync.markRemoved(playSyncStorage, exists.type, exists.id)
-            val stillInList = _myList.value.any { it.id == item.id }
-            if (!stillInList) {
+            if (!MediaListRules.isNoteStillUsed(item.id, _myList.value, currentFavs)) {
                 removeNote(item.id)
             }
         } else {
@@ -589,7 +778,7 @@ class MediaRepository(val context: Context) {
         }
         _favorites.value = currentFavs
         saveLocalData()
-        updateListIfNecessary(item.id, isFavorite = exists == null)
+        updateListIfNecessary(item.id, item.type, isFavorite = exists == null)
         updateFirebase()
     }
 
@@ -604,6 +793,8 @@ class MediaRepository(val context: Context) {
             traktRepo.setLastEnqueueStatus("SKIPPED_AUTO_PUSH_OFF")
             return
         }
+        val owner = traktRepo.ownerUid
+        if (owner != dataOwner) return
 
         CoroutineScope(Dispatchers.IO).launch {
             val filteredItems = mutableListOf<SyncQueueItem>()
@@ -621,6 +812,8 @@ class MediaRepository(val context: Context) {
                     filteredItems.add(item)
                 }
             }
+            // Bu arada hesap değiştiyse eski hesabın gönderimi yenisinin kuyruğuna girmesin.
+            if (!traktRepo.isConnected() || traktRepo.ownerUid != owner) return@launch
             if (filteredItems.isNotEmpty()) {
                 for (item in filteredItems) {
                     TraktSyncQueue.enqueue(context, item)
@@ -638,17 +831,13 @@ class MediaRepository(val context: Context) {
     }
 
     fun toggleList(item: MediaItem) {
-        val currentList = _myList.value.toMutableList()
-        val exists = currentList.find { it.id == item.id }
+        val exists = _myList.value.findMedia(item.id, item.type)
+        val currentList = MediaListRules.toggleInList(_myList.value, item, System.currentTimeMillis())
         if (exists != null) {
-            currentList.remove(exists)
-            val stillInFavs = _favorites.value.any { it.id == item.id }
-            if (!stillInFavs) {
+            if (!MediaListRules.isNoteStillUsed(item.id, currentList, _favorites.value)) {
                 removeNote(item.id)
             }
         } else {
-            val now = System.currentTimeMillis()
-            currentList.add(item.copy(isInList = true, isWatched = false, addedAt = item.addedAt ?: now))
             enqueueTraktSync(
                 SyncQueueItem(
                     actionType = SyncActionType.WATCHLIST,
@@ -659,13 +848,38 @@ class MediaRepository(val context: Context) {
         }
         _myList.value = currentList
         saveLocalData()
-        updateFavIfNecessary(item.id, isInList = exists == null)
+        updateFavIfNecessary(item.id, item.type, isInList = exists == null)
+        updateFirebase()
+    }
+
+    /** Listeden çıkarılmadan önceki tam kayıt; [restoreRemoved] ile geri konur. */
+    fun captureForUndo(item: MediaItem): RemovedRecord? =
+        UndoRules.capture(_myList.value, _notes.value, item.id, item.type)
+
+    /** Çıkarma Trakt'a bildirilmediği için geri alma da bildirilmez. */
+    fun restoreRemoved(record: RemovedRecord) {
+        val restored = UndoRules.restore(_myList.value, _favorites.value, _notes.value, record)
+        _myList.value = restored.myList
+        _favorites.value = restored.favorites
+        _notes.value = restored.notes
+        saveLocalData()
+        updateFirebase()
+    }
+
+    /** "İzledim" işaretini geri alır; [before] işaretlemeden önceki kayıttır. */
+    fun undoEpisodeWatched(before: MediaItem, season: Int, episode: Int) {
+        if (!_myList.value.hasMedia(before.id, before.type)) return
+        setEpisodeWatched(before, season, episode, watched = false)
+        val current = _myList.value.findMedia(before.id, before.type) ?: return
+        val updated = UndoRules.undoEpisode(current, before, season, episode)
+        updateListIfNecessary(before.id, before.type, updatedItem = updated)
+        updateFavIfNecessary(before.id, before.type, updatedItem = updated)
         updateFirebase()
     }
 
     fun addToList(item: MediaItem, watched: Boolean) {
         val currentList = _myList.value.toMutableList()
-        val exists = currentList.find { it.id == item.id }
+        val exists = currentList.findMedia(item.id, item.type)
         if (exists != null) {
             return // Zaten listedeyse hiçbir şey yapma
         }
@@ -681,7 +895,7 @@ class MediaRepository(val context: Context) {
         _myList.value = currentList
 
         val currentFavs = _favorites.value.toMutableList()
-        val favIndex = currentFavs.indexOfFirst { it.id == item.id }
+        val favIndex = currentFavs.indexOfMedia(item.id, item.type)
         if (favIndex != -1) {
             currentFavs[favIndex] = currentFavs[favIndex].copy(
                 isInList = true,
@@ -726,25 +940,8 @@ class MediaRepository(val context: Context) {
             PlaySyncStore.markUnmarked(playSyncStorage, item.type, item.id)
         }
 
-        val currentList = _myList.value.toMutableList()
-        val listIndex = currentList.indexOfFirst { it.id == item.id }
-        if (listIndex != -1) {
-            currentList[listIndex] = currentList[listIndex].copy(
-                isWatched = newWatchedStatus,
-                watchedAt = newWatchedAt
-            )
-            _myList.value = currentList
-        }
-
-        val currentFavs = _favorites.value.toMutableList()
-        val favIndex = currentFavs.indexOfFirst { it.id == item.id }
-        if (favIndex != -1) {
-            currentFavs[favIndex] = currentFavs[favIndex].copy(
-                isWatched = newWatchedStatus,
-                watchedAt = newWatchedAt
-            )
-            _favorites.value = currentFavs
-        }
+        _myList.value = MediaListRules.setWatched(_myList.value, item, newWatchedStatus, newWatchedAt)
+        _favorites.value = MediaListRules.setWatched(_favorites.value, item, newWatchedStatus, newWatchedAt)
 
         saveLocalData()
         updateFirebase()
@@ -765,22 +962,22 @@ class MediaRepository(val context: Context) {
 
     fun setUserRating(item: MediaItem, rating: Int?) {
         val now = System.currentTimeMillis()
-        val inList = _myList.value.any { it.id == item.id }
-        val inFav = _favorites.value.any { it.id == item.id }
+        val inList = _myList.value.hasMedia(item.id, item.type)
+        val inFav = _favorites.value.hasMedia(item.id, item.type)
 
         if (!inList && !inFav) {
             addToList(item, watched = true)
         }
 
         val currentList = _myList.value.toMutableList()
-        val listIndex = currentList.indexOfFirst { it.id == item.id }
+        val listIndex = currentList.indexOfMedia(item.id, item.type)
         if (listIndex != -1) {
             currentList[listIndex] = currentList[listIndex].copy(userRating = rating)
             _myList.value = currentList
         }
 
         val currentFavs = _favorites.value.toMutableList()
-        val favIndex = currentFavs.indexOfFirst { it.id == item.id }
+        val favIndex = currentFavs.indexOfMedia(item.id, item.type)
         if (favIndex != -1) {
             currentFavs[favIndex] = currentFavs[favIndex].copy(userRating = rating)
             _favorites.value = currentFavs
@@ -803,7 +1000,7 @@ class MediaRepository(val context: Context) {
     }
 
     fun setEpisodeWatched(item: MediaItem, season: Int, episode: Int, watched: Boolean) {
-        val inList = _myList.value.any { it.id == item.id }
+        val inList = _myList.value.hasMedia(item.id, item.type)
         if (!inList) {
             addToList(item, watched = false)
         }
@@ -813,7 +1010,7 @@ class MediaRepository(val context: Context) {
         }
 
         val key = "S${season}_E${episode}"
-        val targetItem = _myList.value.find { it.id == item.id } ?: item
+        val targetItem = _myList.value.findMedia(item.id, item.type) ?: item
         val newEpisodes = targetItem.watchedEpisodes.toMutableMap()
         val now = System.currentTimeMillis()
 
@@ -829,8 +1026,8 @@ class MediaRepository(val context: Context) {
             lastWatchedEpisode = if (watched) episode else targetItem.lastWatchedEpisode
         )
 
-        updateListIfNecessary(item.id, isInList = true, updatedItem = updatedItem)
-        updateFavIfNecessary(item.id, isInList = true, updatedItem = updatedItem)
+        updateListIfNecessary(item.id, item.type, isInList = true, updatedItem = updatedItem)
+        updateFavIfNecessary(item.id, item.type, isInList = true, updatedItem = updatedItem)
         saveLocalData()
         updateFirebase()
 
@@ -849,7 +1046,7 @@ class MediaRepository(val context: Context) {
     }
 
     fun setSeasonWatched(item: MediaItem, season: Int, episodeCount: Int, watched: Boolean) {
-        val inList = _myList.value.any { it.id == item.id }
+        val inList = _myList.value.hasMedia(item.id, item.type)
         if (!inList) {
             addToList(item, watched = false)
         }
@@ -860,7 +1057,7 @@ class MediaRepository(val context: Context) {
             }
         }
 
-        val targetItem = _myList.value.find { it.id == item.id } ?: item
+        val targetItem = _myList.value.findMedia(item.id, item.type) ?: item
         val newEpisodes = targetItem.watchedEpisodes.toMutableMap()
         val now = System.currentTimeMillis()
 
@@ -879,8 +1076,8 @@ class MediaRepository(val context: Context) {
             lastWatchedEpisode = if (watched) episodeCount else targetItem.lastWatchedEpisode
         )
 
-        updateListIfNecessary(item.id, isInList = true, updatedItem = updatedItem)
-        updateFavIfNecessary(item.id, isInList = true, updatedItem = updatedItem)
+        updateListIfNecessary(item.id, item.type, isInList = true, updatedItem = updatedItem)
+        updateFavIfNecessary(item.id, item.type, isInList = true, updatedItem = updatedItem)
         saveLocalData()
         updateFirebase()
 
@@ -907,9 +1104,9 @@ class MediaRepository(val context: Context) {
         }
     }
     
-    private fun updateListIfNecessary(id: Int, isFavorite: Boolean? = null, isInList: Boolean? = null, updatedItem: MediaItem? = null) {
+    private fun updateListIfNecessary(id: Int, type: MediaType, isFavorite: Boolean? = null, isInList: Boolean? = null, updatedItem: MediaItem? = null) {
         val currentList = _myList.value.toMutableList()
-        val index = currentList.indexOfFirst { it.id == id }
+        val index = currentList.indexOfMedia(id, type)
         if (index != -1) {
             val base = updatedItem ?: currentList[index]
             val withFav = if (isFavorite != null) base.copy(isFavorite = isFavorite) else base
@@ -919,9 +1116,9 @@ class MediaRepository(val context: Context) {
         }
     }
 
-    private fun updateFavIfNecessary(id: Int, isInList: Boolean? = null, isFavorite: Boolean? = null, updatedItem: MediaItem? = null) {
+    private fun updateFavIfNecessary(id: Int, type: MediaType, isInList: Boolean? = null, isFavorite: Boolean? = null, updatedItem: MediaItem? = null) {
         val currentFavs = _favorites.value.toMutableList()
-        val index = currentFavs.indexOfFirst { it.id == id }
+        val index = currentFavs.indexOfMedia(id, type)
         if (index != -1) {
             val base = updatedItem ?: currentFavs[index]
             val withList = if (isInList != null) base.copy(isInList = isInList) else base
@@ -939,6 +1136,18 @@ class MediaRepository(val context: Context) {
             Log.e("MediaRepository", "Error fetching tv season details: ${e.message}")
             null
         }
+    }
+
+    /** Play kartlarının geniş görseli; yoksa veya ağ hatasında null. */
+    suspend fun getBackdropPath(mediaId: Int, type: MediaType): String? = try {
+        if (type == MediaType.MOVIE) {
+            tmdbApi.getMovieDetails(mediaId, apiKey, language = currentLanguage, append = "").backdropPath
+        } else {
+            tmdbApi.getTvDetails(mediaId, apiKey, language = currentLanguage, append = "").backdropPath
+        }
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        null
     }
 
     suspend fun getWatchProviders(mediaId: Int, type: MediaType): WatchProviderCountryDto? {
@@ -981,6 +1190,7 @@ class MediaRepository(val context: Context) {
     }
 
     suspend fun fetchMediaDetails(item: MediaItem, persist: Boolean = true): MediaItem {
+        val session = _ownerSession.value
         if (apiKey.isBlank() || apiKey == "BURAYA_KULLANICININ_TMDB_API_KEY_DEGERI_GELECEK") return item
         return try {
             val dto = if (item.type == MediaType.MOVIE) {
@@ -1029,22 +1239,22 @@ class MediaRepository(val context: Context) {
                 releaseDate = if (item.type == MediaType.MOVIE) dto.releaseDate else item.releaseDate
             )
             
-            var finalItem = freshItem
-            val inList = _myList.value.any { it.id == item.id }
-            val inFav = _favorites.value.any { it.id == item.id }
-            if (inList || inFav) {
-                val latest = _myList.value.find { it.id == item.id } ?: _favorites.value.find { it.id == item.id } ?: item
-                finalItem = mergeTmdbFields(latest, freshItem)
-                
-                updateListIfNecessary(item.id, updatedItem = finalItem)
-                updateFavIfNecessary(item.id, updatedItem = finalItem)
+            // Listeye yazma Main'de tek adımda yapılır; istek sürerken hesap değiştiyse listeye dokunulmaz.
+            withContext(Dispatchers.Main.immediate) {
+                if (session != _ownerSession.value) return@withContext freshItem
+                val latest = _myList.value.findMedia(item.id, item.type)
+                    ?: _favorites.value.findMedia(item.id, item.type)
+                    ?: return@withContext freshItem
+                val finalItem = mergeTmdbFields(latest, freshItem)
+
+                updateListIfNecessary(item.id, item.type, updatedItem = finalItem)
+                updateFavIfNecessary(item.id, item.type, updatedItem = finalItem)
                 if (persist) {
                     saveLocalData()
-                    updateFirebase()
+                    autoUpdateFirebase()
                 }
+                finalItem
             }
-            
-            finalItem
         } catch (e: Exception) {
             Log.e("MediaRepository", "Error fetching details for id=${item.id}: ${e.message}")
             item
@@ -1052,7 +1262,8 @@ class MediaRepository(val context: Context) {
     }
 
     suspend fun refreshUpcomingInfo(): List<MediaItem> = coroutineScope {
-        val allItems = (_myList.value + _favorites.value).distinctBy { it.id }.take(40)
+        val session = _ownerSession.value
+        val allItems = (_myList.value + _favorites.value).distinctBy { it.mediaKey }.take(40)
         if (allItems.isEmpty()) return@coroutineScope emptyList()
 
         val lastRefresh = prefs.getLong("upcoming_last_refresh", 0L)
@@ -1066,19 +1277,17 @@ class MediaRepository(val context: Context) {
             return@coroutineScope getUpcomingFromLocal(allItems)
         }
 
-        val updatedList = mutableListOf<MediaItem>()
+        val loadedAtStart = myListLoaded && favsLoaded
         for (chunk in allItems.chunked(5)) {
-            val jobs = chunk.map { item ->
-                async { fetchMediaDetails(item, persist = false) }
-            }
-            updatedList.addAll(jobs.awaitAll())
+            chunk.map { item -> async { fetchMediaDetails(item, persist = false) } }.awaitAll()
         }
+        if (session != _ownerSession.value) return@coroutineScope emptyList()
 
+        // Bulut listesi beklenmez; inmediyse yalnızca yerel kayıt güncellenir ve yenileme sonra tekrarlanabilir.
         saveLocalData()
-        updateFirebase()
-
-        prefs.edit().putLong("upcoming_last_refresh", now).apply()
-        return@coroutineScope getUpcomingFromLocal(updatedList)
+        if (autoUpdateFirebase() && loadedAtStart) prefs.edit().putLong("upcoming_last_refresh", now).apply()
+        // Yenileme sürerken buluttan inen kayıtlar da görünsün diye güncel liste kullanılır.
+        return@coroutineScope getUpcomingFromLocal((_myList.value + _favorites.value).distinctBy { it.mediaKey }.take(40))
     }
 
     private fun getUpcomingFromLocal(items: List<MediaItem>): List<MediaItem> {
@@ -1281,7 +1490,8 @@ class MediaRepository(val context: Context) {
     }
 
     suspend fun refreshAllMediaLanguage() = coroutineScope {
-        val allItems = (_myList.value + _favorites.value).distinctBy { it.id }
+        val session = _ownerSession.value
+        val allItems = (_myList.value + _favorites.value).distinctBy { it.mediaKey }
         if (allItems.isEmpty()) return@coroutineScope
 
         for (chunk in allItems.chunked(5)) {
@@ -1290,9 +1500,10 @@ class MediaRepository(val context: Context) {
             }
             jobs.awaitAll()
         }
-        
+        if (session != _ownerSession.value) return@coroutineScope
+
         saveLocalData()
-        updateFirebase()
+        autoUpdateFirebase()
     }
 
     suspend fun syncPlayWatched() {
@@ -1300,15 +1511,27 @@ class MediaRepository(val context: Context) {
             return
         }
         try {
-            syncPlayWatchedLocked()
-            syncPlayFavoritesLocked()
+            // Senkron sürerken hesap değiştiyse eski sonuç atılır; yeni sahip için baştan çalışır.
+            do {
+                val session = _ownerSession.value
+                syncPlayWatchedLocked(session)
+                syncPlayFavoritesLocked(session)
+            } while (session != _ownerSession.value)
         } finally {
             syncMutex.unlock()
         }
     }
 
-    /** Play'den gelen TMDB kaydı (izlenenler ve favoriler ortak); ağ hatasında null. */
-    private suspend fun fetchPlayMediaItem(tmdbId: Int, type: MediaType): MediaItem? =
+    /**
+     * Play'den yalnızca gerçek hesapla girilmişken ve veri o oturumun sahibine aitken aktarılır;
+     * giriş ekranındaki veya kayıt anındaki kısa oturuma kayıt eklenmez.
+     */
+    private fun canSyncPlay(session: Int): Boolean =
+        _isDataLoaded.value && isLoggedIn && AuthRepository.isSignedIn && session == _ownerSession.value &&
+            dataOwner == LocalOwnerRules.ownerOf(AuthRepository.currentUid)
+
+    /** Yalnızca kimliği bilinen yapımın kaydı (Play, bildirim ve widget'tan gelenler); ağ hatasında null. */
+    suspend fun fetchMediaById(tmdbId: Int, type: MediaType): MediaItem? =
         try {
             val dto = if (type == MediaType.MOVIE) {
                 tmdbApi.getMovieDetails(tmdbId, apiKey, language = currentLanguage)
@@ -1336,14 +1559,15 @@ class MediaRepository(val context: Context) {
      * tutar), ağ aşaması IO'da, uygulama Main'de güncel liste üzerinde, id + tür eşleştirme, işlendi kaydı
      * saveLocalData()'dan sonra. Elle çıkarılan favori geri eklenmez ([PlayFavoritesSync.markRemoved]).
      */
-    private suspend fun syncPlayFavoritesLocked() {
+    private suspend fun syncPlayFavoritesLocked(session: Int) {
         val (snapshotMyList, snapshotFavorites) = withContext(Dispatchers.Main) {
-            if (!_isDataLoaded.value) {
+            if (!canSyncPlay(session)) {
                 return@withContext null
             }
             _myList.value to _favorites.value
         } ?: return
 
+        val storage = playSyncStorage
         val payload = withContext(Dispatchers.IO) {
             val playFavorites = PlayBridgeClient.queryFavorites(context)
             if (playFavorites.isNullOrEmpty()) return@withContext null
@@ -1351,22 +1575,22 @@ class MediaRepository(val context: Context) {
                 playFavorites = playFavorites,
                 myList = snapshotMyList,
                 favorites = snapshotFavorites,
-                storage = playSyncStorage,
-                fetchTmdbMediaItem = { tmdbId, type -> fetchPlayMediaItem(tmdbId, type) }
+                storage = storage,
+                fetchTmdbMediaItem = { tmdbId, type -> fetchMediaById(tmdbId, type) }
             )
         } ?: return
 
         if (payload.playFavorites.isEmpty()) return
 
         withContext(Dispatchers.Main) {
-            if (!_isDataLoaded.value) {
+            if (!canSyncPlay(session)) {
                 return@withContext
             }
             val result = PlayFavoritesSync.applyPayload(
                 payload = payload,
                 latestMyList = _myList.value,
                 latestFavorites = _favorites.value,
-                storage = playSyncStorage
+                storage = storage
             )
             if (result.addedCount > 0) {
                 _myList.value = result.updatedMyList
@@ -1376,7 +1600,7 @@ class MediaRepository(val context: Context) {
             }
             // İşlendi kaydı ancak yerel kayıttan SONRA (eklenen yoksa veri değişmedi).
             for ((key, timestamp) in result.processedKeysToSave) {
-                playSyncStorage.putLong(key, timestamp)
+                storage.putLong(key, timestamp)
             }
             if (result.addedCount > 0) {
                 android.widget.Toast.makeText(
@@ -1388,15 +1612,17 @@ class MediaRepository(val context: Context) {
         }
     }
 
-    private suspend fun syncPlayWatchedLocked() {
+    private suspend fun syncPlayWatchedLocked(session: Int) {
         run {
             // Snapshot current lists on Dispatchers.Main before async IO phase
             val (snapshotMyList, snapshotFavorites) = withContext(Dispatchers.Main) {
-                if (!_isDataLoaded.value) {
+                if (!canSyncPlay(session)) {
                     return@withContext null
                 }
                 _myList.value to _favorites.value
             } ?: return
+
+            val storage = playSyncStorage
 
             // Phase 1: Async network phase on Dispatchers.IO
             val payload = withContext(Dispatchers.IO) {
@@ -1407,8 +1633,8 @@ class MediaRepository(val context: Context) {
                     playItems = playItems,
                     myList = snapshotMyList,
                     favorites = snapshotFavorites,
-                    storage = playSyncStorage,
-                    fetchTmdbMediaItem = { tmdbId, type -> fetchPlayMediaItem(tmdbId, type) }
+                    storage = storage,
+                    fetchTmdbMediaItem = { tmdbId, type -> fetchMediaById(tmdbId, type) }
                 )
             } ?: return
 
@@ -1416,14 +1642,14 @@ class MediaRepository(val context: Context) {
 
             // Phase 2: Atomic state update on Dispatchers.Main (no suspension points)
             withContext(Dispatchers.Main) {
-                if (!_isDataLoaded.value) {
+                if (!canSyncPlay(session)) {
                     return@withContext
                 }
                 val syncResult = PlaySyncManager.applySyncPayload(
                     payload = payload,
                     latestMyList = _myList.value,
                     latestFavorites = _favorites.value,
-                    storage = playSyncStorage
+                    storage = storage
                 )
 
                 if (syncResult.newlyMarkedCount > 0) {
@@ -1436,7 +1662,7 @@ class MediaRepository(val context: Context) {
 
                     // ONLY AFTER saveLocalData(), mark processed timestamps in storage
                     for ((key, timestamp) in syncResult.processedKeysToSave) {
-                        playSyncStorage.putLong(key, timestamp)
+                        storage.putLong(key, timestamp)
                     }
 
                     if (syncResult.queuedTraktItems.isNotEmpty()) {
@@ -1455,5 +1681,7 @@ class MediaRepository(val context: Context) {
 
     companion object {
         private val syncMutex = Mutex()
+        private val ownerLock = Any()
+        private const val KEY_GUEST_MERGED = "guest_merged_keys"
     }
 }

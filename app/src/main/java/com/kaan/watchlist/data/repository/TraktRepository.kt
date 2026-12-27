@@ -76,8 +76,16 @@ class TraktRepository(private val context: Context, private val mediaRepository:
             .create(TraktApi::class.java)
     }
 
+    /** Bağlantıyı kuran hesabın uid'si. */
+    val ownerUid: String? get() = prefs.getString(KEY_OWNER_UID, null)
+
+    /** Misafirken veya bağlantı başka hesabınken false; gönderim ve içe aktarma yapılmaz. */
     fun isConnected(): Boolean {
-        return getAccessToken() != null
+        return getAccessToken() != null && LocalOwnerRules.canUseTrakt(ownerUid, AuthRepository.currentUid)
+    }
+
+    fun disconnectIfOtherAccount(currentUid: String?) {
+        if (getAccessToken() != null && LocalOwnerRules.shouldDisconnectTrakt(ownerUid, currentUid)) disconnect()
     }
 
     fun isAutoPushEnabled(): Boolean = prefs.getBoolean("trakt_auto_push", false)
@@ -108,8 +116,9 @@ class TraktRepository(private val context: Context, private val mediaRepository:
     private fun getRefreshToken(): String? = prefs.getString("refresh_token", null)
     private fun getExpiresAt(): Long = prefs.getLong("expires_at", 0)
 
-    private fun saveTokens(accessToken: String, refreshToken: String, expiresInSec: Long) {
+    private fun saveTokens(accessToken: String, refreshToken: String, expiresInSec: Long, owner: String) {
         prefs.edit()
+            .putString(KEY_OWNER_UID, owner)
             .putString("access_token", accessToken)
             .putString("refresh_token", refreshToken)
             .putLong("expires_at", System.currentTimeMillis() + (expiresInSec * 1000))
@@ -136,6 +145,7 @@ class TraktRepository(private val context: Context, private val mediaRepository:
 
     // Returns true if authenticated, false if failed/expired
     suspend fun pollForToken(deviceCode: String, initialInterval: Long, expiresInSec: Long): Boolean {
+        val owner = AuthRepository.currentUid ?: return false
         var intervalMs = initialInterval * 1000
         val endTime = System.currentTimeMillis() + (expiresInSec * 1000)
 
@@ -145,7 +155,9 @@ class TraktRepository(private val context: Context, private val mediaRepository:
                 val response = traktApi.getDeviceToken(DeviceTokenRequest(deviceCode, clientId))
                 if (response.isSuccessful) {
                     response.body()?.let { tokenResp ->
-                        saveTokens(tokenResp.access_token, tokenResp.refresh_token, tokenResp.expires_in)
+                        // Beklerken hesap değiştiyse bağlantı yeni hesaba yazılmaz.
+                        if (AuthRepository.currentUid != owner) return false
+                        saveTokens(tokenResp.access_token, tokenResp.refresh_token, tokenResp.expires_in, owner)
                         return true
                     }
                 } else {
@@ -181,12 +193,15 @@ class TraktRepository(private val context: Context, private val mediaRepository:
             }
 
             val refreshToken = getRefreshToken() ?: return false
+            val owner = ownerUid ?: return false
             try {
                 val response = traktApi.refreshToken(RefreshTokenRequest(refreshToken, clientId))
+                // Beklerken bağlantı kesildi veya değiştiyse geç gelen sonuç yok sayılır.
+                if (getRefreshToken() != refreshToken) return false
                 if (response.isSuccessful) {
                     val tokenResp = response.body()
                     if (tokenResp != null) {
-                        saveTokens(tokenResp.access_token, tokenResp.refresh_token, tokenResp.expires_in)
+                        saveTokens(tokenResp.access_token, tokenResp.refresh_token, tokenResp.expires_in, owner)
                         return true
                     }
                 } else {
@@ -211,7 +226,7 @@ class TraktRepository(private val context: Context, private val mediaRepository:
             }
             if (!response.isSuccessful) {
                 if (response.code() == 401) {
-                    disconnect()
+                    if (isConnected()) disconnect()
                     throw Exception(context.getString(R.string.trakt_err_session_expired))
                 }
                 throw Exception(context.getString(R.string.trakt_err_api, response.code()))
@@ -224,7 +239,14 @@ class TraktRepository(private val context: Context, private val mediaRepository:
 
     suspend fun importAll(onProgress: (done: Int, total: Int) -> Unit): ImportResult = coroutineScope {
         if (!isConnected()) return@coroutineScope ImportResult(0, 0, 0, 0)
-        
+        val owner = ownerUid
+        val session = mediaRepository.ownerSession.value
+        fun ensureSameOwner() {
+            if (!isConnected() || ownerUid != owner || mediaRepository.ownerSession.value != session) {
+                throw Exception(context.getString(R.string.trakt_err_session_expired))
+            }
+        }
+
         try {
             refreshIfNeeded()
 
@@ -245,6 +267,8 @@ class TraktRepository(private val context: Context, private val mediaRepository:
             val watchlistShows = deferredWatchlistShows.await()
             val ratedMovies = deferredRatedMovies.await()
             val ratedShows = deferredRatedShows.await()
+
+        ensureSameOwner()
 
         val itemMap = mutableMapOf<Pair<com.kaan.watchlist.domain.model.MediaType, Int>, MediaItemBuilder>()
 
@@ -371,6 +395,7 @@ class TraktRepository(private val context: Context, private val mediaRepository:
             onProgress(doneItems, totalItems)
         }
 
+        ensureSameOwner()
         val stats = mediaRepository.importItems(finalMediaItems)
         
         ImportResult(
@@ -381,6 +406,18 @@ class TraktRepository(private val context: Context, private val mediaRepository:
         )
         } catch (e: Exception) {
             ImportResult(0, 0, 0, 0, errorMessage = e.message ?: context.getString(R.string.trakt_err_unknown))
+        }
+    }
+
+    companion object {
+        private const val KEY_OWNER_UID = "owner_uid"
+
+        /** Sahibi yazılmamış eski bağlantı, güncelleme anında açık olan hesabındır. */
+        fun adoptLegacyConnection(context: Context, owner: String) {
+            val prefs = context.getSharedPreferences("trakt_prefs", Context.MODE_PRIVATE)
+            if (prefs.contains("access_token") && !prefs.contains(KEY_OWNER_UID)) {
+                prefs.edit().putString(KEY_OWNER_UID, owner).apply()
+            }
         }
     }
 

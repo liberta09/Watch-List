@@ -1,12 +1,14 @@
 package com.kaan.watchlist.navigation
 
+import com.kaan.watchlist.domain.model.MediaType
+
 sealed class Screen(val route: String) {
     object Login : Screen("login_screen")
     object Register : Screen("register_screen")
     object Home : Screen("home_screen") // This will be the main host
     object TelegramWeb : Screen("telegram_web")
-    object Detail : Screen("detail_screen/{mediaId}") {
-        fun createRoute(mediaId: Int) = "detail_screen/$mediaId"
+    object Detail : Screen("detail_screen/{type}/{mediaId}") {
+        fun createRoute(type: MediaType, mediaId: Int) = "detail_screen/${type.name}/$mediaId"
     }
     object Stats : Screen("stats_screen")
     object Trailer : Screen("trailer_screen/{videoId}") {

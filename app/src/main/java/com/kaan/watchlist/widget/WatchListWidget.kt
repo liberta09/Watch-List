@@ -38,6 +38,10 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.action.Action
 import android.content.ComponentName
 import com.kaan.watchlist.MainActivity
+import com.kaan.watchlist.ui.theme.AccentText
+import com.kaan.watchlist.ui.theme.AppBackground
+import com.kaan.watchlist.ui.theme.TextMuted
+import com.kaan.watchlist.ui.theme.TextPrimary
 
 class WatchListWidget : GlanceAppWidget() {
     
@@ -58,7 +62,7 @@ class WatchListWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(ColorProvider(android.graphics.Color.parseColor("#0F172A")))
+                    .background(ColorProvider(AppBackground))
                     .padding(12.dp)
                     .cornerRadius(16.dp)
             ) {
@@ -66,7 +70,7 @@ class WatchListWidget : GlanceAppWidget() {
                 Text(
                     text = context.getString(R.string.app_name),
                     style = TextStyle(
-                        color = ColorProvider(android.graphics.Color.parseColor("#3B82F6")),
+                        color = ColorProvider(AccentText),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     ),
@@ -113,7 +117,7 @@ class WatchListWidget : GlanceAppWidget() {
         Text(
             text = title,
             style = TextStyle(
-                color = ColorProvider(android.graphics.Color.WHITE),
+                color = ColorProvider(TextPrimary),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             ),
@@ -126,6 +130,7 @@ class WatchListWidget : GlanceAppWidget() {
         val intent = Intent(LocalContext.current, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("open_media_id", row.id)
+            putExtra("open_media_type", row.type.name)
         }
         
         Column(
@@ -138,7 +143,7 @@ class WatchListWidget : GlanceAppWidget() {
                 text = row.title,
                 maxLines = 1,
                 style = TextStyle(
-                    color = ColorProvider(android.graphics.Color.WHITE),
+                    color = ColorProvider(TextPrimary),
                     fontSize = 13.sp
                 )
             )
@@ -146,7 +151,7 @@ class WatchListWidget : GlanceAppWidget() {
                 text = row.subtitle,
                 maxLines = 1,
                 style = TextStyle(
-                    color = ColorProvider(android.graphics.Color.parseColor("#3B82F6")),
+                    color = ColorProvider(AccentText),
                     fontSize = 11.sp
                 )
             )
@@ -158,7 +163,7 @@ class WatchListWidget : GlanceAppWidget() {
         Text(
             text = text,
             style = TextStyle(
-                color = ColorProvider(android.graphics.Color.GRAY),
+                color = ColorProvider(TextMuted),
                 fontSize = 11.sp
             ),
             modifier = GlanceModifier.padding(top = 2.dp)

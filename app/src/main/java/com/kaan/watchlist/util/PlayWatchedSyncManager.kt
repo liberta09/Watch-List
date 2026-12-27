@@ -21,9 +21,10 @@ interface PlaySyncStorage {
     fun putLong(key: String, value: Long)
 }
 
-class PrefsPlaySyncStorage(context: Context) : PlaySyncStorage {
+/** "Daha önce işlendi" kayıtları; her veri sahibinin (uid veya "guest") kendi dosyası vardır. */
+class PrefsPlaySyncStorage(context: Context, owner: String) : PlaySyncStorage {
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("play_sync_prefs_v2", Context.MODE_PRIVATE)
+        context.getSharedPreferences("${LEGACY_PREFS}_$owner", Context.MODE_PRIVATE)
 
     override fun getLong(key: String, defaultValue: Long): Long {
         return prefs.getLong(key, defaultValue)
@@ -33,6 +34,19 @@ class PrefsPlaySyncStorage(context: Context) : PlaySyncStorage {
         val existing = prefs.getLong(key, 0L)
         val newTime = maxOf(value, existing)
         prefs.edit().putLong(key, newTime).apply()
+    }
+
+    companion object {
+        private const val LEGACY_PREFS = "play_sync_prefs_v2"
+
+        /** Güncellemede sahipsiz eski kayıtlar mevcut sahibe kopyalanır; eski dosya silinmez. */
+        fun adoptLegacyRecords(context: Context, owner: String) {
+            val legacy = context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE).all
+            if (legacy.isEmpty()) return
+            context.getSharedPreferences("${LEGACY_PREFS}_$owner", Context.MODE_PRIVATE).edit().apply {
+                for ((key, value) in legacy) if (value is Long) putLong(key, value)
+            }.commit()
+        }
     }
 }
 

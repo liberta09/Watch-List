@@ -1,200 +1,140 @@
 package com.kaan.watchlist.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import com.kaan.watchlist.R
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
-import com.kaan.watchlist.domain.model.SharedList
-import com.kaan.watchlist.navigation.Screen
-
-import com.kaan.watchlist.ui.theme.BlueAccent
-import com.kaan.watchlist.ui.theme.LightText
-import com.kaan.watchlist.viewmodel.MediaViewModel
-import android.widget.Toast
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
+import com.kaan.watchlist.R
+import com.kaan.watchlist.domain.model.MediaItem
+import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.SharedList
+import com.kaan.watchlist.domain.model.SharedMediaItem
+import com.kaan.watchlist.domain.model.hasMedia
+import com.kaan.watchlist.navigation.Screen
+import com.kaan.watchlist.ui.components.MediaCard
+import com.kaan.watchlist.ui.components.MessagePane
+import com.kaan.watchlist.ui.components.PrimaryButton
+import com.kaan.watchlist.ui.components.RequestTvFocus
+import com.kaan.watchlist.ui.components.ScreenHeader
+import com.kaan.watchlist.ui.components.SkeletonGrid
+import com.kaan.watchlist.ui.components.posterGridCells
+import com.kaan.watchlist.ui.theme.AppBackground
+import com.kaan.watchlist.ui.theme.ScreenPadding
+import com.kaan.watchlist.viewmodel.MediaViewModel
+
+/** Paylaşan kişinin puanı ve izledi bilgisi taşınmaz; bunlar kartta ayrıca yazılır. */
+private fun SharedMediaItem.toMedia() = MediaItem(
+    id = tmdbId,
+    title = title,
+    posterPath = posterPath,
+    backdropPath = null,
+    year = releaseDate.orEmpty().take(4),
+    overview = "",
+    type = if (type == "MOVIE") MediaType.MOVIE else MediaType.TV,
+    releaseDate = releaseDate
+)
 
 @Composable
-fun SharedListScreen(
-    navController: NavController,
-    viewModel: MediaViewModel,
-    code: String
-) {
+fun SharedListScreen(navController: NavController, viewModel: MediaViewModel, code: String) {
+    val context = LocalContext.current
+    val myList by viewModel.myList.collectAsState()
+    val favorites by viewModel.favorites.collectAsState()
     var sharedList by remember { mutableStateOf<SharedList?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    var attempt by remember { mutableStateOf(0) }
+    val backFocus = remember { FocusRequester() }
+    RequestTvFocus(backFocus)
 
-    LaunchedEffect(code) {
+    LaunchedEffect(code, attempt) {
+        loading = true
         viewModel.fetchSharedList(code) { list ->
+            sharedList = list
             loading = false
-            if (list != null) {
-                sharedList = list
-            } else {
-                error = true
-            }
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // App Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 40.dp, bottom = 16.dp, start = 16.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { navController.popBackStack() }) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.general_cancel),
-                    tint = LightText
-                )
-            }
-            Column(modifier = Modifier.padding(start = 8.dp)) {
-                if (sharedList != null) {
-                    Text(
-                        text = sharedList!!.title.ifBlank { stringResource(R.string.settings_unnamed_list) },
-                        color = LightText,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(R.string.shared_list_owner, sharedList!!.ownerName),
-                        color = Color.Gray,
-                        fontSize = 14.sp
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.settings_unnamed_list),
-                        color = LightText,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            if (sharedList != null && sharedList!!.items.isNotEmpty()) {
-                Button(
+    Column(Modifier.fillMaxSize().background(AppBackground).statusBarsPadding().navigationBarsPadding()) {
+        val list = sharedList
+        ScreenHeader(
+            title = list?.title?.ifBlank { null } ?: stringResource(R.string.settings_unnamed_list),
+            subtitle = list?.let { stringResource(R.string.shared_list_owner, it.ownerName) },
+            onBack = { navController.popBackStack() },
+            backDescription = stringResource(R.string.general_back),
+            focusRequester = backFocus
+        )
+        when {
+            loading -> SkeletonGrid(Modifier.padding(horizontal = ScreenPadding))
+            list == null -> MessagePane(
+                stringResource(R.string.shared_list_not_found),
+                actionText = stringResource(R.string.general_retry),
+                onAction = { attempt++ }
+            )
+            list.items.isEmpty() -> MessagePane(stringResource(R.string.empty_list))
+            else -> {
+                PrimaryButton(
+                    stringResource(R.string.shared_list_add_all),
                     onClick = {
-                        val currentMyList = viewModel.myList.value
-                        val newItems = sharedList!!.items.filter { sharedItem ->
-                            currentMyList.none { it.id == sharedItem.tmdbId && it.type.name == sharedItem.type }
-                        }
-                        
+                        val newItems = list.items.filter { shared -> shared.toMedia().let { !viewModel.myList.value.hasMedia(it.id, it.type) } }
                         if (newItems.isEmpty()) {
                             Toast.makeText(context, context.getString(R.string.toast_already_in_list), Toast.LENGTH_SHORT).show()
-                            return@Button
+                        } else {
+                            newItems.forEach { shared ->
+                                viewModel.addToList(
+                                    shared.toMedia().copy(isWatched = shared.isWatched, userRating = shared.userRating, nextEpisodeAirDate = shared.releaseDate),
+                                    watched = shared.isWatched
+                                )
+                            }
+                            Toast.makeText(context, context.getString(R.string.toast_added), Toast.LENGTH_SHORT).show()
                         }
-                        
-                        Toast.makeText(context, context.getString(R.string.toast_adding_items, newItems.size), Toast.LENGTH_SHORT).show()
-                        
-                        val dummyMediaItems = newItems.map { sharedItem ->
-                            com.kaan.watchlist.domain.model.MediaItem(
-                                id = sharedItem.tmdbId,
-                                title = sharedItem.title,
-                                posterPath = sharedItem.posterPath,
-                                backdropPath = null,
-                                year = sharedItem.releaseDate ?: "",
-                                overview = "",
-                                type = if (sharedItem.type == "MOVIE") com.kaan.watchlist.domain.model.MediaType.MOVIE else com.kaan.watchlist.domain.model.MediaType.TV,
-                                isWatched = sharedItem.isWatched,
-                                userRating = sharedItem.userRating,
-                                releaseDate = sharedItem.releaseDate,
-                                nextEpisodeAirDate = sharedItem.releaseDate
-                            )
-                        }
-                        
-                        // We need a way to add multiple items, but MediaViewModel.addToMyList takes one.
-                        // Or we can add them to list. Wait, there's no addAll.
-                        dummyMediaItems.forEach { item ->
-                            viewModel.addToList(item, watched = item.isWatched)
-                        }
-                        
-                        Toast.makeText(context, context.getString(R.string.toast_added), Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
-                ) {
-                    Text(stringResource(R.string.shared_list_add_all), color = Color.White)
-                }
-            }
-        }
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = BlueAccent
+                    icon = R.drawable.ic_wl_plus,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
                 )
-            } else if (error) {
-                Text(
-                    text = stringResource(R.string.shared_list_not_found),
-                    color = Color.Gray,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 110.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
+                    columns = posterGridCells(),
+                    contentPadding = PaddingValues(start = ScreenPadding, end = ScreenPadding, top = 16.dp, bottom = 32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(sharedList!!.items) { item ->
-                        val domainMediaItem = com.kaan.watchlist.domain.model.MediaItem(
-                            id = item.tmdbId,
-                            title = item.title,
-                            posterPath = item.posterPath,
-                            backdropPath = null,
-                            year = item.releaseDate ?: "",
-                            overview = "",
-                            type = if (item.type == "MOVIE") com.kaan.watchlist.domain.model.MediaType.MOVIE else com.kaan.watchlist.domain.model.MediaType.TV,
-                            userRating = item.userRating,
-                            isWatched = item.isWatched
-                        )
-                        com.kaan.watchlist.ui.components.MediaCard(
-                            media = domainMediaItem,
+                    items(list.items) { shared ->
+                        val media = viewModel.withUserState(shared.toMedia(), myList, favorites)
+                        val rating = shared.userRating
+                        MediaCard(
+                            media = media,
                             onClick = {
-                                navController.navigate(Screen.Detail.createRoute(item.tmdbId))
+                                viewModel.cacheMedia(shared.toMedia())
+                                navController.navigate(Screen.Detail.createRoute(media.type, media.id))
                             },
-                            modifier = Modifier.fillMaxWidth(),
                             fillWidth = true,
-                            onToggleList = { }
+                            subtitle = when {
+                                rating != null -> stringResource(R.string.shared_list_rating, rating)
+                                shared.isWatched -> stringResource(R.string.shared_list_watched)
+                                else -> null
+                            },
+                            onToggleWatched = { viewModel.toggleWatchedOrAdd(it) },
+                            onToggleList = { if (!it.isInList) viewModel.addToList(it, watched = false) else viewModel.toggleList(it) }
                         )
                     }
                 }
