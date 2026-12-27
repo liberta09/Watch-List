@@ -136,6 +136,8 @@
     <string name="settings_test_notification">Test bildirimi gönder</string>
     <string name="settings_check_upcoming_now">Yaklaşanları şimdi kontrol et</string>
     <string name="settings_logout">Çıkış yap</string>
+    <string name="settings_logout_confirm">Hesabından çıkmak istiyor musun? Listen hesabında kalır.</string>
+    <string name="settings_logout_stay">Vazgeç</string>
     <string name="settings_trakt_connected">Trakt bağlı</string>
     <string name="settings_trakt_disconnect_btn">Bağlantıyı kes</string>
     <string name="settings_trakt_import_btn">Trakt\'tan içe aktar</string>

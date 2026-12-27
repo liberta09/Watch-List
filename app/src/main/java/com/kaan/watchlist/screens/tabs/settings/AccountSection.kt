@@ -27,6 +27,7 @@ internal fun AccountSection(viewModel: MediaViewModel, onLogout: () -> Unit) {
     val email = remember { AuthRepository.currentEmail.orEmpty() }
     var askGuestAdd by remember { mutableStateOf(false) }
     var askPassword by remember { mutableStateOf(false) }
+    var askLogout by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
 
     Column {
@@ -46,7 +47,7 @@ internal fun AccountSection(viewModel: MediaViewModel, onLogout: () -> Unit) {
                 icon = R.drawable.ic_wl_download
             )
         }
-        SettingRow(stringResource(R.string.settings_logout), onClick = onLogout, icon = R.drawable.ic_wl_logout, titleColor = DangerText, chevron = false, divider = false)
+        SettingRow(stringResource(R.string.settings_logout), onClick = { askLogout = true }, icon = R.drawable.ic_wl_logout, titleColor = DangerText, chevron = false, divider = false)
     }
 
     if (askPassword) {
@@ -66,6 +67,17 @@ internal fun AccountSection(viewModel: MediaViewModel, onLogout: () -> Unit) {
             )
         }
     }
+    if (askLogout) {
+        ConfirmDialog(
+            question = stringResource(R.string.settings_logout_confirm),
+            confirm = stringResource(R.string.settings_logout),
+            onDismiss = { askLogout = false },
+            dismiss = stringResource(R.string.settings_logout_stay)
+        ) {
+            askLogout = false
+            onLogout()
+        }
+    }
     if (askGuestAdd) {
         val added = stringResource(R.string.msg_guest_list_added)
         val failed = stringResource(R.string.msg_guest_list_failed)
@@ -81,7 +93,13 @@ internal fun AccountSection(viewModel: MediaViewModel, onLogout: () -> Unit) {
 }
 
 @Composable
-internal fun ConfirmDialog(question: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmDialog(
+    question: String,
+    confirm: String,
+    onDismiss: () -> Unit,
+    dismiss: String = stringResource(R.string.general_cancel),
+    onConfirm: () -> Unit
+) {
     val focus = remember { FocusRequester() }
     RequestTvFocus(focus)
     WlDialog(
@@ -90,7 +108,7 @@ internal fun ConfirmDialog(question: String, confirm: String, onDismiss: () -> U
             DialogButtons(
                 confirmText = confirm,
                 onConfirm = onConfirm,
-                dismissText = stringResource(R.string.general_cancel),
+                dismissText = dismiss,
                 onDismiss = onDismiss,
                 confirmFocus = focus
             )

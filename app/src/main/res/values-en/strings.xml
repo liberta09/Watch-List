@@ -136,6 +136,8 @@
     <string name="settings_test_notification">Send test notification</string>
     <string name="settings_check_upcoming_now">Check upcoming now</string>
     <string name="settings_logout">Sign out</string>
+    <string name="settings_logout_confirm">Do you want to sign out? Your list stays in your account.</string>
+    <string name="settings_logout_stay">Stay signed in</string>
     <string name="settings_trakt_connected">Trakt connected</string>
     <string name="settings_trakt_disconnect_btn">Disconnect</string>
     <string name="settings_trakt_import_btn">Import from Trakt</string>
