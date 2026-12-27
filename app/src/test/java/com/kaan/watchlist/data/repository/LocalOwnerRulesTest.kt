@@ -159,4 +159,14 @@ class LocalOwnerRulesTest {
         assertFalse(LocalOwnerRules.shouldDisconnectTrakt("A", "A"))
         assertTrue(LocalOwnerRules.shouldDisconnectTrakt("A", "B"))
     }
+
+    @Test
+    fun `otomatik yazma yalnizca liste bu oturumda inmisse yapilir`() {
+        assertTrue(LocalOwnerRules.canAutoWrite("A", "A", loadedThisSession = true))
+        assertFalse(LocalOwnerRules.canAutoWrite("A", "A", loadedThisSession = false))
+        // Oturum yoksa veya yerel veri başka hesabınsa hiç yazılmaz.
+        assertFalse(LocalOwnerRules.canAutoWrite(null, null, loadedThisSession = true))
+        assertFalse(LocalOwnerRules.canAutoWrite("A", "B", loadedThisSession = true))
+        assertFalse(LocalOwnerRules.canAutoWrite("A", LocalOwnerRules.GUEST, loadedThisSession = true))
+    }
 }

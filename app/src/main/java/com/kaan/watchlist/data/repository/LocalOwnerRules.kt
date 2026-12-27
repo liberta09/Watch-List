@@ -31,6 +31,13 @@ object LocalOwnerRules {
     fun cloudSyncedKey(uid: String): String = "cloud_synced_$uid"
 
     /**
+     * Uygulamanın kendiliğinden yaptığı (kullanıcının istemediği) buluta yazma yapılabilir mi: liste bu oturumda
+     * buluttan inmiş olmalı. Önceki oturumlardaki [cloudSyncedKey] yetmez; yerel kopya o zamandan beri eskimiş olabilir.
+     */
+    fun canAutoWrite(currentUid: String?, dataOwner: String?, loadedThisSession: Boolean): Boolean =
+        currentUid != null && dataOwner == currentUid && loadedThisSession
+
+    /**
      * Sahibi [newOwner] yapmak için tek seferde yazılacak değerler; değişiklik yoksa boş.
      * `local_owner` yoksa (eski kurulum) etkin veri olduğu gibi [newOwner]'a ait sayılır.
      */

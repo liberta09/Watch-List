@@ -501,6 +501,21 @@ class MediaRepository(val context: Context) {
         }
     }
 
+    /**
+     * Otomatik yenilemelerin buluta yazması: yalnızca bu oturumda buluttan inmiş listeler, o anki halleriyle yazılır.
+     * Notlara dokunulmaz. İki liste de yazılabildiyse true.
+     */
+    private fun autoUpdateFirebase(): Boolean {
+        val uid = auth.currentUser?.takeIf { !it.isAnonymous }?.uid
+        val owner = if (uid != null && activeUid == uid && isLocalOwner(uid)) uid else null
+        val writeList = LocalOwnerRules.canAutoWrite(uid, owner, myListLoaded)
+        val writeFavorites = LocalOwnerRules.canAutoWrite(uid, owner, favsLoaded)
+        Log.d("FirebaseSync", "AUTO WRITE: myList=$writeList (${_myList.value.size}), favorites=$writeFavorites (${_favorites.value.size})")
+        if (writeList) db.getReference("users/$uid/myList").setValue(_myList.value)
+        if (writeFavorites) db.getReference("users/$uid/favorites").setValue(_favorites.value)
+        return writeList && writeFavorites
+    }
+
     private fun loadLocalData() {
         val listJson = prefs.getString("my_list", "[]")
         val favJson = prefs.getString("favorites", "[]")
@@ -1159,7 +1174,7 @@ class MediaRepository(val context: Context) {
                 updateFavIfNecessary(item.id, item.type, updatedItem = finalItem)
                 if (persist) {
                     saveLocalData()
-                    updateFirebase()
+                    autoUpdateFirebase()
                 }
                 finalItem
             }
@@ -1185,20 +1200,17 @@ class MediaRepository(val context: Context) {
             return@coroutineScope getUpcomingFromLocal(allItems)
         }
 
-        val updatedList = mutableListOf<MediaItem>()
+        val loadedAtStart = myListLoaded && favsLoaded
         for (chunk in allItems.chunked(5)) {
-            val jobs = chunk.map { item ->
-                async { fetchMediaDetails(item, persist = false) }
-            }
-            updatedList.addAll(jobs.awaitAll())
+            chunk.map { item -> async { fetchMediaDetails(item, persist = false) } }.awaitAll()
         }
         if (session != _ownerSession.value) return@coroutineScope emptyList()
 
+        // Bulut listesi beklenmez; inmediyse yalnızca yerel kayıt güncellenir ve yenileme sonra tekrarlanabilir.
         saveLocalData()
-        updateFirebase()
-
-        prefs.edit().putLong("upcoming_last_refresh", now).apply()
-        return@coroutineScope getUpcomingFromLocal(updatedList)
+        if (autoUpdateFirebase() && loadedAtStart) prefs.edit().putLong("upcoming_last_refresh", now).apply()
+        // Yenileme sürerken buluttan inen kayıtlar da görünsün diye güncel liste kullanılır.
+        return@coroutineScope getUpcomingFromLocal((_myList.value + _favorites.value).distinctBy { it.mediaKey }.take(40))
     }
 
     private fun getUpcomingFromLocal(items: List<MediaItem>): List<MediaItem> {
@@ -1414,7 +1426,7 @@ class MediaRepository(val context: Context) {
         if (session != _ownerSession.value) return@coroutineScope
 
         saveLocalData()
-        updateFirebase()
+        autoUpdateFirebase()
     }
 
     suspend fun syncPlayWatched() {
