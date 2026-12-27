@@ -37,6 +37,7 @@ import coil.compose.AsyncImage
 import com.kaan.watchlist.R
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.NewEpisodeRules
 import com.kaan.watchlist.ui.theme.AccentLine
 import com.kaan.watchlist.ui.theme.OnButtonLight
 import com.kaan.watchlist.ui.theme.ProgressTrack
@@ -84,10 +85,6 @@ fun MediaItem.episodeProgress(): Float? {
     return (watchedEpisodes.size.toFloat() / total).coerceIn(0f, 1f)
 }
 
-private fun MediaItem.hasNewEpisode(): Boolean =
-    isInList && type == MediaType.TV && lastAiredSeason != null && lastAiredEpisode != null &&
-        watchedEpisodes.isNotEmpty() && "S${lastAiredSeason}_E$lastAiredEpisode" !in watchedEpisodes
-
 @Composable
 fun MediaCard(
     media: MediaItem,
@@ -117,7 +114,7 @@ fun MediaCard(
                 )
             }
             val shownProgress = progress?.takeIf { !showWatched }
-            if (media.hasNewEpisode()) {
+            if (NewEpisodeRules.hasNew(media, System.currentTimeMillis())) {
                 Text(
                     stringResource(R.string.card_new),
                     style = MaterialTheme.typography.labelSmall,

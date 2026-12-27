@@ -52,6 +52,8 @@ data class MediaItem(
     val nextEpisodeName: String? = null,
     val lastAiredSeason: Int? = null,
     val lastAiredEpisode: Int? = null,
+    /** Son yayınlanan bölümün tarihi ("yyyy-MM-dd"); 1.2.1 öncesi kayıtlarda yoktur. */
+    val lastAiredDate: String? = null,
     val releaseDate: String? = null
 ) {
     @get:Exclude

@@ -1,5 +1,9 @@
 package com.kaan.watchlist.domain.model
 
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 /** Listem'in sekmeleri; her yapım tam olarak birinde durur. */
 enum class MyListTabKind { WATCHING, TO_WATCH, WATCHED }
 
@@ -67,6 +71,26 @@ object NextEpisodeRules {
 
     fun isAired(airDate: String?, today: String): Boolean =
         airDate != null && DATE.matches(airDate) && airDate <= today
+}
+
+/** Karttaki "Yeni" rozeti. */
+object NewEpisodeRules {
+    const val DAYS = 14
+    private const val DAY_MS = 24L * 60 * 60 * 1000
+
+    /**
+     * Başlanmış dizinin son yayınlanan bölümü izlenmemişse ve son [DAYS] gün içinde yayınlandıysa true.
+     * Tarih bilinmiyorsa (eski kayıt) veya ilerideyse rozet çıkmaz.
+     */
+    fun hasNew(item: MediaItem, now: Long): Boolean {
+        val season = item.lastAiredSeason ?: return false
+        val episode = item.lastAiredEpisode ?: return false
+        if (!item.isInList || item.type != MediaType.TV || item.watchedEpisodes.isEmpty()) return false
+        if ("S${season}_E$episode" in item.watchedEpisodes) return false
+        val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        return NextEpisodeRules.isAired(item.lastAiredDate, format.format(Date(now))) &&
+            item.lastAiredDate!! >= format.format(Date(now - DAYS * DAY_MS))
+    }
 }
 
 /** Listeden çıkarılan kaydın, "Geri al" için saklanan tam hali. */

@@ -135,4 +135,44 @@ class WatchRulesTest {
         val after = before.copy(watchedEpisodes = before.watchedEpisodes + ("S1_E2" to 9L), lastWatchedSeason = 1, lastWatchedEpisode = 2)
         assertEquals(before, UndoRules.undoEpisode(after, before, 1, 2))
     }
+
+    // --- "Yeni" rozeti ---
+
+    private val now = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).parse("2026-12-27 15:00")!!.time
+
+    private fun aired(date: String?, watched: Map<String, Long> = mapOf("S1_E1" to 1L)) =
+        item(20, episodes = watched).copy(isInList = true, lastAiredSeason = 2, lastAiredEpisode = 5, lastAiredDate = date)
+
+    @Test
+    fun `yeni rozeti yalnizca son 14 gunde yayinlanan izlenmemis bolumde cikar`() {
+        assertTrue(NewEpisodeRules.hasNew(aired("2026-12-27"), now))
+        assertTrue(NewEpisodeRules.hasNew(aired("2026-12-13"), now))
+        assertFalse(NewEpisodeRules.hasNew(aired("2026-12-12"), now))
+        assertFalse(NewEpisodeRules.hasNew(aired("2013-09-29"), now))
+        assertFalse(NewEpisodeRules.hasNew(aired("2026-12-20", mapOf("S1_E1" to 1L, "S2_E5" to 2L)), now))
+    }
+
+    @Test
+    fun `tarih bilinmiyorsa veya ilerideyse yeni rozeti cikmaz`() {
+        assertFalse(NewEpisodeRules.hasNew(aired(null), now))
+        assertFalse(NewEpisodeRules.hasNew(aired(""), now))
+        assertFalse(NewEpisodeRules.hasNew(aired("2026-12-28"), now))
+    }
+
+    @Test
+    fun `listede olmayan, baslanmamis dizide ve filmde yeni rozeti cikmaz`() {
+        assertFalse(NewEpisodeRules.hasNew(aired("2026-12-20").copy(isInList = false), now))
+        assertFalse(NewEpisodeRules.hasNew(aired("2026-12-20", emptyMap()), now))
+        assertFalse(NewEpisodeRules.hasNew(aired("2026-12-20").copy(type = MediaType.MOVIE), now))
+    }
+
+    @Test
+    fun `tarih alani olmayan eski kayit okunur`() {
+        val old = com.google.gson.Gson().fromJson(
+            """{"id":1,"title":"Eski","year":"2008","overview":"","type":"TV","isInList":true,"lastAiredSeason":5,"lastAiredEpisode":16,"watchedEpisodes":{"S1_E1":1}}""",
+            MediaItem::class.java
+        )
+        assertNull(old.lastAiredDate)
+        assertFalse(NewEpisodeRules.hasNew(old, now))
+    }
 }

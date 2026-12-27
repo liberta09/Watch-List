@@ -1185,6 +1185,7 @@ class MediaRepository(val context: Context) {
             nextEpisodeName = fresh.nextEpisodeName,
             lastAiredSeason = fresh.lastAiredSeason,
             lastAiredEpisode = fresh.lastAiredEpisode,
+            lastAiredDate = fresh.lastAiredDate,
             releaseDate = fresh.releaseDate
         )
     }
@@ -1236,6 +1237,7 @@ class MediaRepository(val context: Context) {
                 nextEpisodeName = dto.nextEpisodeToAir?.name,
                 lastAiredSeason = dto.lastEpisodeToAir?.seasonNumber,
                 lastAiredEpisode = dto.lastEpisodeToAir?.episodeNumber,
+                lastAiredDate = dto.lastEpisodeToAir?.airDate,
                 releaseDate = if (item.type == MediaType.MOVIE) dto.releaseDate else item.releaseDate
             )
             
