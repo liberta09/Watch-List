@@ -1,10 +1,10 @@
 {
   "enabled": true,
-  "id": "announcement_011",
-  "title": "Watch List 1.2.1",
-  "message": "Ayarlar, Arama, Favoriler ve İstatistikler baştan tasarlandı. Tablet ve bilgisayarda bütün ekranlar artık tam genişlikte. Listeni bir kodla arkadaşınla paylaşabilirsin. İki cihaz kullanıyorsan kayıtların karışmaması için ikisini de güncelle.",
+  "id": "announcement_012",
+  "title": "2026 özetin hazır",
+  "message": "Bu yıl kaç saat izledin? İstatistikler'deki Yıl özeti düğmesine bas, özetini arkadaşlarınla paylaş. Artık listeni dosyaya yedekleyip geri yükleyebilir, e-postanı doğrulayabilir ve istersen hesabını silebilirsin.",
   "buttonText": "Harika!",
-  "titleEn": "Watch List 1.2.1",
-  "messageEn": "Settings, Search, Favorites and Statistics have been redesigned. Every screen now uses the full width on tablets and computers. You can share your list with a friend using a code. If you use two devices, update both so your records stay in sync.",
+  "titleEn": "Your 2026 recap is ready",
+  "messageEn": "How many hours did you watch this year? Tap Year in review in Statistics and share it with friends. You can also back up and restore your list, verify your email and delete your account if you wish.",
   "buttonTextEn": "Great!"
 }
