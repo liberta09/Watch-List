@@ -77,12 +77,13 @@ fun RegisterScreen(navController: NavController, viewModel: MediaViewModel) {
             username = username,
             password = password,
             context = context,
-            onSuccess = {
+            onSuccess = { verificationSent ->
                 isLoading = false
                 // Kayıttan sonra oturumu kapatıp kullanıcıyı giriş ekranına döndürüyoruz,
                 // böylece şifresiyle bir kez giriş yaparak hesabını doğrulamış olur.
                 AuthRepository.logout()
                 navController.previousBackStackEntry?.savedStateHandle?.set(KEY_REGISTERED_EMAIL, email.trim())
+                navController.previousBackStackEntry?.savedStateHandle?.set(KEY_VERIFICATION_SENT, verificationSent)
                 navController.popBackStack()
             },
             onError = { message ->

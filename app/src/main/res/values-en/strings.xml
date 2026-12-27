@@ -613,4 +613,12 @@
         <item>- Records already sent to Trakt, backup files you saved and Android\'s backup in your Google account.</item>
         <item>To have your device record deleted, or if you have a problem, write to liberta.softworks@gmail.com.</item>
     </string-array>
+    <string name="login_verification_sent">A verification link has been sent to your email.</string>
+    <string name="verify_done">Verified</string>
+    <string name="verify_missing">Not verified, send verification email</string>
+    <string name="verify_sent">Verification link sent. Check your spam folder too.</string>
+    <plurals name="verify_wait">
+        <item quantity="one">Wait %1$d second before sending again.</item>
+        <item quantity="other">Wait %1$d seconds before sending again.</item>
+    </plurals>
 </resources>

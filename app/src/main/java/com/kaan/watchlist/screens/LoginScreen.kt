@@ -41,6 +41,7 @@ import com.kaan.watchlist.viewmodel.MediaViewModel
 
 /** Kayıt ekranı, hesap açılınca e-postayı bu anahtarla giriş ekranına bırakır. */
 const val KEY_REGISTERED_EMAIL = "registered_email"
+const val KEY_VERIFICATION_SENT = "verification_sent"
 
 @Composable
 fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
@@ -64,7 +65,9 @@ fun LoginScreen(navController: NavController, viewModel: MediaViewModel) {
         val handle = navController.currentBackStackEntry?.savedStateHandle ?: return@LaunchedEffect
         handle.remove<String>(KEY_REGISTERED_EMAIL)?.let { registered ->
             email = registered
-            infoMessage = context.getString(R.string.toast_account_created)
+            val sent = handle.remove<Boolean>(KEY_VERIFICATION_SENT) == true
+            infoMessage = context.getString(R.string.toast_account_created) +
+                if (sent) "\n" + context.getString(R.string.login_verification_sent) else ""
         }
     }
 

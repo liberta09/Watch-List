@@ -178,6 +178,9 @@ class MediaViewModel(
         _loginNotice.value = null
     }
 
+    private val _emailVerified = MutableStateFlow(AuthRepository.isEmailVerified)
+    val emailVerified: StateFlow<Boolean> = _emailVerified.asStateFlow()
+
     private val _deletion = MutableStateFlow<DeletionState>(DeletionState.Idle)
     val deletion: StateFlow<DeletionState> = _deletion.asStateFlow()
 
@@ -207,7 +210,9 @@ class MediaViewModel(
     fun refreshAccount() {
         val uid = AuthRepository.currentUid ?: return
         if (_deletion.value is DeletionState.Running) return
+        _emailVerified.value = AuthRepository.isEmailVerified
         AuthRepository.refreshAccount { state ->
+            if (state == AccountState.ACTIVE) _emailVerified.value = AuthRepository.isEmailVerified
             if (state != AccountState.DELETED && state != AccountState.SESSION_ENDED) return@refreshAccount
             // Bu arada başka hesaba geçildiyse veya silme bu cihazda sürüyorsa karışılmaz.
             val current = AuthRepository.currentUid

@@ -54,6 +54,8 @@ internal fun SettingRow(
     @DrawableRes icon: Int? = null,
     titleColor: Color = TextPrimary,
     descriptionColor: Color = TextSecondary,
+    status: String? = null,
+    statusColor: Color = TextSecondary,
     checked: Boolean? = null,
     picked: Boolean? = null,
     chevron: Boolean = onClick != null && checked == null && picked == null,
@@ -80,6 +82,10 @@ internal fun SettingRow(
                 if (description != null) {
                     Spacer(Modifier.height(2.dp))
                     Text(description, style = MaterialTheme.typography.bodySmall, color = descriptionColor)
+                }
+                if (status != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(status, style = MaterialTheme.typography.bodySmall, color = statusColor)
                 }
             }
             if (checked != null || chevron || picked == true) Spacer(Modifier.width(16.dp))

@@ -1,6 +1,7 @@
 package com.kaan.watchlist.data.repository
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Patterns
 import com.kaan.watchlist.R
 import com.google.firebase.FirebaseNetworkException
@@ -15,6 +16,16 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+
+/** Doğrulama e-postası arka arkaya gönderilemez. */
+object VerificationRules {
+    const val WAIT_MS = 60_000L
+
+    fun waitSeconds(sentAt: Long, now: Long): Int {
+        if (sentAt <= 0L || now < sentAt) return 0
+        return ((WAIT_MS - (now - sentAt)).coerceAtLeast(0L) + 999).div(1000).toInt()
+    }
+}
 
 /** [SESSION_ENDED]: hesap duruyor olabilir ama bu oturum artık geçersiz (şifre değişti, hesap kapatıldı). */
 enum class AccountState { ACTIVE, DELETED, SESSION_ENDED, UNKNOWN }
@@ -96,7 +107,7 @@ object AuthRepository {
         username: String,
         password: String,
         context: Context,
-        onSuccess: () -> Unit,
+        onSuccess: (verificationSent: Boolean) -> Unit,
         onError: (String) -> Unit
     ) {
         val cleanEmail = email.trim()
@@ -118,10 +129,15 @@ object AuthRepository {
                 val profile = UserProfileChangeRequest.Builder()
                     .setDisplayName(cleanUser)
                     .build()
-                // Kullanıcı adı kaydedilemese bile hesap açılmıştır; akışı durdurmuyoruz.
-                result.user?.updateProfile(profile)
-                    ?.addOnCompleteListener { onSuccess() }
-                    ?: onSuccess()
+                // Kullanıcı adı kaydedilemese veya doğrulama e-postası gitmese bile hesap açılmıştır; akışı durdurmuyoruz.
+                val user = result.user
+                if (user == null) {
+                    onSuccess(false)
+                } else {
+                    user.updateProfile(profile).addOnCompleteListener {
+                        sendVerification(context) { error -> onSuccess(error == null) }
+                    }
+                }
             }
             .addOnFailureListener { e -> onError(toMessage(e, context)) }
     }
@@ -142,9 +158,7 @@ object AuthRepository {
             return
         }
 
-        // Arayüz İngilizce dışındaki dillerde Türkçedir (values / values-en).
-        val language = context.resources.configuration.locales[0]?.language
-        auth.setLanguageCode(if (language == "en") "en" else "tr")
+        useAppLanguage(context)
         auth.sendPasswordResetEmail(cleanEmail)
             .addOnSuccessListener { onSuccess() }
             .addOnFailureListener { e ->
@@ -155,6 +169,35 @@ object AuthRepository {
                     else -> onError(toMessage(e, context))
                 }
             }
+    }
+
+    /** Firebase'in e-postaları. Arayüz İngilizce dışındaki dillerde Türkçedir (values / values-en). */
+    private fun useAppLanguage(context: Context) {
+        val language = context.resources.configuration.locales[0]?.language
+        auth.setLanguageCode(if (language == "en") "en" else "tr")
+    }
+
+    val isEmailVerified: Boolean get() = auth.currentUser?.isEmailVerified == true
+
+    private var verificationSentTo: String? = null
+    private var verificationSentAt = 0L
+
+    /** Yeni doğrulama e-postası için kalan bekleme; gönderilebiliyorsa 0. */
+    fun verificationWaitSeconds(): Int =
+        if (verificationSentTo != currentUid) 0
+        else VerificationRules.waitSeconds(verificationSentAt, SystemClock.elapsedRealtime())
+
+    /** Doğrulama e-postası gönderir; [onResult] hata yazısını, başarıda null alır. */
+    fun sendVerification(context: Context, onResult: (String?) -> Unit) {
+        val user = auth.currentUser?.takeIf { !it.isAnonymous } ?: return onResult(context.getString(R.string.toast_login_required))
+        useAppLanguage(context)
+        user.sendEmailVerification().addOnCompleteListener { task ->
+            if (task.isSuccessful) {
+                verificationSentTo = user.uid
+                verificationSentAt = SystemClock.elapsedRealtime()
+            }
+            onResult(task.exception?.let { toMessage(it, context) })
+        }
     }
 
     /** Hesabın sunucudaki güncel hali; internet yoksa veya sunucu yanıt vermezse [AccountState.UNKNOWN]. */

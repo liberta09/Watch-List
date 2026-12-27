@@ -607,4 +607,11 @@
         <item>- Trakt\'a gönderilmiş kayıtlar, aldığın yedek dosyaları ve Android\'in Google hesabındaki yedeği.</item>
         <item>Cihaz kaydının silinmesini istersen veya bir sorun varsa liberta.softworks@gmail.com adresine yaz.</item>
     </string-array>
+    <string name="login_verification_sent">Doğrulama bağlantısı e-postana gönderildi.</string>
+    <string name="verify_done">Doğrulandı</string>
+    <string name="verify_missing">Doğrulanmadı, doğrulama e-postası gönder</string>
+    <string name="verify_sent">Doğrulama bağlantısı gönderildi. Gereksiz klasörüne de bak.</string>
+    <plurals name="verify_wait">
+        <item quantity="other">Yeniden göndermek için %1$d saniye bekle.</item>
+    </plurals>
 </resources>

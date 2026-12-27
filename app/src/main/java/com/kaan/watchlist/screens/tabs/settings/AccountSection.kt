@@ -2,6 +2,7 @@ package com.kaan.watchlist.screens.tabs.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +19,9 @@ import com.kaan.watchlist.ui.components.DialogButtons
 import com.kaan.watchlist.ui.components.DialogText
 import com.kaan.watchlist.ui.components.RequestTvFocus
 import com.kaan.watchlist.ui.components.WlDialog
+import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.DangerText
+import com.kaan.watchlist.ui.theme.SuccessText
 import com.kaan.watchlist.viewmodel.MediaViewModel
 
 @Composable
@@ -30,11 +33,36 @@ internal fun AccountSection(viewModel: MediaViewModel, onLogout: () -> Unit) {
     var askPassword by remember { mutableStateOf(false) }
     var askLogout by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
+    val verified by viewModel.emailVerified.collectAsState()
+    var verifying by remember { mutableStateOf(false) }
+    // Uygulamaya her dönüşte NavGraph da yeniler; burada sayfanın açılışı içindir.
+    LaunchedEffect(Unit) { viewModel.refreshAccount() }
     var askDelete by rememberSaveable { mutableStateOf(false) }
     val deletion by viewModel.deletion.collectAsState()
 
     Column {
-        SettingRow(stringResource(R.string.login_email), description = email, icon = R.drawable.ic_wl_mail)
+        val verificationSent = stringResource(R.string.verify_sent)
+        SettingRow(
+            stringResource(R.string.login_email),
+            onClick = if (verified) null else {
+                {
+                    val wait = AuthRepository.verificationWaitSeconds()
+                    if (wait > 0) {
+                        viewModel.showMessage(context.resources.getQuantityString(R.plurals.verify_wait, wait, wait))
+                    } else if (!verifying) {
+                        verifying = true
+                        AuthRepository.sendVerification(context) { error ->
+                            verifying = false
+                            viewModel.showMessage(error ?: verificationSent)
+                        }
+                    }
+                }
+            },
+            description = email,
+            status = stringResource(if (verified) R.string.verify_done else if (verifying) R.string.login_reset_sending else R.string.verify_missing),
+            statusColor = if (verified) SuccessText else AccentText,
+            icon = R.drawable.ic_wl_mail, chevron = false
+        )
         SettingRow(
             stringResource(R.string.settings_change_password),
             onClick = { if (!sending) askPassword = true },
