@@ -95,7 +95,13 @@ object AlarmText {
 
     /** "Son Fener, 2. sezon 5. bölüm" */
     fun body(context: Context, notice: AlarmNotice, today: String): String {
-        val parts = notice.events.sortedBy { ORDER.indexOf(it.kind) }.groupBy { it.kind to it.season }.map { (group, events) ->
+        // Sezon aynı gün birkaç bölümle başlıyorsa "3. sezon, 2 yeni bölüm" yazılır.
+        val merged = notice.events.map { event ->
+            val withEpisodes = event.kind == AlarmEventKind.SEASON_START &&
+                notice.events.any { it.kind == AlarmEventKind.EPISODE && it.season == event.season && it.date == event.date }
+            if (withEpisodes) event.copy(kind = AlarmEventKind.EPISODE) else event
+        }
+        val parts = merged.sortedBy { ORDER.indexOf(it.kind) }.groupBy { it.kind to it.season }.map { (group, events) ->
             val (kind, season) = group
             val first = events.first()
             val future = (Days.until(first.date, today) ?: 0) > 0

@@ -94,7 +94,8 @@ object AlarmNotifier {
         if (play != null) builder.addAction(0, context.getString(R.string.detail_watch_on_play), play)
         else builder.addAction(0, context.getString(R.string.notify_details), open("details"))
         builder.addAction(0, context.getString(R.string.notify_remind_tomorrow), snooze)
-        if (grouped) builder.setGroup(GROUP)
+        // Grupta ses bir kez, başlıkla çalar.
+        if (grouped) builder.setGroup(GROUP).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
         NotificationManagerCompat.from(app).notify(tag, notice.id, builder.build())
     }
 
@@ -115,7 +116,7 @@ object AlarmNotifier {
             GROUP, SUMMARY_ID,
             NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_wl_bell_fill).setColor(WarmAccent.toArgb())
                 .setContentTitle(title).setContentText(notices.joinToString(", ") { it.name }).setStyle(style)
-                .setGroup(GROUP).setGroupSummary(true).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                .setGroup(GROUP).setGroupSummary(true).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
                 .setAutoCancel(true).setContentIntent(open).build()
         )
     }

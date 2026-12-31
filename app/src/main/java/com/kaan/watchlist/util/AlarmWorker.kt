@@ -58,8 +58,9 @@ class AlarmWorker(private val context: Context, params: WorkerParameters) : Coro
         val planned = plan()
         try {
             // Gecikmeli işi sistem geç devralabilir; internet o zamana kadar kapalıysa kontrol gecikmesiz bir işe bırakılır.
-            if (inputData.getLong(TARGET, 0) != 0L && !awaitNetwork(context, 2_000)) AlarmScheduler.checkNow(context, handOver = true)
-            else AlarmCheck(context).run()
+            val scheduled = inputData.getLong(TARGET, 0)
+            if (scheduled != 0L && !awaitNetwork(context, 2_000)) AlarmScheduler.checkNow(context, scheduled)
+            else AlarmCheck(context).run(maxOf(scheduled, inputData.getLong(CHECK, 0)))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -79,7 +80,10 @@ class AlarmWorker(private val context: Context, params: WorkerParameters) : Coro
     }
 
     companion object {
+        /** Günlük işin zamanı. */
         const val TARGET = "target"
+        /** Günlük işin yerine hemen başlatılan kontrolün ait olduğu zaman. */
+        const val CHECK = "check"
     }
 }
 
@@ -160,8 +164,15 @@ class AlarmCheck(private val context: Context) {
     private val resumeAt = AtomicLong(0)
     private val failures = AtomicInteger(0)
 
-    /** Elle başlatılan kontrol günlük işle çakışırsa aynı bildirim iki kez gitmesin. */
-    suspend fun run() = lock.withLock { check() }
+    /**
+     * Elle başlatılan kontrol günlük işle çakışırsa aynı bildirim iki kez gitmesin. [target]: günlük kontrolün zamanı,
+     * elle başlatılanda 0; aynı zaman için bir kez çalışır.
+     */
+    suspend fun run(target: Long) = lock.withLock {
+        if (target != 0L && prefs.getLong(LAST_CHECK, 0) == target) return@withLock
+        check()
+        if (target != 0L) prefs.edit().putLong(LAST_CHECK, target).apply()
+    }
 
     private suspend fun check() {
         val owner = prefs.getString(LocalOwnerRules.KEY_LOCAL_OWNER, null) ?: return
@@ -208,16 +219,17 @@ class AlarmCheck(private val context: Context) {
 
         val grouped = due.size > GROUP_AFTER
         val shown = mutableListOf<AlarmNotice>()
+        // Başlık önce gösterilir: Android uygulama başına 50 bildirimden sonrasını kabul etmez. Tek tek gösterilmeyenler de sayısında vardır.
+        if (grouped) AlarmNotifier.postSummary(context, due.map { it.first })
         for ((notice, decision) in due) {
             val key = MediaAlarm.keyOf(notice.type, notice.id)
             // Kontrol sürerken hesap değiştiyse veya alarm kaldırıldıysa bildirim gösterilmez.
             if (!isOwner(owner)) return
             if (key !in savedAlarms(prefs)) continue
-            AlarmNotifier.post(context, notice, grouped)
+            if (shown.size < MAX_SHOWN) AlarmNotifier.post(context, notice, grouped)
             AlarmStore.update(prefs, owner) { it + (key to AlarmRules.markSent(decision.memory, decision.events)) }
             shown += notice
         }
-        if (grouped && shown.isNotEmpty()) AlarmNotifier.postSummary(context, shown)
         Log.i("Alarm", "Kontrol: ${alarms.size} alarm, ${fetched.size} yenilendi, ${shown.size} bildirim")
     }
 
@@ -273,8 +285,10 @@ class AlarmCheck(private val context: Context) {
 
     private companion object {
         val lock = Mutex()
+        const val LAST_CHECK = "alarm_last_check"
         const val PARALLEL = 5
         const val GROUP_AFTER = 4
+        const val MAX_SHOWN = 40
         const val OFFLINE_AFTER = 5
         const val FETCH_LIMIT_MS = 5 * 60_000L
     }

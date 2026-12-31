@@ -71,6 +71,7 @@ import com.kaan.watchlist.ui.theme.TextSecondary
 import com.kaan.watchlist.ui.theme.TextSoft
 import com.kaan.watchlist.ui.theme.WarmAccent
 import com.kaan.watchlist.util.AlarmScheduler
+import com.kaan.watchlist.util.AlarmStore
 import com.kaan.watchlist.util.AlarmText
 import com.kaan.watchlist.util.AlarmTime
 import com.kaan.watchlist.util.NotificationHelper
@@ -80,7 +81,9 @@ import com.kaan.watchlist.viewmodel.MediaViewModel
 internal fun rememberAlarmGroups(viewModel: MediaViewModel): AlarmGroups {
     val alarms by viewModel.alarms.collectAsState()
     val infos by viewModel.alarmInfo.collectAsState()
-    return remember(alarms, infos) { AlarmRules.group(alarms.values, viewModel.currentAlarmInfo(alarms), AlarmTime.today()) }
+    // Günlük kontrol sayfa açıkken tarihleri yenileyebilir.
+    val changes by AlarmStore.changes.collectAsState()
+    return remember(alarms, infos, changes) { AlarmRules.group(alarms.values, viewModel.currentAlarmInfo(alarms), AlarmTime.today()) }
 }
 
 /** Ana anahtar, bildirim saati ve kurulu alarmlar. TV'de bildirim yoktur; orada yalnızca alarmlar durur. */
