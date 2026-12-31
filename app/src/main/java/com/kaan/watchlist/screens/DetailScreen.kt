@@ -63,6 +63,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -232,6 +233,7 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailContent(
     media: MediaItem,
@@ -291,7 +293,8 @@ private fun DetailContent(
     val window = rememberWindowSize()
 
     val actions: @Composable (Modifier) -> Unit = { modifier ->
-        Row(modifier) {
+        // Çok büyük yazıda adlar kısalmasın diye satır ikiye bölünür.
+        FlowRow(modifier, maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.25f) 3 else 5) {
             ActionIcon(
                 icon = if (media.isInList) R.drawable.ic_wl_bookmark_fill else R.drawable.ic_wl_plus,
                 text = stringResource(if (media.isInList) R.string.detail_in_list else R.string.detail_add),
@@ -550,7 +553,8 @@ private fun DetailHead(media: MediaItem, unreleased: AlarmInfo?, onRate: () -> U
         Box(Modifier.fillMaxWidth().height(if (unreleased != null) 420.dp else 300.dp)) {
             val image = media.backdropUrl.ifEmpty { media.posterUrl }
             if (image.isNotEmpty()) {
-                AsyncImage(model = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                // Alttaki boşluk: yarım piksele denk gelen yükseklikte görselin son satırı kararmanın altından taşmasın.
+                AsyncImage(model = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().padding(bottom = 1.dp))
             }
             Box(Modifier.fillMaxSize().background(heroScrim()))
         }

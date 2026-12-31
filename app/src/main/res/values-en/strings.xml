@@ -683,6 +683,7 @@
     <string name="alarm_day_before">1 day before</string>
     <string name="alarm_week_before">1 week before</string>
     <string name="alarm_release_day">On release day</string>
+    <string name="alarm_cancel">Cancel</string>
     <string name="alarm_set">Set alarm</string>
     <string name="alarm_remove">Remove alarm</string>
     <string name="alarm_remove_for">Remove the alarm for %1$s</string>

@@ -233,7 +233,7 @@ fun MessageBar(message: UiMessage?, onUndo: (UiMessage) -> Unit, onTimeout: (Int
     if (message == null) return
     val isTv = rememberIsTv()
     LaunchedEffect(message.id) {
-        delay(if (message.onUndo == null) (if (message.highlight) 7_000L else 2_500L) else if (isTv) 12_000L else 6_000L)
+        delay(if (message.onUndo == null) (if (message.highlight) 7_000L else 2_500L) else if (isTv) 12_000L else if (message.highlight) 10_000L else 6_000L)
         onTimeout(message.id)
     }
     Row(

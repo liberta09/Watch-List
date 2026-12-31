@@ -129,7 +129,8 @@ fun AlarmHost(viewModel: MediaViewModel) {
             options = options,
             loading = loading,
             current = current,
-            problem = access.problem.takeIf { !isTv },
+            // Yeni alarmda izin "Alarmı kur"a basınca zaten istenir.
+            problem = access.problem.takeIf { !isTv && (current != null || it == NotificationProblem.OFF) },
             onFix = { access.fix() },
             onClose = viewModel::closeAlarm,
             onRemove = {
@@ -264,7 +265,7 @@ private fun AlarmForm(
                 val picked = days == daysBefore
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
-                        .tvFocusable(shape = Shapes.chip, scaleOnFocus = 1.02f) { daysBefore = days }
+                        .tvFocusable(shape = Shapes.chip, scaleOnFocus = 1.02f, onClick = { daysBefore = days })
                         .semantics { role = Role.RadioButton; selected = picked }
                         .clip(Shapes.chip).background(if (picked) ButtonLight else Color.Transparent)
                         .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 6.dp),
@@ -303,7 +304,7 @@ private fun AlarmForm(
     }
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (current == null) {
-            SecondaryButton(stringResource(R.string.general_cancel), onClose, Modifier.weight(1f).fillMaxHeight(), minHeight = 52.dp, background = ButtonDark)
+            SecondaryButton(stringResource(R.string.alarm_cancel), onClose, Modifier.weight(1f).fillMaxHeight(), minHeight = 52.dp, background = ButtonDark)
             PrimaryButton(stringResource(R.string.alarm_set), save, Modifier.weight(1.4f).fillMaxHeight(), R.drawable.ic_wl_bell_fill, enabled = chosen, minHeight = 52.dp)
         } else {
             SecondaryButton(

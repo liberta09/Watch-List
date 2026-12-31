@@ -2,6 +2,10 @@ package com.kaan.watchlist.util
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.Build
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -27,6 +31,7 @@ import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.sanitized
 import com.kaan.watchlist.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -52,7 +57,9 @@ class AlarmWorker(private val context: Context, params: WorkerParameters) : Coro
         // Önce sıradaki iş planlanır; kontrol yarıda kalsa da zincir kopmaz.
         val planned = plan()
         try {
-            AlarmCheck(context).run()
+            // Gecikmeli işi sistem geç devralabilir; internet o zamana kadar kapalıysa kontrol gecikmesiz bir işe bırakılır.
+            if (inputData.getLong(TARGET, 0) != 0L && !awaitNetwork(context, 2_000)) AlarmScheduler.checkNow(context, handOver = true)
+            else AlarmCheck(context).run()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -84,6 +91,7 @@ class AlarmReminderWorker(private val context: Context, params: WorkerParameters
         // Bu arada hesap değiştiyse, alarm kaldırıldıysa veya bildirimler kapandıysa gösterilmez.
         if (owner != prefs.getString(LocalOwnerRules.KEY_LOCAL_OWNER, null) || inputData.getString(KEY) !in savedAlarms(prefs)) return Result.success()
         if (!prefs.getBoolean("notifications_enabled", true) || !AlarmNotifier.canNotify(context)) return Result.success()
+        awaitNetwork(context)
         try {
             AlarmNotifier.post(context, Gson().fromJson(inputData.getString(NOTICE), AlarmNotice::class.java), grouped = false, reminder = true)
         } catch (e: CancellationException) {
@@ -100,6 +108,38 @@ class AlarmReminderWorker(private val context: Context, params: WorkerParameters
         const val NOTICE = "notice"
     }
 }
+
+/**
+ * Uygulama arka planda beklerken WorkManager işi o süreçte hemen başlatır; Android 15 ise arka plandaki sürecin
+ * internetini, sistem işi üstlenene kadar keser. Bağlantı yoksa beklenmez. Süre dolduğunda hâlâ kesikse false.
+ */
+private suspend fun awaitNetwork(context: Context, limitMs: Long = NETWORK_WAIT_MS): Boolean {
+    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
+    @Suppress("DEPRECATION")
+    if (manager.allNetworks.none { manager.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }) return true
+    val open = CompletableDeferred<Unit>()
+    val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) open.complete(Unit)
+        }
+
+        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+            if (!blocked) open.complete(Unit)
+        }
+    }
+    try {
+        manager.registerDefaultNetworkCallback(callback)
+    } catch (e: RuntimeException) {
+        return true
+    }
+    return try {
+        withTimeoutOrNull(limitMs) { open.await() } != null
+    } finally {
+        manager.unregisterNetworkCallback(callback)
+    }
+}
+
+private const val NETWORK_WAIT_MS = 60_000L
 
 private fun savedAlarms(prefs: SharedPreferences): Map<String, MediaAlarm> =
     AlarmRecords.fromJson(Gson().fromJson(prefs.getString(LocalOwnerRules.KEY_ALARMS, null), JsonElement::class.java))
@@ -135,6 +175,7 @@ class AlarmCheck(private val context: Context) {
         }
         if (alarms.isEmpty()) return
 
+        awaitNetwork(context)
         val canNotify = AlarmNotifier.canNotify(context)
         val items = savedItems(LocalOwnerRules.KEY_MY_LIST) + savedItems(LocalOwnerRules.KEY_FAVORITES)
         val oldKeys = prefs.getStringSet("notified_keys", null).orEmpty()

@@ -673,6 +673,7 @@
     <string name="alarm_day_before">1 gün önce</string>
     <string name="alarm_week_before">1 hafta önce</string>
     <string name="alarm_release_day">Çıktığı gün</string>
+    <string name="alarm_cancel">Vazgeç</string>
     <string name="alarm_set">Alarmı kur</string>
     <string name="alarm_remove">Alarmı kaldır</string>
     <string name="alarm_remove_for">%1$s alarmını kaldır</string>

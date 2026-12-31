@@ -66,7 +66,8 @@ object AlarmText {
         if (dated && next != null) {
             return if (next.episode == 1) context.getString(R.string.alarm_about_season, next.season) else context.getString(R.string.info_season_episode, next.season, next.episode)
         }
-        if (!alarm.announcements) return context.getString(R.string.alarm_about_waiting)
+        // TMDB sıradaki bölümü henüz ilerletmemişse sezon sürüyordur.
+        if (!alarm.announcements || (alarm.episodes && next != null)) return context.getString(R.string.alarm_about_waiting)
         val known = maxOf(next?.season ?: 0, info.last?.season ?: 0)
         return if (known > 0) context.getString(R.string.alarm_about_announcement, known + 1) else context.getString(R.string.alarm_about_announcement_new)
     }

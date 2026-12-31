@@ -1,8 +1,10 @@
 package com.kaan.watchlist.util
 
 import android.content.Context
+import android.os.Build
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.kaan.watchlist.data.repository.LocalOwnerRules
@@ -40,8 +42,11 @@ object AlarmScheduler {
         prefs.edit().putLong(NEXT_RUN, next).apply()
     }
 
-    fun checkNow(context: Context) {
-        WorkManager.getInstance(context).enqueueUniqueWork("alarm_check_now", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<AlarmWorker>().build())
+    /** [handOver]: günlük işin internet açılınca sürmesi için bıraktığı kontrol; sistem öne alsın. */
+    fun checkNow(context: Context, handOver: Boolean = false) {
+        val request = OneTimeWorkRequestBuilder<AlarmWorker>()
+        if (handOver && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) request.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        WorkManager.getInstance(context).enqueueUniqueWork("alarm_check_now", ExistingWorkPolicy.KEEP, request.build())
     }
 
     /** Ertesi gün bildirim saatinde bir kez. */
