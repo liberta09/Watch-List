@@ -94,7 +94,7 @@ object NewEpisodeRules {
 }
 
 /** Listeden çıkarılan kaydın, "Geri al" için saklanan tam hali. */
-data class RemovedRecord(val item: MediaItem, val index: Int, val note: String?)
+data class RemovedRecord(val item: MediaItem, val index: Int, val note: String?, val alarm: MediaAlarm? = null)
 
 data class RestoredLists(val myList: List<MediaItem>, val favorites: List<MediaItem>, val notes: Map<Int, String>)
 

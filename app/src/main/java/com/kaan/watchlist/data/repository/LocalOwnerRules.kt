@@ -1,13 +1,14 @@
 package com.kaan.watchlist.data.repository
 
+import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.mediaKey
 
 /**
- * Yerel verinin sahibi (hesabın uid'si veya "guest"). `my_list`, `favorites` ve `notes` her zaman etkin sahibin
- * kopyasıdır (widget, UpcomingWorker ve WatchListItemsProvider bunları okur); diğer sahiplerin verisi
+ * Yerel verinin sahibi (hesabın uid'si veya "guest"). `my_list`, `favorites`, `notes` ve `alarms` her zaman etkin
+ * sahibin kopyasıdır (widget, AlarmWorker ve WatchListItemsProvider bunları okur); diğer sahiplerin verisi
  * `{anahtar}_{sahip}` yedeğinde durur ve hiç silinmez. Android'siz, birim testli.
  */
 object LocalOwnerRules {
@@ -17,8 +18,9 @@ object LocalOwnerRules {
     const val KEY_MY_LIST = "my_list"
     const val KEY_FAVORITES = "favorites"
     const val KEY_NOTES = "notes"
+    const val KEY_ALARMS = "alarms"
 
-    private val EMPTY_VALUES = linkedMapOf(KEY_MY_LIST to "[]", KEY_FAVORITES to "[]", KEY_NOTES to "{}")
+    val EMPTY_VALUES: Map<String, String> = linkedMapOf(KEY_MY_LIST to "[]", KEY_FAVORITES to "[]", KEY_NOTES to "{}", KEY_ALARMS to "{}")
 
     fun ownerOf(uid: String?): String = uid ?: GUEST
 
@@ -70,9 +72,11 @@ object LocalOwnerRules {
 data class OwnerData(
     val myList: List<MediaItem> = emptyList(),
     val favorites: List<MediaItem> = emptyList(),
-    val notes: Map<Int, String> = emptyMap()
+    val notes: Map<Int, String> = emptyMap(),
+    /** Anahtar: "TV_1396". */
+    val alarms: Map<String, MediaAlarm> = emptyMap()
 ) {
-    val isEmpty: Boolean get() = myList.isEmpty() && favorites.isEmpty() && notes.isEmpty()
+    val isEmpty: Boolean get() = myList.isEmpty() && favorites.isEmpty() && notes.isEmpty() && alarms.isEmpty()
 }
 
 object GuestMergeRules {
@@ -81,13 +85,15 @@ object GuestMergeRules {
     fun keys(data: OwnerData): Set<String> =
         (data.myList.map { "L_${it.type}_${it.id}" } +
             data.favorites.map { "F_${it.type}_${it.id}" } +
-            data.notes.keys.map { "N_$it" }).toSet()
+            data.notes.keys.map { "N_$it" } +
+            data.alarms.keys.map { "A_$it" }).toSet()
 
     /** Daha önce bir hesaba eklenmemiş misafir kayıtları. */
     fun pending(guest: OwnerData, mergedKeys: Set<String>): OwnerData = OwnerData(
         myList = guest.myList.filter { "L_${it.type}_${it.id}" !in mergedKeys },
         favorites = guest.favorites.filter { "F_${it.type}_${it.id}" !in mergedKeys },
-        notes = guest.notes.filterKeys { "N_$it" !in mergedKeys }
+        notes = guest.notes.filterKeys { "N_$it" !in mergedKeys },
+        alarms = guest.alarms.filterKeys { "A_$it" !in mergedKeys }
     )
 
     /** Giriş yapılmamışken ve cihazda henüz bir hesaba eklenmemiş misafir verisi varken. */
@@ -121,7 +127,8 @@ object GuestMergeRules {
             favorites = account.favorites.map {
                 if (addedToList.hasMedia(it.id, it.type)) it.copy(isInList = true) else it
             } + addedToFavorites.map(::flagged),
-            notes = extra.notes + account.notes
+            notes = extra.notes + account.notes,
+            alarms = extra.alarms + account.alarms
         )
     }
 }

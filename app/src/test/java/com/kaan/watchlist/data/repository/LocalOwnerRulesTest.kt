@@ -169,4 +169,17 @@ class LocalOwnerRulesTest {
         assertFalse(LocalOwnerRules.canAutoWrite("A", "B", loadedThisSession = true))
         assertFalse(LocalOwnerRules.canAutoWrite("A", LocalOwnerRules.GUEST, loadedThisSession = true))
     }
+
+    @Test
+    fun `alarmlar hesapla birlikte degisir ve misafirden eklenir`() {
+        val prefs = mapOf("local_owner" to "u1", "alarms" to "{1}", "alarms_u2" to "{2}")
+        val plan = LocalOwnerRules.switchPlan(prefs::get, "u2")
+        assertEquals("{1}" to "{2}", plan["alarms_u1"] to plan["alarms"])
+        assertTrue("alarms_u1" in AccountKeys.of("u1") && "cloud_seen_alarms_u1" in AccountKeys.of("u1"))
+
+        fun alarm(days: Int) = com.kaan.watchlist.domain.model.MediaAlarm(MediaType.TV, 1, "A", episodes = true, daysBefore = days)
+        val merged = GuestMergeRules.merge(OwnerData(alarms = mapOf("TV_1" to alarm(1))), OwnerData(alarms = mapOf("TV_1" to alarm(7), "TV_2" to alarm(7))))
+        assertEquals(1, merged.alarms["TV_1"]?.daysBefore)
+        assertEquals(setOf("TV_1", "TV_2"), merged.alarms.keys)
+    }
 }

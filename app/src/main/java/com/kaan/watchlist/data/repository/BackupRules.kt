@@ -152,7 +152,8 @@ object BackupRules {
         return OwnerData(
             myList = mergeList(current.myList, current.favorites, backup.myList),
             favorites = mergeList(current.favorites, current.myList, backup.favorites),
-            notes = current.notes + backup.notes.filterKeys { it !in current.notes }
+            notes = current.notes + backup.notes.filterKeys { it !in current.notes },
+            alarms = current.alarms + backup.alarms.filterKeys { it !in current.alarms }
         )
     }
 

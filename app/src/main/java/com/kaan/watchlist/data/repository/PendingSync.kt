@@ -5,20 +5,22 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
+import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.sanitized
 
-/** Hesabın buluttaki üç bölümü (users/{uid}/...). */
-enum class SyncNode(val path: String) { MY_LIST("myList"), FAVORITES("favorites"), NOTES("notes") }
+/** Hesabın buluttaki bölümleri (users/{uid}/...). */
+enum class SyncNode(val path: String) { MY_LIST("myList"), FAVORITES("favorites"), NOTES("notes"), ALARMS("alarms") }
 
 enum class PendingKind { PUT, UPDATE, REMOVE }
 
 /**
- * Kullanıcının buluta henüz işlenmemiş tek değişikliği. [key]: listelerde "TV_1396", notlarda "1396".
+ * Kullanıcının buluta henüz işlenmemiş tek değişikliği. [key]: listelerde ve alarmlarda "TV_1396", notlarda "1396".
  *
  * PUT: [record] eklenir; bulutta zaten varsa birleştirilir, [replace] ise yerine geçer.
  * UPDATE: yalnızca değişen alanlar ve bölümler yazılır; kayıt bulutta silinmişse hiçbir şey yapmaz.
  * REMOVE: kayıt silinir. [removed] ve [previous], "Geri al" değişikliği iz bırakmadan geri çevirsin diyedir.
+ * [seed]: alarmların kendiliğinden ilk kurulumu; bulutta bu iş daha önce yapılmışsa hiçbir şey yapmaz.
  */
 data class PendingChange(
     val seq: Long = 0,
@@ -33,7 +35,8 @@ data class PendingChange(
     val episodesSet: Map<String, Long>? = null,
     val episodesRemoved: Set<String>? = null,
     val removed: JsonObject? = null,
-    val previous: PendingChange? = null
+    val previous: PendingChange? = null,
+    val seed: Boolean = false
 )
 
 data class PendingQueue(val nextSeq: Long = 1, val changes: List<PendingChange> = emptyList()) {
@@ -109,7 +112,8 @@ object PendingSync {
     fun diff(before: OwnerData, after: OwnerData): List<PendingChange> =
         diffList(SyncNode.MY_LIST, before.myList, after.myList) +
             diffList(SyncNode.FAVORITES, before.favorites, after.favorites) +
-            diffNotes(before.notes, after.notes)
+            diffNotes(before.notes, after.notes) +
+            diffAlarms(before.alarms, after.alarms)
 
     private fun diffList(node: SyncNode, before: List<MediaItem>, after: List<MediaItem>): List<PendingChange> {
         if (before === after) return emptyList()
@@ -166,6 +170,26 @@ object PendingSync {
         return removed + written
     }
 
+    private fun diffAlarms(before: Map<String, MediaAlarm>, after: Map<String, MediaAlarm>): List<PendingChange> {
+        if (before === after) return emptyList()
+        val removed = before.filterKeys { it !in after }.map { (key, alarm) ->
+            PendingChange(node = SyncNode.ALARMS, key = key, kind = PendingKind.REMOVE, removed = AlarmRecords.toRecord(alarm))
+        }
+        return removed + after.filter { (key, alarm) -> before[key] != alarm }.map { (key, alarm) -> putAlarm(key, alarm) }
+    }
+
+    private fun putAlarm(key: String, alarm: MediaAlarm) =
+        PendingChange(node = SyncNode.ALARMS, key = key, kind = PendingKind.PUT, record = AlarmRecords.toRecord(alarm), replace = true)
+
+    /** Kendiliğinden kurulan alarmlar ve bu işin yapıldığının kaydı; tek seferde kuyruğa girer. */
+    fun seedAlarms(alarms: Map<String, MediaAlarm>, now: Long): List<PendingChange> {
+        val done = JsonObject().apply { addProperty("at", now) }
+        return listOf(PendingChange(node = SyncNode.ALARMS, key = AlarmRecords.SEEDED, kind = PendingKind.PUT, record = done, seed = true)) +
+            alarms.map { (key, alarm) -> putAlarm(key, alarm).copy(seed = true) }
+    }
+
+    fun isSeeded(cloud: JsonElement?): Boolean = (cloud as? JsonObject)?.has(AlarmRecords.SEEDED) == true
+
     private fun note(text: String) = JsonObject().apply { addProperty(NOTE_TEXT, text) }
 
     /**
@@ -177,6 +201,10 @@ object PendingSync {
         if (node == SyncNode.NOTES) {
             val known = noteMap(cloud).keys + waiting
             return diffNotes(emptyMap(), local.notes.filterKeys { it.toString() !in known })
+        }
+        if (node == SyncNode.ALARMS) {
+            val known = noteMap(cloud).keys + waiting
+            return diffAlarms(emptyMap(), local.alarms.filterKeys { it !in known })
         }
         val known = rawRecords(cloud).mapNotNull { raw -> (raw as? JsonObject)?.let(::keyOf) }.toSet() + waiting
         val items = if (node == SyncNode.MY_LIST) local.myList else local.favorites
@@ -252,6 +280,20 @@ object PendingSync {
             return if (notes.isEmpty()) null else JsonObject().apply { notes.forEach { (key, value) -> add(key, value) } }
         }
 
+        if (node == SyncNode.ALARMS) {
+            val alarms = noteMap(cloud)
+            val seeded = AlarmRecords.SEEDED in alarms
+            ordered.forEach { change ->
+                when {
+                    // Başka cihaz ilk kurulumu yaptıysa kullanıcının o günden beri kapattığı alarm geri açılmaz.
+                    change.seed && (seeded || change.key in alarms) -> Unit
+                    change.kind == PendingKind.REMOVE -> alarms.remove(change.key)
+                    else -> change.record?.let { alarms[change.key] = it }
+                }
+            }
+            return if (alarms.isEmpty()) null else JsonObject().apply { alarms.forEach { (key, value) -> add(key, value) } }
+        }
+
         val records = rawRecords(cloud).toMutableList()
         fun indexOf(key: String) = records.indexOfFirst { it is JsonObject && keyOf(it) == key }
         for (change in ordered) {
@@ -285,7 +327,8 @@ object PendingSync {
         return OwnerData(
             list(SyncNode.MY_LIST, data.myList),
             list(SyncNode.FAVORITES, data.favorites),
-            toNotes(apply(SyncNode.NOTES, notes, queue.of(SyncNode.NOTES)))
+            toNotes(apply(SyncNode.NOTES, notes, queue.of(SyncNode.NOTES))),
+            AlarmRecords.fromJson(apply(SyncNode.ALARMS, AlarmRecords.toJson(data.alarms), queue.of(SyncNode.ALARMS)))
         )
     }
 

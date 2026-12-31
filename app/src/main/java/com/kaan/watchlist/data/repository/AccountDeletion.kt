@@ -150,10 +150,8 @@ object DeletionGuard {
 
 /** Bir hesabın `watchlist_prefs` içindeki kayıtları. Misafirin ve başka hesapların anahtarları buraya girmez. */
 object AccountKeys {
-    private val EMPTY = mapOf(LocalOwnerRules.KEY_MY_LIST to "[]", LocalOwnerRules.KEY_FAVORITES to "[]", LocalOwnerRules.KEY_NOTES to "{}")
-
     fun of(uid: String): Set<String> =
-        EMPTY.keys.map { LocalOwnerRules.backupKey(it, uid) }.toSet() +
+        LocalOwnerRules.EMPTY_VALUES.keys.map { LocalOwnerRules.backupKey(it, uid) }.toSet() +
             SyncNode.entries.map { cloudSeen(uid, it) } +
             setOf(
                 LocalOwnerRules.cloudSyncedKey(uid), pendingSync(uid), "${pendingSync(uid)}_unreadable",

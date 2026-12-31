@@ -21,6 +21,7 @@ import com.kaan.watchlist.data.api.VideoDto
 import com.kaan.watchlist.data.api.WatchProviderCountryDto
 import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.domain.model.Announcement
+import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
@@ -118,13 +119,17 @@ class MediaRepository(val context: Context) {
     private val _notes = MutableStateFlow<Map<Int, String>>(emptyMap())
     val notes: StateFlow<Map<Int, String>> = _notes.asStateFlow()
 
+    private val _alarms = MutableStateFlow<Map<String, MediaAlarm>>(emptyMap())
+    /** Alarm kurulan yapımlar; anahtar "TV_1396". */
+    val alarms: StateFlow<Map<String, MediaAlarm>> = _alarms.asStateFlow()
+
     private val _notificationsEnabled = MutableStateFlow(true)
     val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
 
     private val _isDataLoaded = MutableStateFlow(false)
     val isDataLoaded: StateFlow<Boolean> = _isDataLoaded.asStateFlow()
 
-    /** [_myList], [_favorites] ve [_notes] içeriğinin sahibi (uid veya "guest"). */
+    /** [_myList], [_favorites], [_notes] ve [_alarms] içeriğinin sahibi (uid veya "guest"). */
     private var dataOwner: String? = null
 
     private val _ownerSession = MutableStateFlow(0)
@@ -254,7 +259,7 @@ class MediaRepository(val context: Context) {
 
     private fun guestData(): OwnerData =
         // Misafir etkin sahipken verisi yedekte değil, etkin kopyadadır.
-        if (dataOwner == LocalOwnerRules.GUEST) OwnerData(_myList.value, _favorites.value, _notes.value) else guestBackup()
+        if (dataOwner == LocalOwnerRules.GUEST) currentData() else guestBackup()
 
     private fun guestBackup(): OwnerData = try {
         val listType = object : TypeToken<List<MediaItem>>() {}.type
@@ -266,7 +271,8 @@ class MediaRepository(val context: Context) {
         OwnerData(
             list.orEmpty().map { it.sanitized() },
             favs.orEmpty().map { it.sanitized() },
-            guestNotes.orEmpty()
+            guestNotes.orEmpty(),
+            AlarmRecords.fromJson(gson.fromJson(read(LocalOwnerRules.KEY_ALARMS), JsonElement::class.java))
         )
     } catch (e: Exception) {
         Log.e("MediaRepository", "Misafir verisi okunamadı", e)
@@ -305,10 +311,11 @@ class MediaRepository(val context: Context) {
 
     private fun mergePendingGuestData() {
         val pending = pendingGuestData()
-        val merged = GuestMergeRules.merge(OwnerData(_myList.value, _favorites.value, _notes.value), pending)
+        val merged = GuestMergeRules.merge(currentData(), pending)
         _myList.value = merged.myList
         _favorites.value = merged.favorites
         _notes.value = merged.notes
+        _alarms.value = merged.alarms
         saveLocalData()
         updateFirebase()
         prefs.edit().putStringSet(KEY_GUEST_MERGED, mergedGuestKeys() + GuestMergeRules.keys(pending)).apply()
@@ -449,6 +456,7 @@ class MediaRepository(val context: Context) {
                         SyncNode.MY_LIST -> myListLoaded = true
                         SyncNode.FAVORITES -> favsLoaded = true
                         SyncNode.NOTES -> notesLoaded = true
+                        SyncNode.ALARMS -> Unit
                     }
                     checkLoaded()
                 }
@@ -479,14 +487,16 @@ class MediaRepository(val context: Context) {
     private fun receiveCloud(uid: String, node: SyncNode, cloud: JsonElement) {
         synchronized(ownerLock) {
             // Henüz kaydedilmemiş yerel değişiklik varsa inen liste onu ezmeden kuyruğa girer.
-            if (_myList.value !== recorded.myList || _favorites.value !== recorded.favorites || _notes.value !== recorded.notes) {
+            if (_myList.value !== recorded.myList || _favorites.value !== recorded.favorites || _notes.value !== recorded.notes ||
+                _alarms.value !== recorded.alarms
+            ) {
                 saveLocalData()
             }
             // Bu cihaz bu bölümü ilk kez görüyorsa yalnızca burada duran kayıtlar silinmiş sayılmaz, hesaba eklenir.
             // Sonrasında bulutta olmayan kayıt başka cihazda silinmiştir ve geri yüklenmez.
             val firstTime = !prefs.contains(cloudSeenKey(uid, node))
             if (firstTime && (!isCloudSynced(uid) || PendingSync.recordCount(cloud) == 0)) {
-                val local = OwnerData(_myList.value, _favorites.value, _notes.value)
+                val local = currentData()
                 val changes = PendingSync.localOnly(node, local, cloud, PendingStore.queue(prefs, uid))
                 prefs.edit().also { PendingStore.add(prefs, it, uid, changes) }.apply()
             }
@@ -496,11 +506,13 @@ class MediaRepository(val context: Context) {
                 SyncNode.MY_LIST -> _myList.value = PendingSync.toItems(merged)
                 SyncNode.FAVORITES -> _favorites.value = PendingSync.toItems(merged)
                 SyncNode.NOTES -> _notes.value = PendingSync.toNotes(merged)
+                SyncNode.ALARMS -> _alarms.value = AlarmRecords.fromJson(merged)
             }
             recorded = when (node) {
                 SyncNode.MY_LIST -> recorded.copy(myList = _myList.value)
                 SyncNode.FAVORITES -> recorded.copy(favorites = _favorites.value)
                 SyncNode.NOTES -> recorded.copy(notes = _notes.value)
+                SyncNode.ALARMS -> recorded.copy(alarms = _alarms.value)
             }
             saveLocalData()
             if (firstTime) prefs.edit().putString(cloudSeenKey(uid, node), "true").apply()
@@ -563,7 +575,7 @@ class MediaRepository(val context: Context) {
         ImportStats(updatedCount, addedCount)
     }
 
-    fun currentData(): OwnerData = OwnerData(_myList.value, _favorites.value, _notes.value)
+    fun currentData(): OwnerData = OwnerData(_myList.value, _favorites.value, _notes.value, _alarms.value)
 
     /** Yedeği şimdiki listeye ekler; hiçbir kayıt silinmez. Eklenen yapım sayısını döndürür. */
     fun restoreBackup(backup: OwnerData): Int {
@@ -572,6 +584,7 @@ class MediaRepository(val context: Context) {
         _myList.value = merged.myList
         _favorites.value = merged.favorites
         _notes.value = merged.notes
+        _alarms.value = merged.alarms
         saveLocalData()
         updateFirebase()
         return merged.myList.size - before.myList.size
@@ -659,8 +672,9 @@ class MediaRepository(val context: Context) {
         _myList.value = list.map { it.sanitized() }
         _favorites.value = favs.map { it.sanitized() }
         _notes.value = loadedNotes
+        _alarms.value = AlarmRecords.fromJson(gson.fromJson(prefs.getString(LocalOwnerRules.KEY_ALARMS, null), JsonElement::class.java))
         applyPendingToLocal()
-        recorded = OwnerData(_myList.value, _favorites.value, _notes.value)
+        recorded = currentData()
         _notificationsEnabled.value = prefs.getBoolean("notifications_enabled", true)
     }
 
@@ -669,10 +683,11 @@ class MediaRepository(val context: Context) {
         val owner = dataOwner?.takeIf { it != LocalOwnerRules.GUEST } ?: return
         val queue = PendingStore.queue(prefs, owner)
         if (queue.changes.isEmpty()) return
-        val shown = PendingSync.applyTo(OwnerData(_myList.value, _favorites.value, _notes.value), queue)
+        val shown = PendingSync.applyTo(currentData(), queue)
         _myList.value = shown.myList
         _favorites.value = shown.favorites
         _notes.value = shown.notes
+        _alarms.value = shown.alarms
     }
 
     /** Yerel listeyi ve son kayıttan beri yapılan değişiklikleri (hesapla girilmişse) aynı anda kaydeder. */
@@ -681,13 +696,14 @@ class MediaRepository(val context: Context) {
             // Etkin kopya başka sahibe geçtiyse eski sahibin verisi üzerine yazılmaz.
             val owner = dataOwner
             if (owner == null || prefs.getString(LocalOwnerRules.KEY_LOCAL_OWNER, null) != owner) return
-            val current = OwnerData(_myList.value, _favorites.value, _notes.value)
+            val current = currentData()
             prefs.edit().apply {
                 if (owner != LocalOwnerRules.GUEST) PendingStore.add(prefs, this, owner, PendingSync.diff(recorded, current))
                 recorded = current
                 putString("my_list", gson.toJson(_myList.value))
                 putString("favorites", gson.toJson(_favorites.value))
                 putString("notes", gson.toJson(_notes.value))
+                putString(LocalOwnerRules.KEY_ALARMS, AlarmRecords.toJson(_alarms.value).toString())
                 apply()
             }
         }
@@ -706,6 +722,21 @@ class MediaRepository(val context: Context) {
         val currentNotes = _notes.value.toMutableMap()
         currentNotes.remove(mediaId)
         _notes.value = currentNotes
+        saveLocalData()
+        updateFirebase()
+    }
+
+    // --- Alarmlar ---
+
+    fun setAlarm(alarm: MediaAlarm) {
+        _alarms.value = _alarms.value + (alarm.key to alarm)
+        saveLocalData()
+        updateFirebase()
+    }
+
+    fun removeAlarm(key: String) {
+        if (key !in _alarms.value) return
+        _alarms.value = _alarms.value - key
         saveLocalData()
         updateFirebase()
     }
@@ -943,6 +974,7 @@ class MediaRepository(val context: Context) {
             if (!MediaListRules.isNoteStillUsed(item.id, currentList, _favorites.value)) {
                 removeNote(item.id)
             }
+            _alarms.value = _alarms.value - MediaAlarm.keyOf(item.type, item.id)
         } else {
             enqueueTraktSync(
                 SyncQueueItem(
@@ -961,6 +993,7 @@ class MediaRepository(val context: Context) {
     /** Listeden çıkarılmadan önceki tam kayıt; [restoreRemoved] ile geri konur. */
     fun captureForUndo(item: MediaItem): RemovedRecord? =
         UndoRules.capture(_myList.value, _notes.value, item.id, item.type)
+            ?.copy(alarm = _alarms.value[MediaAlarm.keyOf(item.type, item.id)])
 
     /** Çıkarma Trakt'a bildirilmediği için geri alma da bildirilmez. */
     fun restoreRemoved(record: RemovedRecord) {
@@ -968,6 +1001,8 @@ class MediaRepository(val context: Context) {
         _myList.value = restored.myList
         _favorites.value = restored.favorites
         _notes.value = restored.notes
+        // Bu arada yeniden alarm kurulduysa yenisi kalır.
+        record.alarm?.let { alarm -> if (alarm.key !in _alarms.value) _alarms.value = _alarms.value + (alarm.key to alarm) }
         saveLocalData()
         updateFirebase()
     }

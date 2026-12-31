@@ -3,6 +3,9 @@ package com.kaan.watchlist.data.repository
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
+import com.kaan.watchlist.domain.model.Airing
+import com.kaan.watchlist.domain.model.AlarmInfo
+import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
@@ -45,6 +48,17 @@ class PendingSyncTest {
 
         fun changeList(edit: (List<MediaItem>) -> List<MediaItem>) = change { it.copy(myList = edit(it.myList)) }
 
+        fun setAlarm(alarm: MediaAlarm) = change { it.copy(alarms = it.alarms + (alarm.key to alarm)) }
+        fun removeAlarm(key: String) = change { it.copy(alarms = it.alarms - key) }
+
+        /** İlk açılıştaki kendiliğinden kurulum. */
+        fun seed(vararg alarms: MediaAlarm) {
+            val missing = alarms.associateBy { it.key }.filterKeys { it !in data.alarms }
+            data = data.copy(alarms = data.alarms + missing)
+            queue = PendingSync.enqueue(queue, PendingSync.seedAlarms(missing, 5))
+            recorded = data
+        }
+
         fun changeItem(id: Int, edit: (MediaItem) -> MediaItem) =
             changeList { MediaListRules.update(it, id, MediaType.TV, edit) }
 
@@ -52,7 +66,8 @@ class PendingSyncTest {
             data = OwnerData(
                 PendingSync.toItems(shown(SyncNode.MY_LIST)),
                 PendingSync.toItems(shown(SyncNode.FAVORITES)),
-                PendingSync.toNotes(shown(SyncNode.NOTES))
+                PendingSync.toNotes(shown(SyncNode.NOTES)),
+                AlarmRecords.fromJson(shown(SyncNode.ALARMS))
             )
             recorded = data
         }
@@ -388,5 +403,101 @@ class PendingSyncTest {
     fun `degisiklik yoksa kuyruga bir sey girmez`() {
         val data = OwnerData(listOf(media(1)), listOf(media(1)), mapOf(1 to "a"))
         assertTrue(PendingSync.diff(data, data.copy(myList = data.myList.map { it.copy() })).isEmpty())
+    }
+
+    // --- Alarmlar ---
+
+    private fun alarm(id: Int, type: MediaType = MediaType.TV) = MediaAlarm(
+        type = type, id = id, title = "Yapım $id", posterPath = "/p$id.jpg", episodes = true, seasons = true, daysBefore = 1,
+        createdAt = 1_798_000_000_000, known = AlarmInfo(next = Airing(2, 5, "2027-01-04"), status = "Returning Series")
+    )
+
+    @Test
+    fun `alarm bulutta anahtarli durur ve oldugu gibi geri okunur`() {
+        val cloud = Cloud()
+        val a = Device(cloud)
+        a.setAlarm(alarm(1396))
+        a.sync()
+        assertEquals(setOf("TV_1396"), cloud.nodes[SyncNode.ALARMS]!!.asJsonObject.keySet())
+        assertEquals(mapOf("TV_1396" to alarm(1396)), a.data.alarms)
+        assertNull(cloud.nodes[SyncNode.MY_LIST])
+    }
+
+    @Test
+    fun `iki cihaz alarm kurar ve kaldirir, internetsiz degisiklik sonra gider`() {
+        val cloud = Cloud()
+        val a = Device(cloud)
+        val b = Device(cloud)
+        a.setAlarm(alarm(1)); a.sync(); b.receive()
+        b.setAlarm(alarm(2, MediaType.MOVIE))
+        b.restart()
+        a.setAlarm(alarm(3)); a.removeAlarm("TV_1"); a.sync()
+        b.sync(); a.receive()
+        assertEquals(setOf("MOVIE_2", "TV_3"), a.data.alarms.keys)
+        assertEquals(a.data.alarms, b.data.alarms)
+    }
+
+    @Test
+    fun `alarm kaldirilip geri alininca buluta bir sey yazilmaz`() {
+        val a = Device(Cloud())
+        a.setAlarm(alarm(1)); a.sync()
+        a.removeAlarm("TV_1")
+        a.setAlarm(alarm(1))
+        assertTrue(a.queue.changes.isEmpty())
+    }
+
+    @Test
+    fun `ilk kurulum ikinci cihazda kapatilan alarmi geri acmaz`() {
+        val cloud = Cloud()
+        val a = Device(cloud)
+        val b = Device(cloud)
+        a.seed(alarm(1), alarm(2)); a.sync()
+        a.removeAlarm("TV_1"); a.sync()
+        assertTrue(PendingSync.isSeeded(cloud.nodes[SyncNode.ALARMS]))
+        // b bulutu görmeden aynı kurulumu denese bile sunucu kabul etmez.
+        b.seed(alarm(1), alarm(2)); b.restart(); b.sync()
+        assertEquals(setOf("TV_2"), b.data.alarms.keys)
+        // Bütün alarmlar kapansa da iş yapılmış sayılır.
+        a.receive(); a.removeAlarm("TV_2"); a.sync()
+        assertTrue(PendingSync.isSeeded(cloud.nodes[SyncNode.ALARMS]))
+        assertTrue(a.data.alarms.isEmpty())
+    }
+
+    @Test
+    fun `ilk kurulum gonderilmeden kapatilan alarm kapali kalir`() {
+        val cloud = Cloud()
+        val a = Device(cloud)
+        a.seed(alarm(1), alarm(2))
+        a.removeAlarm("TV_1")
+        a.sync()
+        assertEquals(setOf("TV_2"), a.data.alarms.keys)
+    }
+
+    @Test
+    fun `ilk kurulum kullanicinin kendi kurdugu alarmin ustune yazmaz`() {
+        val cloud = Cloud()
+        val a = Device(cloud)
+        val b = Device(cloud)
+        a.setAlarm(alarm(1).copy(daysBefore = 7)); a.sync()
+        b.seed(alarm(1)); b.sync()
+        assertEquals(7, b.data.alarms["TV_1"]?.daysBefore)
+    }
+
+    @Test
+    fun `bozuk alarm kaydi atlanir`() {
+        val json = com.google.gson.JsonParser.parseString(
+            """{"_seeded":{"at":1},"TV_1":"x","TV_2":{"type":"TV","id":3,"episodes":true},"KITAP_4":{"type":"KITAP","id":4},
+            "TV_5":{"type":"TV","id":5,"title":"A","episodes":true,"daysBefore":99,"known":{"next":{"season":1}}},"TV_6":{"type":"TV","id":6}}"""
+        )
+        val alarm = AlarmRecords.fromJson(json).values.single()
+        assertEquals(5 to 0, alarm.id to alarm.daysBefore)
+        assertNull(alarm.known.next)
+    }
+
+    @Test
+    fun `cihazda duran alarm ilk inen buluta eklenir`() {
+        val local = OwnerData(alarms = mapOf("TV_1" to alarm(1), "TV_2" to alarm(2)))
+        val cloud = AlarmRecords.toJson(mapOf("TV_1" to alarm(1).copy(daysBefore = 7)))
+        assertEquals(listOf("TV_2"), PendingSync.localOnly(SyncNode.ALARMS, local, cloud, PendingQueue()).map { it.key })
     }
 }

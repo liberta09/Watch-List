@@ -37,6 +37,16 @@ object PendingStore {
         editor.putString(key(uid), gson.toJson(queue))
     }
 
+    /** Başka cihazın çoktan yaptığı ilk alarm kurulumunu kuyruktan çıkarır. */
+    @Synchronized
+    fun dropSeeds(prefs: SharedPreferences, uid: String) {
+        val queue = queue(prefs, uid)
+        if (queue.changes.none { it.seed }) return
+        val kept = queue.copy(changes = queue.changes.filterNot { it.seed })
+        queues[uid] = kept
+        prefs.edit().putString(key(uid), gson.toJson(kept)).apply()
+    }
+
     /** Buluta yazılacak değişiklikler; yoksa veya bu bölüm için yazma sürüyorsa null. */
     @Synchronized
     fun begin(prefs: SharedPreferences, uid: String, node: SyncNode): List<PendingChange>? {
