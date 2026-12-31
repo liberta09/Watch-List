@@ -32,8 +32,8 @@ import android.content.Intent
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import com.kaan.watchlist.util.UpcomingScheduler
-import android.content.Context
+import com.kaan.watchlist.util.AlarmNotifier
+import com.kaan.watchlist.util.AlarmScheduler
 
 class MainActivity : AppCompatActivity() {
     private val openMediaId = mutableStateOf<Int?>(null)
@@ -48,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleIntent(intent: Intent?) {
         val id = intent?.getIntExtra("open_media_id", -1) ?: -1
         if (id != -1) {
+            intent?.let { AlarmNotifier.dismiss(this, it) }
             val typeName = intent?.getStringExtra("open_media_type")
             openMediaType.value = MediaType.values().find { it.name == typeName }
             openMediaId.value = id
@@ -59,10 +60,7 @@ class MainActivity : AppCompatActivity() {
         com.kaan.watchlist.widget.WidgetUpdater.requestUpdate(this)
         handleIntent(intent)
         
-        val prefs = getSharedPreferences("watchlist_prefs", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("notifications_enabled", true)) {
-            UpcomingScheduler.schedule(this)
-        }
+        AlarmScheduler.ensure(this)
         try {
             val appContext = applicationContext
             // Veritabanı kuralları oturum istediği için servisleri oturum hazır olunca başlatıyoruz.

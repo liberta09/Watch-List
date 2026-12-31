@@ -20,7 +20,11 @@ import com.kaan.watchlist.data.api.TvSeasonResponseDto
 import com.kaan.watchlist.data.api.VideoDto
 import com.kaan.watchlist.data.api.WatchProviderCountryDto
 import com.kaan.watchlist.data.api.TmdbApi
+import com.kaan.watchlist.data.api.alarmFetch
 import com.kaan.watchlist.domain.model.Announcement
+import com.kaan.watchlist.domain.model.AlarmFetch
+import com.kaan.watchlist.domain.model.AlarmInfo
+import com.kaan.watchlist.domain.model.AlarmRules
 import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaListRules
@@ -39,6 +43,9 @@ import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.indexOfMedia
 import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.domain.model.sanitized
+import com.kaan.watchlist.util.AlarmScheduler
+import com.kaan.watchlist.util.AlarmStore
+import com.kaan.watchlist.util.AlarmTime
 import com.kaan.watchlist.util.PlayBridgeClient
 import com.kaan.watchlist.util.PlayFavoritesSync
 import com.kaan.watchlist.util.PlaySyncLoadingGate
@@ -419,6 +426,7 @@ class MediaRepository(val context: Context) {
         PrefsPlaySyncStorage.delete(context, uid)
         if (wasActive) context.getSharedPreferences("recent_searches", Context.MODE_PRIVATE).edit().clear().commit()
         TraktRepository(context, this).let { if (it.ownerUid == uid) it.disconnect() }
+        AlarmScheduler.forget(context, uid)
         if (DeletionGuard.pausedUid == uid) DeletionGuard.pausedUid = null
         com.kaan.watchlist.widget.WidgetUpdater.requestUpdate(context)
         if (wasActive) checkLoaded()
@@ -706,6 +714,7 @@ class MediaRepository(val context: Context) {
                 putString(LocalOwnerRules.KEY_ALARMS, AlarmRecords.toJson(_alarms.value).toString())
                 apply()
             }
+            rememberAlarms(owner)
         }
         com.kaan.watchlist.widget.WidgetUpdater.requestUpdate(context)
     }
@@ -727,6 +736,45 @@ class MediaRepository(val context: Context) {
     }
 
     // --- Alarmlar ---
+
+    /** Geçmişi en son [rememberAlarms] ile hazırlanan alarmlar ve sahibi. */
+    private var rememberedAlarms: Pair<String, Map<String, MediaAlarm>>? = null
+    private val alarmFetches = mutableMapOf<String, AlarmFetch>()
+
+    private val _alarmInfo = MutableStateFlow<Map<String, AlarmInfo>>(emptyMap())
+    /** Bu oturumda TMDB'den alınan tarihler; anahtar "TV_1396". */
+    val alarmInfo: StateFlow<Map<String, AlarmInfo>> = _alarmInfo.asStateFlow()
+
+    /** Alarmın bilinen en yeni tarihleri: bu oturum, günlük kontrol, alarm kurulurkenki bilgi. */
+    fun currentAlarmInfo(alarms: Map<String, MediaAlarm>): Map<String, AlarmInfo> {
+        val memories = dataOwner?.let { AlarmStore.read(prefs, it) }.orEmpty()
+        return alarms.mapValues { (key, alarm) -> _alarmInfo.value[key] ?: memories[key]?.takeIf { it.createdAt == alarm.createdAt }?.info ?: alarm.known }
+    }
+
+    /** Yeni alarmın bu cihazdaki başlangıcı kurulduğu gün olsun; o gün bilinen sezonlar sonradan "duyuruldu" sayılmaz. */
+    private fun rememberAlarms(owner: String) {
+        val alarms = _alarms.value
+        if (rememberedAlarms?.first == owner && rememberedAlarms?.second === alarms) return
+        rememberedAlarms = owner to alarms
+        val today = AlarmTime.today()
+        AlarmStore.update(prefs, owner) { memories ->
+            memories + alarms.filter { (key, alarm) -> memories[key]?.createdAt != alarm.createdAt }.mapValues { (key, alarm) ->
+                val fetch = alarmFetches[key]
+                val memory = AlarmRules.memoryFor(alarm, memories[key], today)
+                if (fetch == null) memory else AlarmRules.decide(alarm, fetch, memory, today).memory
+            }
+        }
+    }
+
+    /** Detay açılınca gelen tarih; alarm kuruluysa cihazdaki kaydı da yenilenir. */
+    private fun noteAlarmFetch(type: MediaType, id: Int, fetch: AlarmFetch) {
+        val key = MediaAlarm.keyOf(type, id)
+        alarmFetches[key] = fetch
+        _alarmInfo.value = _alarmInfo.value + (key to fetch.info)
+        val owner = dataOwner ?: return
+        if (key !in _alarms.value) return
+        AlarmStore.update(prefs, owner) { memories -> memories[key]?.let { memories + (key to it.copy(info = fetch.info)) } ?: memories }
+    }
 
     fun setAlarm(alarm: MediaAlarm) {
         _alarms.value = _alarms.value + (alarm.key to alarm)
@@ -1384,6 +1432,7 @@ class MediaRepository(val context: Context) {
             
             // Listeye yazma Main'de tek adımda yapılır; istek sürerken hesap değiştiyse listeye dokunulmaz.
             withContext(Dispatchers.Main.immediate) {
+                noteAlarmFetch(item.type, item.id, dto.alarmFetch(item.type))
                 if (session != _ownerSession.value) return@withContext freshItem
                 val latest = _myList.value.findMedia(item.id, item.type)
                     ?: _favorites.value.findMedia(item.id, item.type)

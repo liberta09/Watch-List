@@ -223,13 +223,32 @@
 
     <string name="notify_new_season_today">New season starts today</string>
     <string name="notify_new_season_started">New season has started</string>
-    <string name="notify_new_season_body">%1$s · Season %2$d</string>
     <string name="notify_new_episode_today">New episode today</string>
     <string name="notify_new_episode_started">New episode is out</string>
-    <string name="notify_new_episode_body">%1$s · S%2$d E%3$d</string>
-    <string name="notify_new_season_7days">New season in 1 week</string>
-    <string name="notify_new_season_7days_body">%1$s · Season %2$d · %3$s</string>
-    <string name="notify_movie_today">Out today</string>
+    <string name="notify_movie_today">In theaters today</string>
+    <string name="notify_movie_released">Now in theaters</string>
+    <string name="notify_movie_tomorrow">In theaters tomorrow</string>
+    <string name="notify_movie_days">In theaters in %1$d days</string>
+    <string name="notify_movie_date">Release date announced</string>
+    <string name="notify_new_episode_tomorrow">New episode tomorrow</string>
+    <string name="notify_new_episode_days">New episode in %1$d days</string>
+    <string name="notify_new_season_tomorrow">New season starts tomorrow</string>
+    <string name="notify_new_season_days">New season starts in %1$d days</string>
+    <string name="notify_season_out">New season is out</string>
+    <string name="notify_season_announced">New season announced</string>
+    <string name="notify_full_season">all episodes of season %1$d are out</string>
+    <string name="notify_full_season_date">all episodes of season %1$d, %2$s</string>
+    <string name="notify_no_date">no date yet</string>
+    <plurals name="notify_episodes">
+        <item quantity="one">season %1$d, %2$d new episode</item>
+        <item quantity="other">season %1$d, %2$d new episodes</item>
+    </plurals>
+    <plurals name="notify_summary">
+        <item quantity="one">News from %1$d title</item>
+        <item quantity="other">News from %1$d titles</item>
+    </plurals>
+    <string name="notify_details">Details</string>
+    <string name="notify_remind_tomorrow">Remind me tomorrow</string>
     <!-- Media Card -->
     <string name="card_new">New</string>
     <string name="card_no_description">No description available.</string>
@@ -489,7 +508,7 @@
     <string name="settings_trakt_auto_push_desc">Movies and episodes you mark are saved to Trakt</string>
     <string name="settings_notifications_new">New episode notifications</string>
     <string name="settings_notifications_new_desc">Lets you know on the day it airs</string>
-    <string name="settings_check_upcoming_desc">Scans the shows and movies in your list</string>
+    <string name="settings_check_upcoming_desc">Checks the titles you set alarms for</string>
     <string name="settings_lang_system_title">System language</string>
     <string name="settings_lang_system_desc">Same as your device</string>
     <string name="settings_lang_tr_desc">Turkish</string>

@@ -223,13 +223,32 @@
 
     <string name="notify_new_season_today">Yeni sezon bugün başlıyor</string>
     <string name="notify_new_season_started">Yeni sezon başladı</string>
-    <string name="notify_new_season_body">%1$s · %2$d. Sezon</string>
     <string name="notify_new_episode_today">Bugün yeni bölüm</string>
-    <string name="notify_new_episode_started">Yeni bölüm çıktı</string>
-    <string name="notify_new_episode_body">%1$s · S%2$d B%3$d</string>
-    <string name="notify_new_season_7days">Yeni sezon 1 hafta sonra</string>
-    <string name="notify_new_season_7days_body">%1$s · %2$d. Sezon · %3$s</string>
+    <string name="notify_new_episode_started">Yeni bölüm yayında</string>
     <string name="notify_movie_today">Bugün vizyonda</string>
+    <string name="notify_movie_released">Vizyona girdi</string>
+    <string name="notify_movie_tomorrow">Yarın vizyonda</string>
+    <string name="notify_movie_days">%1$d gün sonra vizyonda</string>
+    <string name="notify_movie_date">Vizyon tarihi açıklandı</string>
+    <string name="notify_new_episode_tomorrow">Yarın yeni bölüm</string>
+    <string name="notify_new_episode_days">%1$d gün sonra yeni bölüm</string>
+    <string name="notify_new_season_tomorrow">Yeni sezon yarın başlıyor</string>
+    <string name="notify_new_season_days">Yeni sezon %1$d gün sonra başlıyor</string>
+    <string name="notify_season_out">Yeni sezon yayında</string>
+    <string name="notify_season_announced">Yeni sezon duyuruldu</string>
+    <string name="notify_full_season">%1$d. sezonun bütün bölümleri yayında</string>
+    <string name="notify_full_season_date">%1$d. sezonun bütün bölümleri, %2$s</string>
+    <string name="notify_no_date">tarihi henüz belli değil</string>
+    <plurals name="notify_episodes">
+        <item quantity="one">%1$d. sezon, %2$d yeni bölüm</item>
+        <item quantity="other">%1$d. sezon, %2$d yeni bölüm</item>
+    </plurals>
+    <plurals name="notify_summary">
+        <item quantity="one">%1$d yapımdan haber var</item>
+        <item quantity="other">%1$d yapımdan haber var</item>
+    </plurals>
+    <string name="notify_details">Ayrıntılar</string>
+    <string name="notify_remind_tomorrow">Yarın hatırlat</string>
     <!-- Media Card -->
     <string name="card_new">Yeni</string>
     <string name="card_no_description">Açıklama bulunmuyor.</string>
@@ -484,7 +503,7 @@
     <string name="settings_trakt_auto_push_desc">İşaretlediğin film ve bölümler Trakt\'a yazılır</string>
     <string name="settings_notifications_new">Yeni bölüm bildirimleri</string>
     <string name="settings_notifications_new_desc">Yayınlandığı gün haber verir</string>
-    <string name="settings_check_upcoming_desc">Listendeki dizi ve filmler taranır</string>
+    <string name="settings_check_upcoming_desc">Alarm kurduğun yapımlar taranır</string>
     <string name="settings_lang_system_title">Sistem dili</string>
     <string name="settings_lang_system_desc">Telefonun hangi dildeyse</string>
     <string name="settings_lang_tr_desc">Türkçe</string>

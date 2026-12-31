@@ -48,8 +48,8 @@ import com.kaan.watchlist.ui.theme.PanelDivider
 import com.kaan.watchlist.ui.theme.SuccessText
 import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.ui.theme.TextSecondary
+import com.kaan.watchlist.util.AlarmScheduler
 import com.kaan.watchlist.util.NotificationHelper
-import com.kaan.watchlist.util.UpcomingScheduler
 import com.kaan.watchlist.util.UpdateHelper
 import com.kaan.watchlist.viewmodel.MediaViewModel
 import kotlinx.coroutines.launch
@@ -63,10 +63,8 @@ internal fun NotificationsSection(viewModel: MediaViewModel) {
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         viewModel.setNotificationsEnabled(granted)
         if (granted) {
-            UpcomingScheduler.schedule(context)
             NotificationHelper.sendTestNotification(context)
         } else {
-            UpcomingScheduler.cancel(context)
             Toast.makeText(context, context.getString(R.string.toast_notification_permission_denied), Toast.LENGTH_SHORT).show()
         }
     }
@@ -82,7 +80,6 @@ internal fun NotificationsSection(viewModel: MediaViewModel) {
                     permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     viewModel.setNotificationsEnabled(turnOn)
-                    if (turnOn) UpcomingScheduler.schedule(context) else UpcomingScheduler.cancel(context)
                 }
             },
             description = stringResource(R.string.settings_notifications_new_desc),
@@ -91,7 +88,7 @@ internal fun NotificationsSection(viewModel: MediaViewModel) {
         SettingRow(
             stringResource(R.string.settings_check_upcoming_now),
             onClick = {
-                UpcomingScheduler.checkNow(context)
+                AlarmScheduler.checkNow(context)
                 Toast.makeText(context, context.getString(R.string.toast_check_started), Toast.LENGTH_SHORT).show()
             },
             description = stringResource(R.string.settings_check_upcoming_desc)

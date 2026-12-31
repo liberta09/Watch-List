@@ -1,6 +1,11 @@
 package com.kaan.watchlist.data.api
 
 import com.google.gson.annotations.SerializedName
+import com.kaan.watchlist.domain.model.AlarmFetch
+import com.kaan.watchlist.domain.model.AlarmInfo
+import com.kaan.watchlist.domain.model.AlarmRules
+import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.SeasonDate
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -67,7 +72,7 @@ interface TmdbApi {
         @Path("movie_id") movieId: Int,
         @Query("api_key") apiKey: String,
         @Query("language") language: String = "tr-TR",
-        @Query("append_to_response") append: String = "credits,videos"
+        @Query("append_to_response") append: String = "credits,videos,release_dates"
     ): MediaDetailsDto
 
     @GET("3/tv/{tv_id}")
@@ -152,8 +157,36 @@ data class MediaDetailsDto(
     @SerializedName("next_episode_to_air") val nextEpisodeToAir: EpisodeAirDto?,
     @SerializedName("last_episode_to_air") val lastEpisodeToAir: EpisodeAirDto?,
     @SerializedName("credits") val credits: CreditsDto?,
-    @SerializedName("videos") val videos: VideoResponseDto?
+    @SerializedName("videos") val videos: VideoResponseDto?,
+    @SerializedName("seasons") val seasons: List<SeasonDto>?,
+    @SerializedName("release_dates") val releaseDates: ReleaseDatesDto?
 )
+
+data class SeasonDto(
+    @SerializedName("season_number") val number: Int?,
+    @SerializedName("air_date") val airDate: String?
+)
+
+data class ReleaseDatesDto(@SerializedName("results") val results: List<CountryReleasesDto>?)
+data class CountryReleasesDto(
+    @SerializedName("iso_3166_1") val country: String?,
+    @SerializedName("release_dates") val dates: List<ReleaseDto>?
+)
+data class ReleaseDto(@SerializedName("release_date") val date: String?, @SerializedName("type") val type: Int?)
+
+/** Alarm için gereken tarihler. Filmde Türkiye'deki sinema tarihi (2: sınırlı, 3: genel vizyon) önce gelir. */
+fun MediaDetailsDto.alarmFetch(type: MediaType): AlarmFetch {
+    if (type == MediaType.MOVIE) {
+        val turkey = releaseDates?.results?.firstOrNull { it.country == "TR" }?.dates.orEmpty()
+            .filter { it.type == 2 || it.type == 3 }.mapNotNull { it.date?.take(10) }
+        return AlarmFetch(AlarmInfo(release = AlarmRules.releaseDate(turkey, releaseDate), status = status))
+    }
+    fun airing(episode: EpisodeAirDto?) = AlarmRules.airing(episode?.seasonNumber, episode?.episodeNumber, episode?.airDate)
+    return AlarmFetch(
+        info = AlarmInfo(next = airing(nextEpisodeToAir), last = airing(lastEpisodeToAir), status = status),
+        seasons = seasons.orEmpty().mapNotNull { season -> season.number?.let { SeasonDate(it, season.airDate?.ifBlank { null }) } }
+    )
+}
 
 data class EpisodeAirDto(
     @SerializedName("air_date") val airDate: String?,

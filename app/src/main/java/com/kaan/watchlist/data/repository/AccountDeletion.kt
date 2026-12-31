@@ -155,11 +155,12 @@ object AccountKeys {
             SyncNode.entries.map { cloudSeen(uid, it) } +
             setOf(
                 LocalOwnerRules.cloudSyncedKey(uid), pendingSync(uid), "${pendingSync(uid)}_unreadable",
-                guestDeclined(uid), yearCard(uid), DeletionGuard.key(uid)
+                guestDeclined(uid), yearCard(uid), alarmMemory(uid), DeletionGuard.key(uid)
             )
 
     fun cloudSeen(uid: String, node: SyncNode) = "cloud_seen_${node.path}_$uid"
     fun pendingSync(uid: String) = "pending_sync_$uid"
+    fun alarmMemory(owner: String) = "alarm_memory_$owner"
     fun yearCard(owner: String) = "year_card_closed_$owner"
     fun guestDeclined(uid: String) = "guest_merge_declined_$uid"
 }
