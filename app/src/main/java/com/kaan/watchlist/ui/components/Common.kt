@@ -64,6 +64,9 @@ import coil.compose.AsyncImage
 import com.kaan.watchlist.R
 import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.AppBackground
+import com.kaan.watchlist.ui.theme.ButtonLight
+import com.kaan.watchlist.ui.theme.CheckBlue
+import com.kaan.watchlist.ui.theme.OnButtonLight
 import com.kaan.watchlist.ui.theme.ScreenPadding
 import com.kaan.watchlist.ui.theme.SelectedSurface
 import com.kaan.watchlist.ui.theme.Shapes
@@ -230,7 +233,7 @@ fun MessageBar(message: UiMessage?, onUndo: (UiMessage) -> Unit, onTimeout: (Int
     if (message == null) return
     val isTv = rememberIsTv()
     LaunchedEffect(message.id) {
-        delay(if (message.onUndo == null) 2_500L else if (isTv) 12_000L else 6_000L)
+        delay(if (message.onUndo == null) (if (message.highlight) 7_000L else 2_500L) else if (isTv) 12_000L else 6_000L)
         onTimeout(message.id)
     }
     Row(
@@ -240,15 +243,21 @@ fun MessageBar(message: UiMessage?, onUndo: (UiMessage) -> Unit, onTimeout: (Int
             .fillMaxWidth()
             .shadow(12.dp, Shapes.button)
             .clip(Shapes.button)
-            .background(SelectedSurface)
+            .background(if (message.highlight) ButtonLight else SelectedSurface)
             .heightIn(min = 52.dp)
             .padding(start = 16.dp, end = 10.dp, top = 4.dp, bottom = 4.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(message.text, style = MaterialTheme.typography.labelMedium, color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(
+            message.text,
+            style = if (message.highlight) MaterialTheme.typography.titleMedium.copy(lineHeight = 21.sp) else MaterialTheme.typography.labelMedium,
+            color = if (message.highlight) OnButtonLight else TextPrimary,
+            maxLines = if (message.highlight) 5 else 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(vertical = if (message.highlight) 10.dp else 0.dp)
+        )
         if (message.onUndo != null) {
-            TextAction(stringResource(R.string.general_undo), { onUndo(message) }, color = AccentText, focusRequester = undoFocus)
+            TextAction(stringResource(message.action), { onUndo(message) }, color = if (message.highlight) CheckBlue else AccentText, focusRequester = undoFocus)
         }
     }
 }

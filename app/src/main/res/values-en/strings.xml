@@ -661,6 +661,7 @@
         <item quantity="one">%1$d note</item>
         <item quantity="other">%1$d notes</item>
     </plurals>
+    <string name="alarm_intro">Alarms are set for the shows you watch. You can change them in Settings, Notifications.</string>
     <plurals name="alarm_count">
         <item quantity="one">%1$d alarm</item>
         <item quantity="other">%1$d alarms</item>

@@ -274,6 +274,9 @@ class MediaViewModel(
         _restore.value = null
     }
 
+    val alarmIntro = repository.alarmIntro
+    fun closeAlarmIntro() = repository.closeAlarmIntro()
+
     val guestMergePrompt = repository.guestMergePrompt
     val guestNoteVisible = repository.guestNoteVisible
     val guestAddVisible = repository.guestAddVisible
@@ -294,8 +297,9 @@ class MediaViewModel(
     val message: StateFlow<UiMessage?> = _message.asStateFlow()
     private var messageId = 0
 
-    fun showMessage(text: String, onUndo: (() -> Unit)? = null) {
-        _message.value = UiMessage(++messageId, text, onUndo)
+    /** [action]: düğme yazısı; [onUndo] "Geri al" dışında bir iş yapıyorsa verilir. */
+    fun showMessage(text: String, highlight: Boolean = false, action: Int = R.string.general_undo, onUndo: (() -> Unit)? = null) {
+        _message.value = UiMessage(++messageId, text, onUndo, action, highlight)
     }
 
     fun dismissMessage(id: Int) {
@@ -914,8 +918,11 @@ sealed class DeletionState {
     data class Failed(val result: DeletionResult) : DeletionState()
 }
 
-/** Ekranın altında kısa süre görünen bilgi; [onUndo] varsa "Geri al" düğmesi çıkar. */
-data class UiMessage(val id: Int, val text: String, val onUndo: (() -> Unit)?)
+/**
+ * Ekranın altında kısa süre görünen bilgi; [onUndo] varsa [action] yazılı düğme (genelde "Geri al") çıkar.
+ * [highlight]: açık zeminli ve daha uzun duran bilgi.
+ */
+data class UiMessage(val id: Int, val text: String, val onUndo: (() -> Unit)?, val action: Int = R.string.general_undo, val highlight: Boolean = false)
 
 /** Ana sayfanın büyük alanı: sıradaki bölüm varsa o, yoksa ekran Play'e veya trendlere düşer. */
 sealed class HeroState {

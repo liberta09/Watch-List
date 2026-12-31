@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +71,7 @@ import com.kaan.watchlist.ui.components.rememberIsTv
 import com.kaan.watchlist.ui.theme.AppBackground
 import com.kaan.watchlist.util.UiText
 import com.kaan.watchlist.viewmodel.MediaViewModel
+import kotlinx.coroutines.delay
 
 private val menuItems = listOf(
     MenuItem(BottomNavScreen.Discover.route, BottomNavScreen.Discover.titleResId, R.drawable.ic_wl_home, R.drawable.ic_wl_home_fill),
@@ -224,6 +226,17 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
 private fun HomeDialogs(viewModel: MediaViewModel) {
     val currentAnnouncement by viewModel.currentAnnouncement.collectAsState()
     val guestMergePrompt by viewModel.guestMergePrompt.collectAsState()
+    val alarmIntro by viewModel.alarmIntro.collectAsState()
+    val alarmIntroText = stringResource(R.string.alarm_intro)
+
+    // Pencere açıkken altta kalıp görünmeden kaybolmasın.
+    val covered = currentAnnouncement != null || guestMergePrompt
+    LaunchedEffect(alarmIntro, covered) {
+        if (!alarmIntro || covered) return@LaunchedEffect
+        delay(1_500)
+        viewModel.showMessage(alarmIntroText, highlight = true)
+        viewModel.closeAlarmIntro()
+    }
 
     currentAnnouncement?.let { announcement ->
         val isEn = UiText.locale.language.startsWith("en")

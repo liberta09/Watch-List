@@ -651,6 +651,7 @@
     <plurals name="backup_notes">
         <item quantity="other">%1$d not</item>
     </plurals>
+    <string name="alarm_intro">İzlediğin diziler için alarm kuruldu. Ayarlar, Bildirimler\'den değiştirebilirsin.</string>
     <plurals name="alarm_count">
         <item quantity="one">%1$d alarm</item>
         <item quantity="other">%1$d alarm</item>

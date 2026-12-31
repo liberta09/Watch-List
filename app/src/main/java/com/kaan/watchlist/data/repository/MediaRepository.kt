@@ -130,6 +130,14 @@ class MediaRepository(val context: Context) {
     /** Alarm kurulan yapımlar; anahtar "TV_1396". */
     val alarms: StateFlow<Map<String, MediaAlarm>> = _alarms.asStateFlow()
 
+    /** Geçmişi en son [rememberAlarms] ile hazırlanan alarmlar ve sahibi. */
+    private var rememberedAlarms: Pair<String, Map<String, MediaAlarm>>? = null
+    private val alarmFetches = mutableMapOf<String, AlarmFetch>()
+
+    private val _alarmInfo = MutableStateFlow<Map<String, AlarmInfo>>(emptyMap())
+    /** Bu oturumda TMDB'den alınan tarihler; anahtar "TV_1396". */
+    val alarmInfo: StateFlow<Map<String, AlarmInfo>> = _alarmInfo.asStateFlow()
+
     private val _notificationsEnabled = MutableStateFlow(true)
     val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
 
@@ -189,12 +197,17 @@ class MediaRepository(val context: Context) {
     private var favsLoaded = false
     private var notesLoaded = false
     private var allCloudLoaded = false
+    private var alarmsLoaded = false
+    /** Alarmların kendiliğinden ilk kurulumu bu hesapta (herhangi bir cihazda) yapılmış. */
+    private var alarmsSeeded = false
 
     private fun resetLoadedState() {
         myListLoaded = false
         favsLoaded = false
         notesLoaded = false
         allCloudLoaded = false
+        alarmsLoaded = false
+        alarmsSeeded = false
         _guestMergePrompt.value = false
         _guestAddVisible.value = false
         _isDataLoaded.value = false
@@ -214,6 +227,41 @@ class MediaRepository(val context: Context) {
         } else if (uid == null) {
             refreshGuestVisibility()
         }
+        if (uid != null && allCloudLoaded && alarmsLoaded) seedAlarms(uid)
+    }
+
+    /**
+     * Hesap başına bir kez: izlenen dizilere ve çıkmamış filmlere alarm kurar. Hesabın listesi ve alarmları bu oturumda
+     * inmeden yapılmaz; yapıldığı bilgisi alarmlarla aynı yazmada buluta gider ([PendingSync.seedAlarms]).
+     */
+    private fun seedAlarms(uid: String) {
+        if (!isLocalOwner(uid) || DeletionGuard.isBlocked(prefs, uid)) return
+        synchronized(ownerLock) {
+            if (alarmsSeeded) return PendingStore.dropSeeds(prefs, uid)
+            if (PendingStore.queue(prefs, uid).changes.any { it.seed }) return
+            saveLocalData()
+            val now = System.currentTimeMillis()
+            val added = AlarmRules.initialAlarms(_myList.value, AlarmTime.today(now), now).associateBy { it.key }.filterKeys { it !in _alarms.value }
+            _alarms.value = _alarms.value + added
+            prefs.edit().apply {
+                PendingStore.add(prefs, this, uid, PendingSync.seedAlarms(added, now))
+                putString(LocalOwnerRules.KEY_ALARMS, AlarmRecords.toJson(_alarms.value).toString())
+                if (added.isNotEmpty()) putBoolean(AccountKeys.alarmIntro(uid), true)
+            }.commit()
+            recorded = recorded.copy(alarms = _alarms.value)
+            rememberAlarms(uid)
+            _alarmIntro.value = added.isNotEmpty()
+        }
+        flushPending(uid)
+    }
+
+    private val _alarmIntro = MutableStateFlow(false)
+    /** "İzlediğin diziler için alarm kuruldu" bilgisi bu hesapta henüz gösterilmedi. */
+    val alarmIntro: StateFlow<Boolean> = _alarmIntro.asStateFlow()
+
+    fun closeAlarmIntro() {
+        dataOwner?.let { prefs.edit().remove(AccountKeys.alarmIntro(it)).apply() }
+        _alarmIntro.value = false
     }
 
     private fun refreshGuestVisibility() {
@@ -248,6 +296,7 @@ class MediaRepository(val context: Context) {
             }
             dataOwner = newOwner
             _closedYearCard.value = prefs.getInt(AccountKeys.yearCard(newOwner), 0)
+            _alarmIntro.value = prefs.getBoolean(AccountKeys.alarmIntro(newOwner), false)
             loadLocalData()
         }
         TraktRepository(context, this).disconnectIfOtherAccount(uid)
@@ -454,7 +503,9 @@ class MediaRepository(val context: Context) {
                     if (activeUid != uid || !isLocalOwner(uid)) return
                     Log.d("FirebaseSync", "READ ${node.path}: exists=${snapshot.exists()}, count=${snapshot.childrenCount}")
                     try {
-                        receiveCloud(uid, node, gson.toJsonTree(snapshot.value))
+                        val cloud = gson.toJsonTree(snapshot.value)
+                        receiveCloud(uid, node, cloud)
+                        if (node == SyncNode.ALARMS) alarmsSeeded = PendingSync.isSeeded(cloud)
                     } catch (e: Exception) {
                         // Okunamayan bulut verisi yerel listeyi değiştirmez.
                         Log.e("FirebaseSync", "READ FAILED ${node.path}", e)
@@ -464,7 +515,7 @@ class MediaRepository(val context: Context) {
                         SyncNode.MY_LIST -> myListLoaded = true
                         SyncNode.FAVORITES -> favsLoaded = true
                         SyncNode.NOTES -> notesLoaded = true
-                        SyncNode.ALARMS -> Unit
+                        SyncNode.ALARMS -> alarmsLoaded = true
                     }
                     checkLoaded()
                 }
@@ -736,14 +787,6 @@ class MediaRepository(val context: Context) {
     }
 
     // --- Alarmlar ---
-
-    /** Geçmişi en son [rememberAlarms] ile hazırlanan alarmlar ve sahibi. */
-    private var rememberedAlarms: Pair<String, Map<String, MediaAlarm>>? = null
-    private val alarmFetches = mutableMapOf<String, AlarmFetch>()
-
-    private val _alarmInfo = MutableStateFlow<Map<String, AlarmInfo>>(emptyMap())
-    /** Bu oturumda TMDB'den alınan tarihler; anahtar "TV_1396". */
-    val alarmInfo: StateFlow<Map<String, AlarmInfo>> = _alarmInfo.asStateFlow()
 
     /** Alarmın bilinen en yeni tarihleri: bu oturum, günlük kontrol, alarm kurulurkenki bilgi. */
     fun currentAlarmInfo(alarms: Map<String, MediaAlarm>): Map<String, AlarmInfo> {
