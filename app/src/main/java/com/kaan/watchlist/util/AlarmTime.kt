@@ -20,6 +20,9 @@ object AlarmTime {
 
     fun today(now: Long = System.currentTimeMillis()): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
 
+    /** Bugünden [days] gün sonrası, "yyyy-MM-dd". */
+    fun dayAfter(days: Int): String = today(Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 12); add(Calendar.DAY_OF_YEAR, days) }.timeInMillis)
+
     /** [now]'dan sonraki ilk [minutes] anı; [tomorrow] ise ertesi günün aynı saati. */
     fun nextRun(now: Long, minutes: Int, tomorrow: Boolean = false, zone: TimeZone = TimeZone.getDefault()): Long {
         val calendar = Calendar.getInstance(zone).apply {

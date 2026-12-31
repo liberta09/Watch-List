@@ -401,7 +401,7 @@ private fun DiscoverHero(
                             viewModel.toggleList(trendingItem)
                         } else {
                             viewModel.addToList(trendingItem, watched = false)
-                            viewModel.showMessage(addedText)
+                            viewModel.showAdded(trendingItem, watched = false, addedText)
                         }
                     },
                     modifier = Modifier.weight(1f).fillMaxHeight(),

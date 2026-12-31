@@ -103,7 +103,6 @@
 
     <!-- Toasts -->
     <string name="toast_update_downloading">Güncelleme indiriliyor...</string>
-    <string name="toast_notification_permission_denied">Bildirim izni reddedildi.</string>
     <string name="toast_notifications_disabled">Bildirimler kapalı. Lütfen önce bildirimleri açın.</string>
     <string name="toast_check_started">Kontrol başlatıldı</string>
     <string name="toast_invalid_share_code">Bu kod geçersiz veya paylaşım kapatılmış</string>
@@ -132,7 +131,6 @@
 
     <!-- Settings Tab -->
     <string name="settings_notifications_title">Bildirimler</string>
-    <string name="settings_notifications_enable">Bildirimleri aç</string>
     <string name="settings_test_notification">Test bildirimi gönder</string>
     <string name="settings_check_upcoming_now">Yaklaşanları şimdi kontrol et</string>
     <string name="settings_logout">Çıkış yap</string>
@@ -470,7 +468,6 @@
         <item quantity="other">%1$d bekliyor</item>
     </plurals>
     <string name="settings_value_unavailable">Kullanılamıyor</string>
-    <string name="settings_value_on">Açık</string>
     <string name="settings_value_off">Kapalı</string>
     <string name="settings_value_up_to_date">%1$s, güncel</string>
     <string name="settings_value_update">%1$s, yeni sürüm var</string>
@@ -501,8 +498,7 @@
     <string name="settings_trakt_expired_note">Trakt oturumunun süresi doldu. Bekleyen kayıtlar yeniden bağlanınca gönderilir.</string>
     <string name="settings_trakt_reconnect">Yeniden bağlan</string>
     <string name="settings_trakt_auto_push_desc">İşaretlediğin film ve bölümler Trakt\'a yazılır</string>
-    <string name="settings_notifications_new">Yeni bölüm bildirimleri</string>
-    <string name="settings_notifications_new_desc">Yayınlandığı gün haber verir</string>
+    <string name="settings_notifications_new_desc">Yalnız alarm kurduklarından haber gelir</string>
     <string name="settings_check_upcoming_desc">Alarm kurduğun yapımlar taranır</string>
     <string name="settings_lang_system_title">Sistem dili</string>
     <string name="settings_lang_system_desc">Telefonun hangi dildeyse</string>
@@ -652,6 +648,62 @@
         <item quantity="other">%1$d not</item>
     </plurals>
     <string name="alarm_intro">İzlediğin diziler için alarm kuruldu. Ayarlar, Bildirimler\'den değiştirebilirsin.</string>
+    <string name="alarm_none">Alarm yok</string>
+    <string name="alarm_short">Alarm</string>
+    <string name="alarm_on">Alarm açık</string>
+    <string name="alarm_setup">Alarm kur</string>
+    <string name="alarm_is_set">Alarm kurulu</string>
+    <string name="alarm_title">%1$s için alarm</string>
+    <string name="alarm_next_episode">Sıradaki bölüm %1$s</string>
+    <string name="alarm_next_season">Yeni sezon %1$s</string>
+    <string name="alarm_movie_date">Vizyon tarihi %1$s</string>
+    <string name="alarm_no_date">Tarih açıklanınca haber veririz</string>
+    <string name="alarm_ended_show">Dizi sona erdi</string>
+    <string name="alarm_episode">Yeni bölüm</string>
+    <string name="alarm_episode_desc">Her bölüm yayınlandığında</string>
+    <string name="alarm_season">Yeni sezon</string>
+    <string name="alarm_season_desc">Sezon başladığında</string>
+    <string name="alarm_announcement">Sezon duyurusu</string>
+    <string name="alarm_announcement_new">Yeni sezon duyurusu</string>
+    <string name="alarm_announcement_desc">Yeni sezonun tarihi açıklandığında</string>
+    <string name="alarm_release">Vizyon</string>
+    <string name="alarm_release_desc">Film vizyona girdiğinde</string>
+    <string name="alarm_when">Ne zaman haber verelim?</string>
+    <string name="alarm_same_day">Aynı gün</string>
+    <string name="alarm_day_before">1 gün önce</string>
+    <string name="alarm_week_before">1 hafta önce</string>
+    <string name="alarm_release_day">Çıktığı gün</string>
+    <string name="alarm_set">Alarmı kur</string>
+    <string name="alarm_remove">Alarmı kaldır</string>
+    <string name="alarm_remove_for">%1$s alarmını kaldır</string>
+    <string name="alarm_removed">%1$s alarmı kaldırıldı</string>
+    <string name="alarm_saved">Alarm kuruldu.</string>
+    <string name="alarm_set_at">Alarm kuruldu. %1$s %2$s\'%3$s haber vereceğiz.</string>
+    <string name="alarm_set_undated">Alarm kuruldu. Tarih açıklanınca haber veririz.</string>
+    <string name="alarm_set_season">Alarm kuruldu. Yeni sezon duyurulunca haber veririz.</string>
+    <string name="alarm_not_needed">Bu film çıktı, alarm kurulamaz</string>
+    <string name="alarm_in_theaters">%1$s vizyonda</string>
+    <string name="alarm_warning_off">Bildirimler kapalı, haber gelmez.</string>
+    <string name="alarm_warning_blocked">Bildirim izni kapalı, haber gelmez.</string>
+    <string name="alarm_turn_on">Bildirimleri aç</string>
+    <string name="alarm_allow">İzin ver</string>
+    <string name="alarm_mine">Alarmlarım</string>
+    <string name="alarm_this_week">Bu hafta</string>
+    <string name="alarm_upcoming">Yaklaşan</string>
+    <string name="alarm_waiting">Tarih bekleyenler</string>
+    <string name="alarm_empty">Henüz alarm yok. Bir dizinin veya henüz çıkmamış bir filmin sayfasını aç ve Alarm ziline bas; yayınlanınca haber verelim.</string>
+    <string name="alarm_tv_note">Bildirimler telefonunda çıkar. Burada kurduğun alarmlar aynı hesapla giriş yaptığın telefona da gelir.</string>
+    <string name="alarm_about_movie">Film, vizyona giriyor</string>
+    <string name="alarm_about_movie_waiting">Vizyon tarihi açıklanınca haber gelir</string>
+    <string name="alarm_about_season">%1$d. sezon başlıyor</string>
+    <string name="alarm_about_waiting">Bölüm tarihi açıklanınca haber gelir</string>
+    <string name="alarm_about_announcement">%1$d. sezon duyurulunca haber gelir</string>
+    <string name="alarm_about_announcement_new">Yeni sezon duyurulunca haber gelir</string>
+    <string name="settings_notification_time">Bildirim saati</string>
+    <plurals name="alarm_days">
+        <item quantity="one">%1$d gün</item>
+        <item quantity="other">%1$d gün</item>
+    </plurals>
     <plurals name="alarm_count">
         <item quantity="one">%1$d alarm</item>
         <item quantity="other">%1$d alarm</item>

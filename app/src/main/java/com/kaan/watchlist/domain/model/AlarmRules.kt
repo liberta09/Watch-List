@@ -63,6 +63,15 @@ data class AlarmEvent(
 /** [events] aynı yapımın tek bildiriminde toplanır; boşsa bildirim yoktur. */
 data class AlarmDecision(val events: List<AlarmEvent>, val memory: AlarmMemory)
 
+/** Alarmlarım sayfasının bölümleri. */
+data class AlarmGroups(
+    val thisWeek: List<Pair<MediaAlarm, AlarmInfo>>,
+    val upcoming: List<Pair<MediaAlarm, AlarmInfo>>,
+    val waiting: List<Pair<MediaAlarm, AlarmInfo>>
+) {
+    val count: Int get() = thisWeek.size + upcoming.size + waiting.size
+}
+
 /** Alarm penceresinde yapıma göre gösterilecek seçenekler. */
 enum class AlarmOptions { SHOW, ENDED_SHOW, MOVIE, NONE }
 
@@ -118,6 +127,15 @@ object AlarmRules {
     fun daysUntilNotice(alarm: MediaAlarm, info: AlarmInfo, today: String, passedToday: Boolean): Int? {
         val days = Days.until(nextDate(alarm, info, today), today) ?: return null
         return maxOf(days - alarm.daysBefore, if (passedToday) 1L else 0L).toInt()
+    }
+
+    /** Alarmlarım: 7 günden yakın, daha sonra ve tarihi belli olmayanlar. */
+    fun group(alarms: Collection<MediaAlarm>, infos: Map<String, AlarmInfo>, today: String): AlarmGroups {
+        val rows = alarms.map { it to (infos[it.key] ?: it.known) }.filterNot { (alarm, info) -> isDone(alarm, info, today) }
+        val (dated, waiting) = rows.partition { (alarm, info) -> nextDate(alarm, info, today) != null }
+        val (week, later) = dated.sortedWith(compareBy({ (alarm, info) -> nextDate(alarm, info, today) }, { it.first.title }))
+            .partition { (alarm, info) -> (Days.until(nextDate(alarm, info, today), today) ?: 0) < 7 }
+        return AlarmGroups(week, later, waiting.sortedBy { it.first.title })
     }
 
     // --- İlk kurulum ---

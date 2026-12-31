@@ -832,6 +832,16 @@ class MediaRepository(val context: Context) {
         updateFirebase()
     }
 
+    private val _noticeTime = MutableStateFlow(AlarmTime.get(prefs))
+    /** Bildirim saati, gece yarısından beri dakika. */
+    val noticeTime: StateFlow<Int> = _noticeTime.asStateFlow()
+
+    fun setNoticeTime(minutes: Int) {
+        AlarmTime.set(prefs, minutes)
+        _noticeTime.value = minutes
+        AlarmScheduler.ensure(context)
+    }
+
     fun toggleNotifications(enabled: Boolean) {
         _notificationsEnabled.value = enabled
         prefs.edit().putBoolean("notifications_enabled", enabled).apply()

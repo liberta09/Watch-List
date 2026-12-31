@@ -298,4 +298,19 @@ class AlarmRulesTest {
         assertEquals("2027-01-04", AlarmRules.nextDate(alarms[0], alarms[0].known, "2026-12-31"))
         assertTrue(alarms[2].release && alarms[2].known.release == "2027-02-01")
     }
+
+    @Test
+    fun `alarmlarim uc bolume ayrilir`() {
+        val day = "2026-12-31"
+        fun show(id: Int, date: String?, episode: Int = 5) =
+            MediaAlarm(MediaType.TV, id, "Dizi $id", episodes = true, announcements = true, known = AlarmInfo(next = Airing(2, episode, date)))
+        fun film(id: Int, date: String?) = MediaAlarm(MediaType.MOVIE, id, "Film $id", release = true, known = AlarmInfo(release = date))
+        val groups = AlarmRules.group(
+            listOf(show(1, "2027-01-06"), show(2, day), show(3, "2027-01-07"), show(4, null), film(5, "2027-01-15"), film(6, "2026-12-30"), film(7, null)), emptyMap(), day
+        )
+        assertEquals(listOf(2, 1), groups.thisWeek.map { it.first.id })
+        assertEquals(listOf(3, 5), groups.upcoming.map { it.first.id })
+        assertEquals(listOf(4, 7), groups.waiting.map { it.first.id })
+        assertEquals(6, groups.count)
+    }
 }

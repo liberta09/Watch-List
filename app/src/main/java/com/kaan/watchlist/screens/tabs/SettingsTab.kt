@@ -58,11 +58,13 @@ import com.kaan.watchlist.R
 import com.kaan.watchlist.data.repository.AuthRepository
 import com.kaan.watchlist.data.repository.UpdateStatus
 import com.kaan.watchlist.domain.model.WatchStats
+import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.navigation.InfoPage
 import com.kaan.watchlist.screens.tabs.settings.AccountSection
 import com.kaan.watchlist.screens.tabs.settings.AppSection
 import com.kaan.watchlist.screens.tabs.settings.LanguageSection
 import com.kaan.watchlist.screens.tabs.settings.NotificationsSection
+import com.kaan.watchlist.screens.tabs.settings.rememberAlarmGroups
 import com.kaan.watchlist.screens.tabs.settings.SharesState
 import com.kaan.watchlist.screens.tabs.settings.SharingSection
 import com.kaan.watchlist.screens.tabs.settings.TraktSection
@@ -118,7 +120,8 @@ fun SettingsTab(
     onOpenTelegramWeb: () -> Unit,
     onNavigateToSharedList: (String) -> Unit,
     onOpenStats: () -> Unit,
-    onOpenInfo: (InfoPage) -> Unit
+    onOpenInfo: (InfoPage) -> Unit,
+    onOpenAlarm: (MediaAlarm) -> Unit
 ) {
     val window = rememberWindowSize()
     val isTv = rememberIsTv()
@@ -127,8 +130,7 @@ fun SettingsTab(
     val cover = remember(myList) { WatchStats.coverItem(myList)?.backdropUrl }
     val shares = rememberSharesState(viewModel)
     val trakt = rememberTraktStatus(viewModel)
-    // TV'de bildirim yoktur.
-    val sections = SettingsSection.entries.filter { it != SettingsSection.NOTIFICATIONS || !isTv }
+    val sections = SettingsSection.entries
     var open by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
 
     val content: @Composable (SettingsSection) -> Unit = { section ->
@@ -136,7 +138,7 @@ fun SettingsTab(
             SettingsSection.ACCOUNT -> AccountSection(viewModel, onLogout)
             SettingsSection.SHARING -> SharingSection(viewModel, shares, onNavigateToSharedList)
             SettingsSection.TRAKT -> TraktSection(viewModel, trakt)
-            SettingsSection.NOTIFICATIONS -> NotificationsSection(viewModel)
+            SettingsSection.NOTIFICATIONS -> NotificationsSection(viewModel, onOpenAlarm)
             SettingsSection.LANGUAGE -> LanguageSection(viewModel)
             SettingsSection.APP -> AppSection(viewModel, onOpenTelegramWeb, onOpenInfo)
         }
@@ -160,7 +162,7 @@ fun SettingsTab(
                 ) {
                     WideProfile(stats, window, onOpenStats)
                     Spacer(Modifier.height(36.dp))
-                    val selected = current?.takeIf { it in sections } ?: SettingsSection.SHARING
+                    val selected = current ?: SettingsSection.SHARING
                     Row(horizontalArrangement = Arrangement.spacedBy(if (window.width < 1100.dp) 24.dp else 40.dp)) {
                         Column(Modifier.width(if (window.width < 1100.dp) 290.dp else 340.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             sections.forEach { section ->
@@ -212,7 +214,12 @@ private fun sectionValue(section: SettingsSection, viewModel: MediaViewModel, sh
     }
     SettingsSection.NOTIFICATIONS -> {
         val enabled by viewModel.notificationsEnabled.collectAsState()
-        stringResource(if (enabled) R.string.settings_value_on else R.string.settings_value_off)
+        val count = rememberAlarmGroups(viewModel).count
+        when {
+            !enabled && !rememberIsTv() -> stringResource(R.string.settings_value_off)
+            count > 0 -> pluralStringResource(R.plurals.alarm_count, count, count)
+            else -> stringResource(R.string.alarm_none)
+        }
     }
     SettingsSection.LANGUAGE -> {
         val locales = AppCompatDelegate.getApplicationLocales()

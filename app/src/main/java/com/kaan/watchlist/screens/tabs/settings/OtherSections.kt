@@ -1,13 +1,7 @@
 package com.kaan.watchlist.screens.tabs.settings
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.os.LocaleListCompat
 import com.kaan.watchlist.BuildConfig
@@ -48,64 +41,10 @@ import com.kaan.watchlist.ui.theme.PanelDivider
 import com.kaan.watchlist.ui.theme.SuccessText
 import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.ui.theme.TextSecondary
-import com.kaan.watchlist.util.AlarmScheduler
-import com.kaan.watchlist.util.NotificationHelper
 import com.kaan.watchlist.util.UpdateHelper
 import com.kaan.watchlist.viewmodel.MediaViewModel
-import kotlinx.coroutines.launch
 
 private const val TELEGRAM_URL = "https://t.me/+o-RFlV4U3UY5NGU8"
-
-@Composable
-internal fun NotificationsSection(viewModel: MediaViewModel) {
-    val context = LocalContext.current
-    val enabled by viewModel.notificationsEnabled.collectAsState()
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        viewModel.setNotificationsEnabled(granted)
-        if (granted) {
-            NotificationHelper.sendTestNotification(context)
-        } else {
-            Toast.makeText(context, context.getString(R.string.toast_notification_permission_denied), Toast.LENGTH_SHORT).show()
-        }
-    }
-    fun permissionMissing() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-
-    Column {
-        SettingRow(
-            stringResource(R.string.settings_notifications_new),
-            onClick = {
-                val turnOn = !enabled
-                if (turnOn && permissionMissing()) {
-                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    viewModel.setNotificationsEnabled(turnOn)
-                }
-            },
-            description = stringResource(R.string.settings_notifications_new_desc),
-            checked = enabled
-        )
-        SettingRow(
-            stringResource(R.string.settings_check_upcoming_now),
-            onClick = {
-                AlarmScheduler.checkNow(context)
-                Toast.makeText(context, context.getString(R.string.toast_check_started), Toast.LENGTH_SHORT).show()
-            },
-            description = stringResource(R.string.settings_check_upcoming_desc)
-        )
-        SettingRow(
-            stringResource(R.string.settings_test_notification),
-            onClick = {
-                when {
-                    !enabled -> Toast.makeText(context, context.getString(R.string.toast_notifications_disabled), Toast.LENGTH_SHORT).show()
-                    permissionMissing() -> permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else -> NotificationHelper.sendTestNotification(context)
-                }
-            },
-            divider = false
-        )
-    }
-}
 
 @Composable
 internal fun LanguageSection(viewModel: MediaViewModel) {

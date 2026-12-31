@@ -103,7 +103,6 @@
 
     <!-- Toasts -->
     <string name="toast_update_downloading">Downloading update...</string>
-    <string name="toast_notification_permission_denied">Notification permission denied.</string>
     <string name="toast_notifications_disabled">Notifications are disabled. Please enable them first.</string>
     <string name="toast_check_started">Check started</string>
     <string name="toast_invalid_share_code">This code is invalid or the share is closed</string>
@@ -132,7 +131,6 @@
 
     <!-- Settings Tab -->
     <string name="settings_notifications_title">Notifications</string>
-    <string name="settings_notifications_enable">Enable notifications</string>
     <string name="settings_test_notification">Send test notification</string>
     <string name="settings_check_upcoming_now">Check upcoming now</string>
     <string name="settings_logout">Sign out</string>
@@ -473,7 +471,6 @@
         <item quantity="other">%1$d pending</item>
     </plurals>
     <string name="settings_value_unavailable">Unavailable</string>
-    <string name="settings_value_on">On</string>
     <string name="settings_value_off">Off</string>
     <string name="settings_value_up_to_date">%1$s, up to date</string>
     <string name="settings_value_update">%1$s, update available</string>
@@ -506,8 +503,7 @@
     <string name="settings_trakt_expired_note">Your Trakt session has expired. Pending records will be sent after you reconnect.</string>
     <string name="settings_trakt_reconnect">Reconnect</string>
     <string name="settings_trakt_auto_push_desc">Movies and episodes you mark are saved to Trakt</string>
-    <string name="settings_notifications_new">New episode notifications</string>
-    <string name="settings_notifications_new_desc">Lets you know on the day it airs</string>
+    <string name="settings_notifications_new_desc">You only hear about titles you set alarms for</string>
     <string name="settings_check_upcoming_desc">Checks the titles you set alarms for</string>
     <string name="settings_lang_system_title">System language</string>
     <string name="settings_lang_system_desc">Same as your device</string>
@@ -662,6 +658,62 @@
         <item quantity="other">%1$d notes</item>
     </plurals>
     <string name="alarm_intro">Alarms are set for the shows you watch. You can change them in Settings, Notifications.</string>
+    <string name="alarm_none">No alarms</string>
+    <string name="alarm_short">Alarm</string>
+    <string name="alarm_on">Alarm on</string>
+    <string name="alarm_setup">Set alarm</string>
+    <string name="alarm_is_set">Alarm set</string>
+    <string name="alarm_title">Alarm for %1$s</string>
+    <string name="alarm_next_episode">Next episode %1$s</string>
+    <string name="alarm_next_season">New season %1$s</string>
+    <string name="alarm_movie_date">In theaters %1$s</string>
+    <string name="alarm_no_date">We\'ll tell you when the date is out</string>
+    <string name="alarm_ended_show">This show has ended</string>
+    <string name="alarm_episode">New episode</string>
+    <string name="alarm_episode_desc">When each episode is out</string>
+    <string name="alarm_season">New season</string>
+    <string name="alarm_season_desc">When a season starts</string>
+    <string name="alarm_announcement">Season news</string>
+    <string name="alarm_announcement_new">New season news</string>
+    <string name="alarm_announcement_desc">When a new season gets a date</string>
+    <string name="alarm_release">Release</string>
+    <string name="alarm_release_desc">When the movie is in theaters</string>
+    <string name="alarm_when">When should we tell you?</string>
+    <string name="alarm_same_day">Same day</string>
+    <string name="alarm_day_before">1 day before</string>
+    <string name="alarm_week_before">1 week before</string>
+    <string name="alarm_release_day">On release day</string>
+    <string name="alarm_set">Set alarm</string>
+    <string name="alarm_remove">Remove alarm</string>
+    <string name="alarm_remove_for">Remove the alarm for %1$s</string>
+    <string name="alarm_removed">Alarm for %1$s removed</string>
+    <string name="alarm_saved">Alarm set.</string>
+    <string name="alarm_set_at">Alarm set. We\'ll tell you on %1$s at %2$s.</string>
+    <string name="alarm_set_undated">Alarm set. We\'ll tell you when the date is out.</string>
+    <string name="alarm_set_season">Alarm set. We\'ll tell you when a new season is announced.</string>
+    <string name="alarm_not_needed">This movie is already out, no alarm needed</string>
+    <string name="alarm_in_theaters">In theaters %1$s</string>
+    <string name="alarm_warning_off">Notifications are off, you won\'t hear from us.</string>
+    <string name="alarm_warning_blocked">Notification permission is off, you won\'t hear from us.</string>
+    <string name="alarm_turn_on">Turn on</string>
+    <string name="alarm_allow">Allow</string>
+    <string name="alarm_mine">My alarms</string>
+    <string name="alarm_this_week">This week</string>
+    <string name="alarm_upcoming">Upcoming</string>
+    <string name="alarm_waiting">Waiting for a date</string>
+    <string name="alarm_empty">No alarms yet. Open a show or an unreleased movie and press the Alarm bell; we\'ll tell you when it\'s out.</string>
+    <string name="alarm_tv_note">Notifications appear on your phone. Alarms you set here also reach the phone signed in to the same account.</string>
+    <string name="alarm_about_movie">Movie, in theaters</string>
+    <string name="alarm_about_movie_waiting">We\'ll tell you when the release date is out</string>
+    <string name="alarm_about_season">Season %1$d starts</string>
+    <string name="alarm_about_waiting">We\'ll tell you when the next date is out</string>
+    <string name="alarm_about_announcement">We\'ll tell you when season %1$d is announced</string>
+    <string name="alarm_about_announcement_new">We\'ll tell you when a new season is announced</string>
+    <string name="settings_notification_time">Notification time</string>
+    <plurals name="alarm_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <plurals name="alarm_count">
         <item quantity="one">%1$d alarm</item>
         <item quantity="other">%1$d alarms</item>

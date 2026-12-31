@@ -10,17 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -32,11 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kaan.watchlist.R
 import com.kaan.watchlist.ui.components.WlIcon
+import com.kaan.watchlist.ui.components.WlSwitch
 import com.kaan.watchlist.ui.components.tvFocusable
 import com.kaan.watchlist.ui.theme.AccentText
-import com.kaan.watchlist.ui.theme.CheckBlue
-import com.kaan.watchlist.ui.theme.ChipBorder
-import com.kaan.watchlist.ui.theme.OnCheck
 import com.kaan.watchlist.ui.theme.PanelDivider
 import com.kaan.watchlist.ui.theme.Shapes
 import com.kaan.watchlist.ui.theme.TextMuted
@@ -44,7 +37,7 @@ import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.ui.theme.TextSecondary
 
 /**
- * Bölüm sayfasındaki satır. [onClick] yoksa yalnızca bilgi gösterir. [checked]: anahtar, [picked]: seçim tiki.
+ * Bölüm sayfasındaki satır. [onClick] yoksa yalnızca bilgi gösterir. [checked]: anahtar, [picked]: seçim tiki, [value]: sağdaki güncel değer.
  */
 @Composable
 internal fun SettingRow(
@@ -58,6 +51,7 @@ internal fun SettingRow(
     statusColor: Color = TextSecondary,
     checked: Boolean? = null,
     picked: Boolean? = null,
+    value: String? = null,
     chevron: Boolean = onClick != null && checked == null && picked == null,
     divider: Boolean = true
 ) {
@@ -88,6 +82,7 @@ internal fun SettingRow(
                     Text(status, style = MaterialTheme.typography.bodySmall, color = statusColor)
                 }
             }
+            if (value != null) Text(value, style = MaterialTheme.typography.labelLarge, color = AccentText, modifier = Modifier.padding(start = 12.dp))
             if (checked != null || chevron || picked == true) Spacer(Modifier.width(16.dp))
             when {
                 checked != null -> WlSwitch(checked)
@@ -96,13 +91,5 @@ internal fun SettingRow(
             }
         }
         if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(PanelDivider))
-    }
-}
-
-@Composable
-private fun WlSwitch(checked: Boolean) {
-    val x by androidx.compose.animation.core.animateDpAsState(if (checked) 23.dp else 3.dp, label = "switch")
-    Box(Modifier.width(50.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(if (checked) CheckBlue else ChipBorder), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.padding(start = x).size(24.dp).clip(CircleShape).background(OnCheck))
     }
 }

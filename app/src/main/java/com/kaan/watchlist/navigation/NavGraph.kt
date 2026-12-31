@@ -18,6 +18,7 @@ import androidx.navigation.navArgument
 import com.kaan.watchlist.data.repository.AuthRepository
 
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.screens.AlarmHost
 import com.kaan.watchlist.screens.DetailScreen
 import com.kaan.watchlist.screens.HomeScreen
 import com.kaan.watchlist.screens.InfoScreen
@@ -101,6 +102,8 @@ fun SetupNavGraph(
             onInitialMediaIdHandled()
         }
     }
+
+    if (!onAuthScreen) AlarmHost(sharedViewModel)
 
     NavHost(
         navController = navController,

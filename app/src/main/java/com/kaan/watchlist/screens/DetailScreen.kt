@@ -85,6 +85,11 @@ import com.kaan.watchlist.data.api.EpisodeDto
 import com.kaan.watchlist.data.api.TvSeasonResponseDto
 import com.kaan.watchlist.data.api.WatchProviderCountryDto
 import com.kaan.watchlist.data.api.WatchProviderItemDto
+import com.kaan.watchlist.domain.model.AlarmInfo
+import com.kaan.watchlist.domain.model.AlarmOptions
+import com.kaan.watchlist.domain.model.AlarmRules
+import com.kaan.watchlist.domain.model.Days
+import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.NextEpisode
@@ -138,6 +143,8 @@ import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.ui.theme.TextSecondary
 import com.kaan.watchlist.ui.theme.TextSoft
 import com.kaan.watchlist.ui.theme.WarmAccent
+import com.kaan.watchlist.util.AlarmText
+import com.kaan.watchlist.util.AlarmTime
 import com.kaan.watchlist.util.DateUtils
 import com.kaan.watchlist.util.PlayLink
 import com.kaan.watchlist.util.UiText
@@ -242,6 +249,16 @@ private fun DetailContent(
     val myList by viewModel.myList.collectAsState()
     val favorites by viewModel.favorites.collectAsState()
     val currentNote = notes[media.id]
+    val alarms by viewModel.alarms.collectAsState()
+    val alarmInfos by viewModel.alarmInfo.collectAsState()
+    val noticeTime by viewModel.noticeTime.collectAsState()
+    val alarmKey = MediaAlarm.keyOf(media.type, media.id)
+    val alarm = alarms[alarmKey]
+    val today = AlarmTime.today()
+    // Filmin tarihi bilinmiyorsa bilgi gelene kadar zil görünmez.
+    val alarmInfo = alarmInfos[alarmKey] ?: alarm?.known ?: AlarmRules.infoOf(media).takeIf { media.type == MediaType.TV || Days.parse(it.release) != null }
+    val alarmOptions = AlarmRules.options(media.type, alarmInfo, today)
+    val unreleased = alarmInfo?.takeIf { alarmOptions == AlarmOptions.MOVIE }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var showRating by remember { mutableStateOf(false) }
@@ -287,6 +304,15 @@ private fun DetailContent(
                 active = media.isFavorite,
                 modifier = Modifier.weight(1f)
             ) { viewModel.toggleFavorite(media) }
+            if (alarmOptions != AlarmOptions.NONE) {
+                ActionIcon(
+                    icon = if (alarm != null) R.drawable.ic_wl_bell_fill else R.drawable.ic_wl_bell,
+                    text = stringResource(if (alarm != null) R.string.alarm_on else R.string.alarm_short),
+                    active = alarm != null,
+                    modifier = Modifier.weight(1f),
+                    activeColor = WarmAccent
+                ) { viewModel.openAlarm(media) }
+            }
             media.videoKey?.let { key ->
                 ActionIcon(R.drawable.ic_wl_trailer, stringResource(R.string.detail_trailer), false, Modifier.weight(1f)) {
                     navController.navigate(Screen.Trailer.createRoute(key))
@@ -303,7 +329,9 @@ private fun DetailContent(
     // Bağlantı koşulu eskisiyle aynı; dizide emin olunan sıradaki bölüm varsa o açılır.
     val playUrl = next?.let { PlayLink.build(media.type, media.id, it.season, it.episode) } ?: PlayLink.build(media.type, media.id)
     val playButton: @Composable (Modifier) -> Unit = { modifier ->
-        if (playUrl != null) {
+        if (unreleased != null) {
+            MovieAlarmButton(alarm, unreleased, noticeTime, { viewModel.openAlarm(media) }, modifier, playFocus)
+        } else if (playUrl != null) {
             PrimaryButton(
                 text = next?.let { stringResource(R.string.detail_watch_on_play_episode, it.season, it.episode) }
                     ?: stringResource(R.string.detail_watch_on_play),
@@ -315,6 +343,7 @@ private fun DetailContent(
             )
         }
     }
+    val hasMainButton = unreleased != null || playUrl != null
     val episodes: LazyListScope.(Frame) -> Unit = { frame ->
         episodeItems(
             media = media,
@@ -338,7 +367,7 @@ private fun DetailContent(
         if (window.isWide) {
             item(key = "head") {
                 WideHead(
-                    media = media, window = window, onRate = { showRating = true }, playButton = playButton, hasPlay = playUrl != null, actions = actions,
+                    media = media, window = window, onRate = { showRating = true }, playButton = playButton, hasPlay = hasMainButton, unreleased = unreleased, actions = actions,
                     panel = {
                         if (media.type == MediaType.TV) {
                             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp)) { episodes(PanelFrame) }
@@ -360,11 +389,11 @@ private fun DetailContent(
                 }
             }
         } else {
-            item(key = "head") { DetailHead(media, onRate = { showRating = true }) }
+            item(key = "head") { DetailHead(media, unreleased, onRate = { showRating = true }) }
             item(key = "actions") {
                 Centered {
                     playButton(Modifier.fillMaxWidth())
-                    if (playUrl != null) Spacer(Modifier.height(12.dp))
+                    if (hasMainButton) Spacer(Modifier.height(12.dp))
                     actions(Modifier.fillMaxWidth())
                     Spacer(Modifier.height(16.dp))
                     Overview(media)
@@ -402,7 +431,7 @@ private fun DetailContent(
             onAdd = { watched ->
                 viewModel.addToList(media, watched)
                 showAddDialog = false
-                viewModel.showMessage(addedText)
+                viewModel.showAdded(media, watched, addedText)
             }
         )
     }
@@ -459,6 +488,7 @@ private fun WideHead(
     onRate: () -> Unit,
     playButton: @Composable (Modifier) -> Unit,
     hasPlay: Boolean,
+    unreleased: AlarmInfo?,
     actions: @Composable (Modifier) -> Unit,
     panel: @Composable () -> Unit
 ) {
@@ -475,10 +505,11 @@ private fun WideHead(
         ) {
             val inner = height - if (window.isShort) 40.dp else 84.dp
             Column(Modifier.weight(1f).heightIn(min = inner).padding(top = 64.dp, bottom = if (roomy) 16.dp else 0.dp), verticalArrangement = Arrangement.Bottom) {
+                ReleaseLine(unreleased)
                 Text(media.title, style = wideTitle(window, media.title, max = 80), color = TextPrimary)
                 Spacer(Modifier.height(8.dp))
                 Text(UiText.detailMeta(media), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp), color = TextOnImage)
-                StatusLine(media)
+                if (unreleased == null) StatusLine(media)
                 Ratings(media, large = true, onRate)
                 Spacer(Modifier.height(4.dp))
                 Column(Modifier.widthIn(max = 540.dp)) { Overview(media, large = true) }
@@ -486,10 +517,10 @@ private fun WideHead(
                 if (roomy) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (hasPlay) {
-                            playButton(Modifier.widthIn(min = 230.dp))
+                            playButton(if (unreleased != null) Modifier.width(280.dp) else Modifier.widthIn(min = 230.dp))
                             Spacer(Modifier.width(20.dp))
                         }
-                        actions(Modifier.width(320.dp))
+                        actions(Modifier.weight(1f, fill = false).widthIn(max = 380.dp))
                     }
                 } else {
                     playButton(Modifier.fillMaxWidth())
@@ -514,26 +545,37 @@ private fun Centered(content: @Composable androidx.compose.foundation.layout.Col
 }
 
 @Composable
-private fun DetailHead(media: MediaItem, onRate: () -> Unit) {
+private fun DetailHead(media: MediaItem, unreleased: AlarmInfo?, onRate: () -> Unit) {
     Box(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(300.dp)) {
+        Box(Modifier.fillMaxWidth().height(if (unreleased != null) 420.dp else 300.dp)) {
             val image = media.backdropUrl.ifEmpty { media.posterUrl }
             if (image.isNotEmpty()) {
                 AsyncImage(model = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             Box(Modifier.fillMaxSize().background(heroScrim()))
         }
-        Column(Modifier.padding(top = 242.dp)) {
+        Column(Modifier.padding(top = if (unreleased != null) 314.dp else 242.dp)) {
             Centered {
+                ReleaseLine(unreleased)
                 Text(media.title, style = MaterialTheme.typography.displaySmall, color = TextPrimary)
                 Spacer(Modifier.height(8.dp))
                 Text(UiText.detailMeta(media), style = MaterialTheme.typography.bodyMedium, color = TextSoft)
-                StatusLine(media)
+                if (unreleased == null) StatusLine(media)
                 Ratings(media, large = false, onRate)
                 Spacer(Modifier.height(6.dp))
             }
         }
     }
+}
+
+/** Çıkmamış filmin başlığının üstünde: "15 Ocak Cuma vizyonda". */
+@Composable
+private fun ReleaseLine(info: AlarmInfo?) {
+    val date = info?.release?.takeIf { Days.parse(it) != null } ?: return
+    Text(
+        stringResource(R.string.alarm_in_theaters, AlarmText.day(LocalContext.current, date)),
+        style = MaterialTheme.typography.titleMedium, color = WarmAccent, modifier = Modifier.padding(bottom = 4.dp)
+    )
 }
 
 /** TMDB puanı ve kullanıcının puanı; kendi puanına basınca puan penceresi açılır. */
@@ -605,7 +647,7 @@ private fun StatusLine(media: MediaItem) {
 }
 
 @Composable
-private fun ActionIcon(@DrawableRes icon: Int, text: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ActionIcon(@DrawableRes icon: Int, text: String, active: Boolean, modifier: Modifier, activeColor: Color = AccentText, onClick: () -> Unit) {
     Column(
         modifier = modifier
             .tvFocusable(shape = Shapes.chip, onClick = onClick)
@@ -615,9 +657,9 @@ private fun ActionIcon(@DrawableRes icon: Int, text: String, active: Boolean, mo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        WlIcon(icon, tint = if (active) AccentText else TextSecondary, size = 22.dp)
+        WlIcon(icon, tint = if (active) activeColor else TextSecondary, size = 22.dp)
         Spacer(Modifier.height(6.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = if (active) AccentText else TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = if (active) activeColor else TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

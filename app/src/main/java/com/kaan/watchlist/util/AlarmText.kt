@@ -6,7 +6,10 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.kaan.watchlist.R
 import com.kaan.watchlist.domain.model.AlarmEvent
 import com.kaan.watchlist.domain.model.AlarmEventKind
+import com.kaan.watchlist.domain.model.AlarmInfo
+import com.kaan.watchlist.domain.model.AlarmRules
 import com.kaan.watchlist.domain.model.Days
+import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaType
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -53,6 +56,19 @@ object AlarmText {
         } catch (e: Exception) {
             date.orEmpty()
         }
+    }
+
+    /** Alarmlarım'daki açıklama: "2. sezon 5. bölüm", "4. sezon başlıyor", "3. sezon duyurulunca haber gelir". */
+    fun about(context: Context, alarm: MediaAlarm, info: AlarmInfo, today: String): String {
+        val dated = AlarmRules.nextDate(alarm, info, today) != null
+        if (alarm.type == MediaType.MOVIE) return context.getString(if (dated) R.string.alarm_about_movie else R.string.alarm_about_movie_waiting)
+        val next = info.next
+        if (dated && next != null) {
+            return if (next.episode == 1) context.getString(R.string.alarm_about_season, next.season) else context.getString(R.string.info_season_episode, next.season, next.episode)
+        }
+        if (!alarm.announcements) return context.getString(R.string.alarm_about_waiting)
+        val known = maxOf(next?.season ?: 0, info.last?.season ?: 0)
+        return if (known > 0) context.getString(R.string.alarm_about_announcement, known + 1) else context.getString(R.string.alarm_about_announcement_new)
     }
 
     private fun lead(events: List<AlarmEvent>): AlarmEvent = events.minBy { ORDER.indexOf(it.kind) }

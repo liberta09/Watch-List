@@ -14,7 +14,12 @@ import com.kaan.watchlist.data.repository.MediaRepository
 import com.kaan.watchlist.data.repository.OwnerData
 import com.kaan.watchlist.data.api.TvSeasonResponseDto
 import com.kaan.watchlist.data.api.WatchProviderCountryDto
+import com.kaan.watchlist.domain.model.AlarmInfo
+import com.kaan.watchlist.domain.model.AlarmOptions
+import com.kaan.watchlist.domain.model.AlarmRules
 import com.kaan.watchlist.domain.model.Announcement
+import com.kaan.watchlist.domain.model.Days
+import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaKey
@@ -26,6 +31,7 @@ import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.R
+import com.kaan.watchlist.util.AlarmTime
 import com.kaan.watchlist.util.BackupFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -272,6 +278,58 @@ class MediaViewModel(
 
     fun dismissRestore() {
         _restore.value = null
+    }
+
+    // --- Alarm ---
+    val alarms = repository.alarms
+    val alarmInfo = repository.alarmInfo
+    val noticeTime = repository.noticeTime
+    private val _alarmTarget = MutableStateFlow<MediaItem?>(null)
+    /** Alarm penceresi açık olan yapım. */
+    val alarmTarget: StateFlow<MediaItem?> = _alarmTarget.asStateFlow()
+    private val _alarmLoading = MutableStateFlow(false)
+    val alarmLoading: StateFlow<Boolean> = _alarmLoading.asStateFlow()
+    private var alarmJob: Job? = null
+
+    fun currentAlarmInfo(alarms: Map<String, MediaAlarm>): Map<String, AlarmInfo> = repository.currentAlarmInfo(alarms)
+    fun setNoticeTime(minutes: Int) = repository.setNoticeTime(minutes)
+    fun setAlarm(alarm: MediaAlarm) = repository.setAlarm(alarm)
+
+    fun openAlarm(item: MediaItem) {
+        _alarmTarget.value = item
+        alarmJob?.cancel()
+        _alarmLoading.value = false
+        if (MediaAlarm.keyOf(item.type, item.id) in alarmInfo.value) return
+        // Detayı açılmamış yapımın tarihleri pencere açıkken gelir.
+        _alarmLoading.value = true
+        alarmJob = viewModelScope.launch {
+            repository.fetchMediaDetails(item, persist = false)
+            _alarmLoading.value = false
+        }
+    }
+
+    fun closeAlarm() {
+        alarmJob?.cancel()
+        _alarmLoading.value = false
+        _alarmTarget.value = null
+    }
+
+    fun removeAlarm(key: String) {
+        val alarm = alarms.value[key] ?: return
+        val session = repository.ownerSession.value
+        repository.removeAlarm(key)
+        showMessage(repository.context.getString(R.string.alarm_removed, alarm.title)) {
+            if (session == repository.ownerSession.value && key !in alarms.value) repository.setAlarm(alarm)
+        }
+    }
+
+    /** Listeye ekleme bilgisi; alarm kurulabilen yapımda "Alarm kur" düğmesiyle. */
+    fun showAdded(item: MediaItem, watched: Boolean, text: String) {
+        val key = MediaAlarm.keyOf(item.type, item.id)
+        val today = AlarmTime.today()
+        val info = alarmInfo.value[key] ?: AlarmRules.infoOf(item).takeIf { item.type == MediaType.TV || Days.until(it.release, today) != null }
+        val fits = key !in alarms.value && AlarmRules.options(item.type, info, today) != AlarmOptions.NONE && !(watched && item.type == MediaType.MOVIE)
+        if (fits) showMessage(text, action = R.string.alarm_setup) { openAlarm(item) } else showMessage(text)
     }
 
     val alarmIntro = repository.alarmIntro

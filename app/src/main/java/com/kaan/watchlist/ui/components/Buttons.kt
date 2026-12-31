@@ -1,6 +1,7 @@
 package com.kaan.watchlist.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,16 +10,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -36,9 +40,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.kaan.watchlist.R
 import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.ButtonLight
 import com.kaan.watchlist.ui.theme.CheckBlue
+import com.kaan.watchlist.ui.theme.ChipBorder
 import com.kaan.watchlist.ui.theme.OnButtonLight
 import com.kaan.watchlist.ui.theme.OnCheck
 import com.kaan.watchlist.ui.theme.OutlineColor
@@ -46,7 +52,6 @@ import com.kaan.watchlist.ui.theme.SelectedSurface
 import com.kaan.watchlist.ui.theme.Shapes
 import com.kaan.watchlist.ui.theme.TextMuted
 import com.kaan.watchlist.ui.theme.TextPrimary
-import com.kaan.watchlist.R
 
 @Composable
 fun WlIcon(@DrawableRes icon: Int, tint: Color = TextPrimary, size: Dp = 24.dp, description: String? = null) {
@@ -226,5 +231,14 @@ fun ScreenHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifie
             Text(title, style = MaterialTheme.typography.headlineMedium, color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** Aç/kapat anahtarı; dokunma ve erişilebilirlik bilgisi bulunduğu satırdadır. */
+@Composable
+fun WlSwitch(checked: Boolean) {
+    val x by animateDpAsState(if (checked) 23.dp else 3.dp, label = "switch")
+    Box(Modifier.width(50.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(if (checked) CheckBlue else ChipBorder), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.padding(start = x).size(24.dp).clip(CircleShape).background(OnCheck))
     }
 }
