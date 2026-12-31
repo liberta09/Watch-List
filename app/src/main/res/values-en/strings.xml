@@ -584,12 +584,12 @@
         <item>Watch List keeps a list of the movies and shows you have watched and want to watch. This text explains which data the app keeps and where.</item>
         <item>The app has no ads and no third-party analytics tools. Your data is not sold.</item>
         <item>Developer: Liberta Softworks. Contact: liberta.softworks@gmail.com</item>
-        <item>Last updated: December 27, 2026</item>
+        <item>Last updated: December 31, 2026</item>
         <item># Your account</item>
         <item>The email address and username you give when signing up are kept in Google\'s Firebase Authentication service. Your password is sent to Firebase to be verified; the app does not store it on the device.</item>
         <item>Firebase sends the verification and password reset emails. To prevent abuse, Google processes your IP address and browser or device information when you sign in or sign up.</item>
         <item># Your list</item>
-        <item>When you are signed in, your list, favorites, ratings, notes, watched episodes, and the times you added and watched things are kept in Google\'s Firebase Realtime Database, linked to your account. TMDB details such as titles, poster paths, genres and cast are part of these records. Your active share codes are kept there too.</item>
+        <item>When you are signed in, your list, favorites, ratings, notes, alarms, watched episodes, and the times you added and watched things are kept in Google\'s Firebase Realtime Database, linked to your account. TMDB details such as titles, poster paths, genres and cast are part of these records. Your active share codes are kept there too.</item>
         <item>Database rules allow only your account to read these records. The developer, who manages the database, also has technical access. The database servers are in the United States.</item>
         <item># Lists you share</item>
         <item>Sharing a list creates an 8-character code. Anyone who knows the code can see the list name, the titles you selected, your ratings, whether you watched them, and your username, even without signing in. The record also contains your account\'s technical ID and the time it was created. Your notes and email address are not shared.</item>
@@ -609,18 +609,18 @@
         <item>- Telegram: only when you open the Telegram channel.</item>
         <item>- Google Firebase: for your account, sync, sharing and the device record.</item>
         <item># What stays on this device</item>
-        <item>A copy of your list, pending changes, your settings, recent searches, a record of notifications already shown and, if you connected it, your Trakt access key are kept in the app\'s own storage. Signing out deletes your recent searches; the copy of your list stays on the device so it can be used when you sign in with the same account again. Uninstalling the app or clearing its data deletes all of it.</item>
-        <item>Backup files and images you share go wherever you choose. A backup contains your list, ratings, episodes and notes; it does not contain your email address or account details.</item>
+        <item>A copy of your list, your alarms, pending changes, your settings, recent searches, a record of notifications already shown and, if you connected it, your Trakt access key are kept in the app\'s own storage. Signing out deletes your recent searches; the copy of your list stays on the device so it can be used when you sign in with the same account again. Uninstalling the app or clearing its data deletes all of it.</item>
+        <item>Backup files and images you share go wherever you choose. A backup contains your list, ratings, episodes, notes and alarms; it does not contain your email address or account details.</item>
         <item># The Play app</item>
         <item>If the developer\'s Play app is installed on the same device, the two apps read data from each other. Watch List reads what you watched, left unfinished and marked as favorite in Play, and adds what you watched and your favorites to your list. Play can read the title, ID, poster and date added of unwatched items in Watch List. This exchange happens on the device.</item>
         <item># Notifications</item>
-        <item>Notifications about new episodes and movies are prepared on your device: once a day the app checks the titles in your list with TMDB. You can turn notifications off in Settings.</item>
+        <item>Notifications about new episodes and movies are prepared on your device: once a day the app checks only the titles you set alarms for with TMDB. Which titles you set alarms for, and for what, is kept in your account so your alarms also reach your other devices. The record of which notifications were shown stays only on the device. You can turn notifications off in Settings and remove alarms one by one.</item>
         <item># Android backup</item>
         <item>If Google backup is on, Android may back up the app\'s data on the device, including the copy of your list and your settings, to your own Google account. Google stores that backup; you can turn it off or delete it in your device settings.</item>
         <item># How long data is kept</item>
         <item>Your account, list and shared lists are kept until you delete them. The device record, the open and close history and anonymous sessions are not deleted automatically; they remain until the developer clears them. Google states that it keeps IP addresses in Firebase sign-in logs for a few weeks and removes what remains of deleted accounts from its backups within 180 days.</item>
         <item># When you delete your account</item>
-        <item>You can delete your account under Settings, Account, Delete my account by entering your password. Your account, list, favorites, ratings, notes, watched episodes and share codes are deleted from the server; this account\'s list copy, pending changes, recent searches and Trakt connection are deleted from this device.</item>
+        <item>You can delete your account under Settings, Account, Delete my account by entering your password. Your account, list, favorites, ratings, notes, alarms, watched episodes and share codes are deleted from the server; this account\'s list and alarm copy, pending changes, recent searches and Trakt connection are deleted from this device.</item>
         <item>These may remain:</item>
         <item>- The device record and the open and close history, because they are not linked to your account.</item>
         <item>- The guest list and copies belonging to other accounts used on this device.</item>

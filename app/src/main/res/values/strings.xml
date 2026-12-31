@@ -578,12 +578,12 @@
         <item>Watch List, izlediğin ve izleyeceğin film ve dizilerin listesini tutar. Bu metin uygulamanın hangi verileri nerede tuttuğunu anlatır.</item>
         <item>Uygulamada reklam ve üçüncü taraf analiz aracı yoktur. Verilerin satılmaz.</item>
         <item>Geliştirici: Liberta Softworks. İletişim: liberta.softworks@gmail.com</item>
-        <item>Son güncelleme: 27 Aralık 2026</item>
+        <item>Son güncelleme: 31 Aralık 2026</item>
         <item># Hesabın</item>
         <item>Kayıt olurken verdiğin e-posta adresi ve kullanıcı adı, Google\'ın Firebase Authentication hizmetinde tutulur. Şifren doğrulanmak üzere Firebase\'e gönderilir; uygulama şifreni cihazda saklamaz.</item>
         <item>Doğrulama ve şifre yenileme e-postalarını Firebase gönderir. Google, kötüye kullanımı önlemek için giriş ve kayıt sırasında IP adresini ve tarayıcı veya cihaz bilgisini işler.</item>
         <item># Listen</item>
-        <item>Hesabınla girdiğinde listen, favorilerin, puanların, notların, izlediğin bölümler ile ekleme ve izleme zamanları Google\'ın Firebase Realtime Database hizmetinde, hesabına bağlı olarak tutulur. Yapımların adı, afiş yolu, türü ve oyuncuları gibi TMDB bilgileri de kaydın içindedir. Etkin paylaşım kodların da burada durur.</item>
+        <item>Hesabınla girdiğinde listen, favorilerin, puanların, notların, alarmların, izlediğin bölümler ile ekleme ve izleme zamanları Google\'ın Firebase Realtime Database hizmetinde, hesabına bağlı olarak tutulur. Yapımların adı, afiş yolu, türü ve oyuncuları gibi TMDB bilgileri de kaydın içindedir. Etkin paylaşım kodların da burada durur.</item>
         <item>Bu kayıtları veritabanı kuralları gereği yalnızca senin hesabın okuyabilir. Veritabanını yöneten geliştirici de teknik olarak erişebilir. Veritabanı sunucuları ABD\'dedir.</item>
         <item># Paylaştığın listeler</item>
         <item>Bir liste paylaştığında 8 haneli bir kod oluşur. Bu kodu bilen herkes, giriş yapmadan da, listenin adını, seçtiğin yapımları, verdiğin puanları, izlenme durumunu ve kullanıcı adını görebilir. Kayıtta hesabının teknik kimliği ile oluşturma zamanı da bulunur. Notların ve e-posta adresin paylaşılmaz.</item>
@@ -603,18 +603,18 @@
         <item>- Telegram: yalnızca Telegram kanalını açtığında.</item>
         <item>- Google Firebase: hesap, eşitleme, paylaşım ve cihaz kaydı için.</item>
         <item># Bu cihazda duranlar</item>
-        <item>Listenin bir kopyası, bekleyen değişiklikler, ayarların, son aramaların, gösterilmiş bildirimlerin kaydı ve bağladıysan Trakt erişim anahtarı uygulamanın kendi alanında durur. Çıkış yaptığında son aramaların silinir; listenin kopyası, aynı hesapla yeniden girince kullanılmak üzere cihazda kalır. Uygulamayı kaldırınca veya uygulama verisini silince hepsi silinir.</item>
-        <item>Aldığın yedek dosyası ve paylaştığın görseller senin seçtiğin yere gider. Yedekte listen, puanların, bölümlerin ve notların bulunur; e-posta adresin ve hesap bilgin bulunmaz.</item>
+        <item>Listenin bir kopyası, bekleyen değişiklikler, alarmların, ayarların, son aramaların, gösterilmiş bildirimlerin kaydı ve bağladıysan Trakt erişim anahtarı uygulamanın kendi alanında durur. Çıkış yaptığında son aramaların silinir; listenin kopyası, aynı hesapla yeniden girince kullanılmak üzere cihazda kalır. Uygulamayı kaldırınca veya uygulama verisini silince hepsi silinir.</item>
+        <item>Aldığın yedek dosyası ve paylaştığın görseller senin seçtiğin yere gider. Yedekte listen, puanların, bölümlerin, notların ve alarmların bulunur; e-posta adresin ve hesap bilgin bulunmaz.</item>
         <item># Play uygulaması</item>
         <item>Aynı cihazda geliştiricinin Play uygulaması yüklüyse iki uygulama birbirinden veri okur. Watch List, Play\'de izlediklerini, yarım bıraktıklarını ve favorilerini okur; izlediklerini ve favorilerini listene ekler. Play ise Watch List\'teki izlenmemiş yapımların adını, numarasını, afişini ve eklenme zamanını okuyabilir. Bu alışveriş cihazın içinde olur.</item>
         <item># Bildirimler</item>
-        <item>Yeni bölüm ve film bildirimleri cihazında hazırlanır: uygulama günde bir kez listendeki yapımları TMDB\'den kontrol eder. Bildirimleri Ayarlar\'dan kapatabilirsin.</item>
+        <item>Yeni bölüm ve film bildirimleri cihazında hazırlanır: uygulama günde bir kez, yalnızca alarm kurduğun yapımları TMDB\'den kontrol eder. Hangi yapımlara, neler için alarm kurduğun hesabında tutulur, böylece öbür cihazlarına da gelir. Hangi bildirimin gösterildiği yalnızca cihazda durur. Bildirimleri Ayarlar\'dan kapatabilir, alarmları tek tek kaldırabilirsin.</item>
         <item># Android yedeklemesi</item>
         <item>Cihazında Google yedeklemesi açıksa Android, uygulamanın cihazdaki verilerini (listenin kopyası ve ayarlar dahil) kendi Google hesabına yedekleyebilir. Bu yedeği Google saklar; cihazının ayarlarından kapatabilir veya silebilirsin.</item>
         <item># Ne kadar tutulur</item>
         <item>Hesabın, listen ve paylaşımların sen silene kadar tutulur. Cihaz kaydı, açılış ve kapanış geçmişi ve anonim oturumlar kendiliğinden silinmez; geliştirici temizleyene kadar kalır. Google, Firebase giriş kayıtlarındaki IP adreslerini birkaç hafta, silinen hesapların kalıntılarını kendi yedeklerinde en fazla 180 gün tuttuğunu belirtir.</item>
         <item># Hesabını silince</item>
-        <item>Ayarlar, Hesap, Hesabımı sil yolundan şifreni yazarak hesabını silebilirsin. Hesabın, listen, favorilerin, puanların, notların, izlediğin bölümler ve paylaşım kodların sunucudan; bu hesaba ait liste kopyası, bekleyen değişiklikler, son aramalar ve Trakt bağlantısı bu cihazdan silinir.</item>
+        <item>Ayarlar, Hesap, Hesabımı sil yolundan şifreni yazarak hesabını silebilirsin. Hesabın, listen, favorilerin, puanların, notların, alarmların, izlediğin bölümler ve paylaşım kodların sunucudan; bu hesaba ait liste ve alarm kopyası, bekleyen değişiklikler, son aramalar ve Trakt bağlantısı bu cihazdan silinir.</item>
         <item>Şunlar kalabilir:</item>
         <item>- Cihaz kaydı ile açılış ve kapanış geçmişi, çünkü hesabına bağlı değildir.</item>
         <item>- Misafir listesi ve bu cihazda kullanılmış başka hesapların kopyaları.</item>
