@@ -549,7 +549,7 @@
     <!-- 1.2.2 -->
     <string name="delete_account">Delete my account</string>
     <string name="delete_account_title">Delete your account</string>
-    <string name="delete_account_what">Your list, favorites, ratings, notes, watch history, shared codes and account will be deleted.</string>
+    <string name="delete_account_what">Your list, favorites, ratings, notes, alarms, watch history, shared codes and account will be deleted.</string>
     <string name="delete_account_irreversible">This cannot be undone.</string>
     <string name="delete_account_password">Your password</string>
     <string name="delete_account_running">Deleting</string>

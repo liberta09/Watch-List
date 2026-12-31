@@ -542,7 +542,7 @@
     <!-- 1.2.2 -->
     <string name="delete_account">Hesabımı sil</string>
     <string name="delete_account_title">Hesabını sil</string>
-    <string name="delete_account_what">Listen, favorilerin, puanların, notların, izleme geçmişin, paylaştığın kodlar ve hesabın silinir.</string>
+    <string name="delete_account_what">Listen, favorilerin, puanların, notların, alarmların, izleme geçmişin, paylaştığın kodlar ve hesabın silinir.</string>
     <string name="delete_account_irreversible">Bu işlem geri alınamaz.</string>
     <string name="delete_account_password">Şifren</string>
     <string name="delete_account_running">Siliniyor</string>
