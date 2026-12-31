@@ -615,7 +615,7 @@
         <item quantity="other">Yeniden göndermek için %1$d saniye bekle.</item>
     </plurals>
     <string name="backup_create">Yedek al</string>
-    <string name="backup_create_desc">Listen, puanların, bölümlerin ve notların bir dosyaya kaydedilir</string>
+    <string name="backup_create_desc">Listen, puanların, bölümlerin, notların ve alarmların bir dosyaya kaydedilir</string>
     <string name="backup_restore">Yedekten geri yükle</string>
     <string name="backup_restore_desc">Yedekteki kayıtlar listene eklenir, hiçbir şey silinmez</string>
     <string name="backup_saved">Yedek kaydedildi.</string>
@@ -631,6 +631,10 @@
     </plurals>
     <plurals name="backup_notes">
         <item quantity="other">%1$d not</item>
+    </plurals>
+    <plurals name="alarm_count">
+        <item quantity="one">%1$d alarm</item>
+        <item quantity="other">%1$d alarm</item>
     </plurals>
     <plurals name="backup_missing">
         <item quantity="other">%1$d tanesi listende yok.</item>

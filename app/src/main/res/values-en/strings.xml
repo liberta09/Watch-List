@@ -622,7 +622,7 @@
         <item quantity="other">Wait %1$d seconds before sending again.</item>
     </plurals>
     <string name="backup_create">Back up</string>
-    <string name="backup_create_desc">Your list, ratings, episodes and notes are saved to a file</string>
+    <string name="backup_create_desc">Your list, ratings, episodes, notes and alarms are saved to a file</string>
     <string name="backup_restore">Restore from backup</string>
     <string name="backup_restore_desc">Records in the backup are added to your list, nothing is deleted</string>
     <string name="backup_saved">Backup saved.</string>
@@ -641,6 +641,10 @@
     <plurals name="backup_notes">
         <item quantity="one">%1$d note</item>
         <item quantity="other">%1$d notes</item>
+    </plurals>
+    <plurals name="alarm_count">
+        <item quantity="one">%1$d alarm</item>
+        <item quantity="other">%1$d alarms</item>
     </plurals>
     <plurals name="backup_missing">
         <item quantity="one">%1$d is not in your list.</item>

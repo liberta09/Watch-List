@@ -23,12 +23,12 @@ sealed class BackupReadResult {
     data class Failed(val error: BackupError) : BackupReadResult()
 }
 
-data class BackupSummary(val titles: Int, val favorites: Int, val notes: Int, val missing: Int, val changesNothing: Boolean)
+data class BackupSummary(val titles: Int, val favorites: Int, val notes: Int, val missing: Int, val changesNothing: Boolean, val alarms: Int = 0)
 
 /**
  * Yedek dosyasının biçimi ve listeye eklenme kuralları. Android'siz, birim testli.
  *
- * Dosyada yalnızca yapım kayıtları ve notlar bulunur; hesap, paylaşım ve cihaz bilgisi [write]'a hiç verilmez.
+ * Dosyada yalnızca yapım kayıtları, notlar ve alarmlar bulunur; hesap, paylaşım ve cihaz bilgisi [write]'a hiç verilmez.
  */
 object BackupRules {
     const val MAX_BYTES = 20 * 1024 * 1024
@@ -48,6 +48,8 @@ object BackupRules {
             add("myList", list(data.myList))
             add("favorites", list(data.favorites))
             add("notes", JsonObject().apply { data.notes.forEach { (id, text) -> addProperty(id.toString(), text) } })
+            // İsteğe bağlı bölüm: 1.2.2 tanımadığı bölümü atlar, bu yüzden biçim sürümü artmaz.
+            if (data.alarms.isNotEmpty()) add("alarms", AlarmRecords.toJson(data.alarms))
         }
         return gson.toJson(json)
     }
@@ -78,10 +80,12 @@ object BackupRules {
             val id = key.toIntOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
             (value as? JsonPrimitive)?.takeIf { it.isString }?.let { id to it.asString }
         }.toMap()
-        val total = rawList.size() + rawFavorites.size() + rawNotes.size()
-        val read = list.size + favorites.size + notes.size
+        val rawAlarms = root.get("alarms") as? JsonObject
+        val alarms = AlarmRecords.fromJson(rawAlarms)
+        val total = rawList.size() + rawFavorites.size() + rawNotes.size() + (rawAlarms?.size() ?: 0)
+        val read = list.size + favorites.size + notes.size + alarms.size
         if (total > 0 && read == 0) return BackupReadResult.Failed(BackupError.CORRUPT)
-        return BackupReadResult.Ok(OwnerData(list.distinctBy { it.mediaKey }, favorites.distinctBy { it.mediaKey }, notes), total - read)
+        return BackupReadResult.Ok(OwnerData(list.distinctBy { it.mediaKey }, favorites.distinctBy { it.mediaKey }, notes, alarms), total - read)
     }
 
     /** Eksik veya yanlış türde alanı olan kayıt listeyi bozmasın diye ya düzeltilir ya atlanır (null). */
@@ -116,7 +120,8 @@ object BackupRules {
             favorites = backup.favorites.size,
             notes = backup.notes.size,
             missing = backup.myList.count { it.mediaKey !in known },
-            changesNothing = merge(current, backup) == current
+            changesNothing = merge(current, backup) == current,
+            alarms = backup.alarms.size
         )
     }
 

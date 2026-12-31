@@ -110,4 +110,25 @@ class BackupRulesTest {
         assertFalse(listOf("uid", "email", "token", "sharedCodes", "deviceId").any { "\"$it\"" in file })
         assertTrue(Regex("watch-list-yedek-\\d{4}-\\d{2}-\\d{2}\\.json").matches(BackupRules.fileName(Date())))
     }
+
+    @Test
+    fun `alarmlar istege bagli bolumdedir, surum artmaz`() {
+        fun alarm(id: Int, days: Int = 0) = com.kaan.watchlist.domain.model.MediaAlarm(MediaType.TV, id, "Dizi $id", episodes = true, daysBefore = days)
+        val withAlarms = data.copy(alarms = mapOf("TV_1" to alarm(1), "TV_99" to alarm(99)))
+        val text = BackupRules.write(withAlarms, Date())
+        val root = com.google.gson.JsonParser.parseString(text).asJsonObject
+        assertEquals(1, root.get("version").asInt)
+        assertEquals(withAlarms.alarms, ok(text).data.alarms)
+        // 1.2.2 "alarms" bölümünü hiç görmemiş gibi okur; 1.2.2 dosyasında da bölüm yoktur.
+        assertEquals(ok(file).data, ok(root.apply { remove("alarms") }.toString()).data)
+        assertTrue(ok(file).data.alarms.isEmpty())
+
+        val current = OwnerData(alarms = mapOf("TV_1" to alarm(1, 7)))
+        val merged = BackupRules.merge(current, withAlarms)
+        assertEquals(7, merged.alarms["TV_1"]?.daysBefore)
+        assertEquals(setOf("TV_1", "TV_99"), merged.alarms.keys)
+        assertEquals(2, BackupRules.summary(current, withAlarms).alarms)
+        assertTrue(BackupRules.summary(merged, withAlarms).changesNothing)
+        assertEquals(current.alarms, BackupRules.merge(current, data).alarms)
+    }
 }
