@@ -1,10 +1,10 @@
 {
   "enabled": true,
-  "id": "announcement_012",
-  "title": "2026 özetin hazır",
-  "message": "Bu yıl kaç saat izledin? İstatistikler'deki Yıl özeti düğmesine bas, özetini arkadaşlarınla paylaş. Artık listeni dosyaya yedekleyip geri yükleyebilir, e-postanı doğrulayabilir ve istersen hesabını silebilirsin.",
+  "id": "announcement_013",
+  "title": "Alarm geldi",
+  "message": "Dizinin veya çıkmamış filmin sayfasında zile bas, yeni bölüm ya da vizyon günü haber verelim. İzlediğin diziler için alarmları kurduk. Bildirim saatini Ayarlar, Bildirimler'den seçebilirsin.",
   "buttonText": "Harika!",
-  "titleEn": "Your 2026 recap is ready",
-  "messageEn": "How many hours did you watch this year? Tap Year in review in Statistics and share it with friends. You can also back up and restore your list, verify your email and delete your account if you wish.",
+  "titleEn": "Alarms are here",
+  "messageEn": "Tap the bell on a show or an upcoming movie and we'll tell you about new episodes or the release day. We've set alarms for the shows you watch. Pick your notification time in Settings, Notifications.",
   "buttonTextEn": "Great!"
 }
