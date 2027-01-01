@@ -23,7 +23,7 @@ class BadgeRulesTest {
         movie(id, watched = false).copy(type = MediaType.TV, runtime = null, episodeRuntime = minutes, watchedEpisodes = times.mapIndexed { i, t -> "S1_E${i + 1}" to t }.toMap())
 
     private fun badge(kind: BadgeKind, list: List<MediaItem>, favorites: List<MediaItem> = emptyList()) =
-        BadgeRules.of(list, favorites, istanbul).first { it.kind == kind }
+        BadgeRules.of(list, favorites, zone = istanbul).first { it.kind == kind }
 
     @Test
     fun `ilk 10 film`() {
@@ -75,5 +75,14 @@ class BadgeRulesTest {
         assertEquals(999, badge(BadgeKind.HOURS, list).value)
         assertEquals(WatchStats.of(list).hours, badge(BadgeKind.HOURS, list).value)
         assertTrue(badge(BadgeKind.HOURS, list + movie(3, runtime = 60)).isEarned)
+    }
+
+    @Test
+    fun `koleksiyoncu icinde yapim olan 5 liste ister`() {
+        fun own(id: Int, items: Int) = OwnList("l$id", "Liste $id", 1, 1, List(items) { OwnListItem(it + 1, MediaType.MOVIE, "$it", null) })
+        fun collector(lists: List<OwnList>) = BadgeRules.of(emptyList(), emptyList(), lists, istanbul).first { it.kind == BadgeKind.COLLECTOR }
+        assertEquals(4, collector(List(4) { own(it, 1) } + own(9, 0)).value)
+        assertFalse(collector(List(4) { own(it, 3) } + own(9, 0)).isEarned)
+        assertTrue(collector(List(5) { own(it, 1) }).isEarned)
     }
 }

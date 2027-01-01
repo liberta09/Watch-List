@@ -182,6 +182,7 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
     val friendsOn = friendsAccount.isOn
     val moreFocus = remember { FocusRequester() }
     var showMore by remember { mutableStateOf(false) }
+    var showLists by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(mediaId, mediaType) {
         viewModel.loadMediaDetails(mediaId, mediaType)
@@ -193,7 +194,7 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
         val hidden = SocialKeys.of(mediaType, mediaId) in friendsAccount.hidden
         ActionMenu(
             onDismiss = { showMore = false },
-            actions = listOf(MenuAction(if (hidden) R.string.friends_show_title else R.string.friends_hide_title) {
+            actions = listOfNotNull(MenuAction(R.string.lists_add_title) { showLists = true }, if (!friendsOn) null else MenuAction(if (hidden) R.string.friends_show_title else R.string.friends_hide_title) {
                 viewModel.friendAction {
                     val problem = setHidden(rawMedia, !hidden).message
                     viewModel.showMessage(if (problem != null) context.getString(problem) else context.getString(if (hidden) R.string.friends_title_shown else R.string.friends_title_hidden, rawMedia.title))
@@ -201,6 +202,7 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
             })
         )
     }
+    if (showLists && rawMedia != null) ChooseListsDialog(viewModel, rawMedia) { showLists = false }
     Box(Modifier.fillMaxSize().background(AppBackground)) {
         when {
             rawMedia != null -> Box(
@@ -238,7 +240,7 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
             modifier = Modifier.statusBarsPadding().padding(start = if (window.isPhone) 12.dp else window.side - 2.dp, top = if (window.isPhone || window.isShort) 6.dp else 12.dp)
                 // Düğme içeriğin üstünde yüzer; yön araması altındaki sayfayı kendiliğinden bulamıyor.
                 .onPreviewKeyEvent { event ->
-                    if (event.key == Key.DirectionRight && friendsOn) {
+                    if (event.key == Key.DirectionRight && rawMedia != null) {
                         if (event.type == KeyEventType.KeyDown) runCatching { moreFocus.requestFocus() }
                         return@onPreviewKeyEvent true
                     }
@@ -247,7 +249,7 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
                     true
                 }
         )
-        if (friendsOn && rawMedia != null) {
+        if (rawMedia != null) {
             // Geniş ekranda sağ üstte bölümler paneli var; düğme geri okunun yanında durur.
             val top = if (window.isPhone || window.isShort) 6.dp else 12.dp
             RoundIconButton(

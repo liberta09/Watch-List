@@ -100,7 +100,8 @@ fun GoalScreen(navController: NavController, viewModel: MediaViewModel) {
     val year = now.get(Calendar.YEAR)
     val goal = goals[year]
     val progress = remember(myList, goal) { goal?.let { GoalRules.progress(myList, it, now) } }
-    val badges = remember(myList, favorites) { BadgeRules.of(myList, favorites).sortedByDescending { it.isEarned } }
+    val ownLists by viewModel.ownLists.collectAsState()
+    val badges = remember(myList, favorites, ownLists) { BadgeRules.of(myList, favorites, ownLists).sortedByDescending { it.isEarned } }
     val window = rememberWindowSize()
     val scroll = rememberScrollState()
     val backFocus = remember { FocusRequester() }
@@ -210,6 +211,7 @@ private fun badgeIcon(kind: BadgeKind): Int = when (kind) {
     BadgeKind.MARATHON -> R.drawable.ic_wl_clock
     BadgeKind.CRITIC -> R.drawable.ic_wl_heart
     BadgeKind.HOURS -> R.drawable.ic_wl_hourglass
+    BadgeKind.COLLECTOR -> R.drawable.ic_wl_lists
 }
 
 @Composable
@@ -221,6 +223,7 @@ private fun badgeName(kind: BadgeKind): String = stringResource(
         BadgeKind.MARATHON -> R.string.badge_marathon
         BadgeKind.CRITIC -> R.string.badge_critic
         BadgeKind.HOURS -> R.string.badge_hours
+        BadgeKind.COLLECTOR -> R.string.badge_collector
     }
 )
 
@@ -232,6 +235,7 @@ private fun badgeText(badge: Badge): String = when (badge.kind) {
     BadgeKind.MARATHON -> R.string.badge_marathon_done to R.string.badge_marathon_left
     BadgeKind.CRITIC -> R.string.badge_critic_done to R.string.badge_critic_left
     BadgeKind.HOURS -> R.string.badge_hours_done to R.string.badge_hours_left
+    BadgeKind.COLLECTOR -> R.string.badge_collector_done to R.string.badge_collector_left
 }.let { (done, left) -> if (badge.isEarned) stringResource(done, badge.kind.target) else stringResource(left, badge.kind.target, badge.value) }
 
 @Composable

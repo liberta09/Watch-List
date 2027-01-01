@@ -1045,6 +1045,9 @@
     <string name="badge_hours">1000 hours</string>
     <string name="badge_hours_done">You watched for %1$d hours</string>
     <string name="badge_hours_left">Watch for %1$d hours, %2$d so far</string>
+    <string name="badge_collector">Collector</string>
+    <string name="badge_collector_done">You made %1$d lists</string>
+    <string name="badge_collector_left">Make %1$d lists with titles in them, %2$d so far</string>
     <plurals name="goal_count">
         <item quantity="one">%1$d / %2$d movie</item>
         <item quantity="other">%1$d / %2$d movies</item>
@@ -1197,4 +1200,56 @@
         <item quantity="one">%1$d new title announced: %2$s</item>
         <item quantity="other">%1$d new titles announced: %2$s</item>
     </plurals>
+
+    <!-- Own lists -->
+    <string name="lists_title">My lists</string>
+    <string name="lists_new">New list</string>
+    <string name="lists_new_plus">+ New list</string>
+    <string name="lists_create">Create</string>
+    <string name="lists_name">List name</string>
+    <plurals name="lists_name_limit">
+        <item quantity="one">Up to %1$d character</item>
+        <item quantity="other">Up to %1$d characters</item>
+    </plurals>
+    <string name="lists_welcome_title">Make your own lists</string>
+    <string name="lists_welcome_text">To watch with Mom, horror night, summer break… Group titles any way you like. What you keep here does not change your main list.</string>
+    <plurals name="lists_count">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="lists_watched">%1$d / %2$d watched</string>
+    <string name="lists_add_titles">Add titles</string>
+    <string name="lists_pick">Pick for me</string>
+    <string name="lists_empty">There are no titles in this list yet.</string>
+    <string name="lists_rename">Rename</string>
+    <string name="lists_delete">Delete list</string>
+    <string name="lists_delete_title">Delete “%1$s”?</string>
+    <string name="lists_delete_text">The list will be deleted from all your devices and cannot be restored. Your main list and what you have watched will not change.</string>
+    <string name="lists_remove">Remove from list</string>
+    <string name="lists_removed">%1$s removed from the list</string>
+    <plurals name="lists_limit">
+        <item quantity="one">You can have up to %1$d list.</item>
+        <item quantity="other">You can have up to %1$d lists.</item>
+    </plurals>
+    <plurals name="lists_items_limit">
+        <item quantity="one">A list can hold up to %1$d title.</item>
+        <item quantity="other">A list can hold up to %1$d titles.</item>
+    </plurals>
+    <string name="lists_from_mine">From your list</string>
+    <string name="lists_from_search">Search results</string>
+    <string name="lists_already">Already in this list</string>
+    <string name="lists_search_failed">Search failed. Check your internet connection and try again.</string>
+    <string name="lists_add">Add</string>
+    <plurals name="lists_add_count">
+        <item quantity="one">Add %1$d title</item>
+        <item quantity="other">Add %1$d titles</item>
+    </plurals>
+    <string name="lists_add_title">Add to my lists</string>
+    <string name="lists_choose_empty">You have no lists of your own yet. You can make the first one now.</string>
+    <string name="lists_full">List is full</string>
+    <string name="lists_updated">Your lists are updated.</string>
+    <string name="lists_pick_none">There are no unwatched titles in this list.</string>
+    <string name="lists_pick_seen">I have shown you every unwatched title in this list. You can start over.</string>
+    <string name="lists_pick_offline">Details for the titles in this list are not on this device. Try again when you are back online.</string>
+    <string name="lists_pick_back">Back to the list</string>
 </resources>

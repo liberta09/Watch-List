@@ -54,6 +54,7 @@ import com.kaan.watchlist.R
 import com.kaan.watchlist.domain.model.BadgeRules
 import com.kaan.watchlist.domain.model.GoalRules
 import com.kaan.watchlist.domain.model.MediaItem
+import com.kaan.watchlist.domain.model.OwnList
 import com.kaan.watchlist.domain.model.WatchStats
 import com.kaan.watchlist.navigation.Screen
 import com.kaan.watchlist.ui.components.Artwork
@@ -101,7 +102,8 @@ fun StatsScreen(navController: NavController, viewModel: MediaViewModel) {
 
     val openYear: () -> Unit = { navController.navigate(Screen.YearSummary.createRoute()) }
     val goals by viewModel.goals.collectAsState()
-    val goalRow: @Composable () -> Unit = { GoalRow(myList, favorites, goals) { navController.navigate(Screen.Goal.route) } }
+    val ownLists by viewModel.ownLists.collectAsState()
+    val goalRow: @Composable () -> Unit = { GoalRow(myList, favorites, ownLists, goals) { navController.navigate(Screen.Goal.route) } }
 
     Box(Modifier.fillMaxSize().background(AppBackground).scrollWithDpad(scroll)) {
         Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
@@ -216,11 +218,11 @@ internal fun BigText(text: String, sizeSp: Int) {
 
 /** Hedef ve rozetler sayfasının girişi. */
 @Composable
-private fun GoalRow(myList: List<MediaItem>, favorites: List<MediaItem>, goals: Map<Int, Int>, onClick: () -> Unit) {
+private fun GoalRow(myList: List<MediaItem>, favorites: List<MediaItem>, ownLists: List<OwnList>, goals: Map<Int, Int>, onClick: () -> Unit) {
     val now = remember { Calendar.getInstance() }
     val goal = goals[now.get(Calendar.YEAR)]
     val count = remember(myList) { GoalRules.watchedIn(myList, now.get(Calendar.YEAR)).size }
-    val badges = remember(myList, favorites) { BadgeRules.of(myList, favorites).count { it.isEarned } }
+    val badges = remember(myList, favorites, ownLists) { BadgeRules.of(myList, favorites, ownLists).count { it.isEarned } }
     val earned = pluralStringResource(R.plurals.badges_earned, badges, badges)
     Row(
         Modifier.fillMaxWidth().tvFocusable(shape = RoundedCornerShape(16.dp), scaleOnFocus = 1.01f, onClick = onClick).semantics { role = Role.Button }

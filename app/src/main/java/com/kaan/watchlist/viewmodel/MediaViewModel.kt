@@ -27,6 +27,7 @@ import com.kaan.watchlist.domain.model.EpisodeInfo
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.NextEpisode
 import com.kaan.watchlist.domain.model.NextEpisodeRules
+import com.kaan.watchlist.domain.model.OwnListItem
 import com.kaan.watchlist.domain.model.PersonInfo
 import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
@@ -266,6 +267,32 @@ class MediaViewModel(
             if (session == repository.ownerSession.value && people.value.none { it.id == id }) repository.restorePersonAlarm(alarm, known)
         }
     }
+
+    // --- Kendi listeleri ---
+    val ownLists = repository.ownLists
+    fun createList(name: String): String? = repository.createList(name)
+    fun renameList(id: String, name: String) = repository.renameList(id, name)
+    fun deleteList(id: String) = repository.deleteList(id)
+    fun addToOwnList(id: String, items: List<OwnListItem>) = repository.addToOwnList(id, items)
+
+    fun removeFromOwnList(id: String, item: OwnListItem, undo: Boolean) {
+        val session = repository.ownerSession.value
+        repository.removeFromOwnList(id, item.key)
+        if (undo) showMessage(repository.context.getString(R.string.lists_removed, item.title)) {
+            if (session == repository.ownerSession.value) repository.addToOwnList(id, listOf(item))
+        }
+    }
+
+    /** Listedeki yapımın bilinen kaydı; kendi listesine eklemek Listem'e eklemediği için çoğu zaman yalnızca adı ve afişi vardır. */
+    fun mediaOf(item: OwnListItem, myList: List<MediaItem>, favorites: List<MediaItem>): MediaItem =
+        PickSession.mediaOf(item, myList, favorites) ?: mediaCache[item.mediaKey]?.let { withUserState(it, myList, favorites) } ?: PickSession.stubOf(item)
+
+    private val backdrops = mutableMapOf<MediaKey, String>()
+    suspend fun backdropUrl(item: OwnListItem): String? =
+        backdrops[item.mediaKey] ?: repository.getBackdropPath(item.id, item.type)?.let { "https://image.tmdb.org/t/p/w1280$it" }?.also { backdrops[item.mediaKey] = it }
+
+    /** Yapım ekleme penceresinin araması; Arama sekmesinin sonuçlarına dokunmaz. Hata fırlatılır. */
+    suspend fun findTitles(query: String): List<MediaItem> = repository.search(query).also { list -> list.forEach(::cacheMedia) }
 
     // --- Ne izlesem? ---
     val pick = PickSession(repository, viewModelScope) { id, season -> seasonDetails(id, season) }

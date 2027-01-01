@@ -1030,6 +1030,9 @@
     <string name="badge_hours">1000 saat</string>
     <string name="badge_hours_done">%1$d saat izledin</string>
     <string name="badge_hours_left">%1$d saat izle, %2$d oldu</string>
+    <string name="badge_collector">Koleksiyoncu</string>
+    <string name="badge_collector_done">%1$d liste yaptın</string>
+    <string name="badge_collector_left">İçinde yapım olan %1$d liste yap, %2$d oldu</string>
     <plurals name="goal_count">
         <item quantity="one">%1$d / %2$d film</item>
         <item quantity="other">%1$d / %2$d film</item>
@@ -1182,4 +1185,56 @@
         <item quantity="one">%1$d yeni yapım duyuruldu: %2$s</item>
         <item quantity="other">%1$d yeni yapım duyuruldu: %2$s</item>
     </plurals>
+
+    <!-- Kendi listeleri -->
+    <string name="lists_title">Listelerim</string>
+    <string name="lists_new">Yeni liste</string>
+    <string name="lists_new_plus">+ Yeni liste</string>
+    <string name="lists_create">Oluştur</string>
+    <string name="lists_name">Listenin adı</string>
+    <plurals name="lists_name_limit">
+        <item quantity="one">En çok %1$d karakter</item>
+        <item quantity="other">En çok %1$d karakter</item>
+    </plurals>
+    <string name="lists_welcome_title">Kendi listelerini yap</string>
+    <string name="lists_welcome_text">Annenle izleyeceklerin, korku gecesi, yaz tatili… Yapımları istediğin gibi grupla. Burada duranlar Listem\'i değiştirmez.</string>
+    <plurals name="lists_count">
+        <item quantity="one">%1$d yapım</item>
+        <item quantity="other">%1$d yapım</item>
+    </plurals>
+    <string name="lists_watched">%1$d / %2$d izlendi</string>
+    <string name="lists_add_titles">Yapım ekle</string>
+    <string name="lists_pick">Seç bana</string>
+    <string name="lists_empty">Bu listede henüz yapım yok.</string>
+    <string name="lists_rename">Yeniden adlandır</string>
+    <string name="lists_delete">Listeyi sil</string>
+    <string name="lists_delete_title">“%1$s” silinsin mi?</string>
+    <string name="lists_delete_text">Liste bütün cihazlarından silinir ve geri alınamaz. Listem\'deki kayıtların ve izlediklerin değişmez.</string>
+    <string name="lists_remove">Listeden çıkar</string>
+    <string name="lists_removed">%1$s listeden çıkarıldı</string>
+    <plurals name="lists_limit">
+        <item quantity="one">En çok %1$d liste yapabilirsin.</item>
+        <item quantity="other">En çok %1$d liste yapabilirsin.</item>
+    </plurals>
+    <plurals name="lists_items_limit">
+        <item quantity="one">Bir listede en çok %1$d yapım durabilir.</item>
+        <item quantity="other">Bir listede en çok %1$d yapım durabilir.</item>
+    </plurals>
+    <string name="lists_from_mine">Listem\'den</string>
+    <string name="lists_from_search">Arama sonuçları</string>
+    <string name="lists_already">Bu listede var</string>
+    <string name="lists_search_failed">Arama yapılamadı. İnternetini kontrol edip yeniden dene.</string>
+    <string name="lists_add">Ekle</string>
+    <plurals name="lists_add_count">
+        <item quantity="one">%1$d yapım ekle</item>
+        <item quantity="other">%1$d yapım ekle</item>
+    </plurals>
+    <string name="lists_add_title">Listelerime ekle</string>
+    <string name="lists_choose_empty">Henüz kendi listen yok. İlkini şimdi yapabilirsin.</string>
+    <string name="lists_full">Liste dolu</string>
+    <string name="lists_updated">Listelerin güncellendi.</string>
+    <string name="lists_pick_none">Bu listede izlenmemiş yapım yok.</string>
+    <string name="lists_pick_seen">Bu listedeki izlenmemiş yapımların hepsini gösterdim. Baştan başlayabilirsin.</string>
+    <string name="lists_pick_offline">Bu listedeki yapımların bilgisi cihazda yok. Bağlantın gelince yeniden dene.</string>
+    <string name="lists_pick_back">Listeye dön</string>
 </resources>

@@ -95,12 +95,14 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
     val contentFocus = remember { FocusRequester() }
     val undoFocus = remember { FocusRequester() }
     var undoFocused by remember { mutableStateOf(false) }
-    // Oyuncu sayfasından dönünce odak menüye değil, sayfayı açan öğeye gider.
+    // Listelerim'den ve oyuncu sayfasından dönünce odak menüye değil, sayfayı açan öğeye gider.
     val returnFocus = remember { FocusRequester() }
+    var openedLists by rememberSaveable { mutableStateOf(false) }
     var openedPerson by rememberSaveable { mutableStateOf<Int?>(null) }
-    RequestTvFocus(if (openedPerson != null) returnFocus else menuFocus)
+    RequestTvFocus(if (openedLists || openedPerson != null) returnFocus else menuFocus)
     LaunchedEffect(Unit) {
         delay(1_000)
+        openedLists = false
         openedPerson = null
     }
 
@@ -168,6 +170,11 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
                         bottomSpace = bottomSpace,
                         onMediaClick = openMedia,
                         onNavigateToStats = { rootNavController.navigate(Screen.Stats.route) },
+                        onOpenLists = {
+                            openedLists = true
+                            rootNavController.navigate(Screen.OwnLists.route) { launchSingleTop = true }
+                        },
+                        listsFocus = returnFocus.takeIf { openedLists },
                         onGoToDiscover = { openTab(BottomNavScreen.Discover.route) }
                     )
                 }

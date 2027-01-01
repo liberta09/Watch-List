@@ -13,6 +13,10 @@ sealed class Screen(val route: String) {
     object Person : Screen("person/{personId}") {
         fun createRoute(personId: Int) = "person/$personId"
     }
+    object OwnLists : Screen("own_lists")
+    object OwnList : Screen("own_list/{listId}") {
+        fun createRoute(listId: String) = "own_list/$listId"
+    }
     object Stats : Screen("stats_screen")
     object Goal : Screen("goal")
     object Calendar : Screen("calendar")

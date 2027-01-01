@@ -36,8 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -61,6 +63,7 @@ import com.kaan.watchlist.ui.components.MessagePane
 import com.kaan.watchlist.ui.components.OptionRow
 import com.kaan.watchlist.ui.components.RequestTvFocus
 import com.kaan.watchlist.ui.components.RoundIconButton
+import com.kaan.watchlist.ui.components.SecondaryButton
 import com.kaan.watchlist.ui.components.WindowSize
 import com.kaan.watchlist.ui.components.WlIcon
 import com.kaan.watchlist.ui.components.WlSheet
@@ -94,6 +97,8 @@ fun MyListTab(
     bottomSpace: Dp,
     onMediaClick: (MediaItem) -> Unit,
     onNavigateToStats: () -> Unit,
+    onOpenLists: () -> Unit,
+    listsFocus: FocusRequester?,
     onGoToDiscover: () -> Unit
 ) {
     val myList by viewModel.myList.collectAsState()
@@ -128,22 +133,26 @@ fun MyListTab(
             MyListTabKind.TO_WATCH to R.string.my_list_tab_to_watch,
             MyListTabKind.WATCHED to R.string.my_list_tab_watched
         )
+        // Büyük yazıda başlık, sekmeler ve "Listelerim" tek satıra sığmaz.
+        val tabsBelow = window.isPhone || (window.width - window.side * 2) / LocalDensity.current.fontScale < 700.dp
         Row(
             Modifier.fillMaxWidth()
                 .padding(start = window.side, end = if (window.isPhone) 8.dp else window.side, top = if (window.isPhone || window.isShort) 12.dp else 24.dp, bottom = if (window.isPhone) 6.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ScreenTitle(stringResource(R.string.home_tab_my_list), window, Modifier.weight(1f))
-            if (!window.isPhone) {
+            if (!tabsBelow) {
                 Row(Modifier.clip(RoundedCornerShape(28.dp)).background(PanelColor).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     tabs.forEach { (kind, title) -> SegmentTab(title, groups[kind].orEmpty().size, selectedTab == kind) { selectedTab = kind } }
                 }
                 Spacer(Modifier.width(8.dp))
             }
+            SecondaryButton(stringResource(R.string.lists_title), onOpenLists, if (listsFocus != null) Modifier.focusRequester(listsFocus) else Modifier, R.drawable.ic_wl_lists, minHeight = 44.dp)
+            Spacer(Modifier.width(4.dp))
             RoundIconButton(R.drawable.ic_wl_stats, stringResource(R.string.stats_title), onNavigateToStats)
         }
 
-        if (window.isPhone) {
+        if (tabsBelow) {
             Row(Modifier.padding(horizontal = window.side), verticalAlignment = Alignment.Bottom) {
                 tabs.forEach { (kind, title) -> ListTab(title, groups[kind].orEmpty().size, selectedTab == kind, Modifier.weight(1f)) { selectedTab = kind } }
             }

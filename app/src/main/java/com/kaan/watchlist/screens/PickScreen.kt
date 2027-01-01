@@ -213,7 +213,7 @@ fun PickResultScreen(navController: NavController, viewModel: MediaViewModel) {
     }
     androidx.activity.compose.BackHandler(onBack = back)
     // Hesap veya dil değişti ya da uygulama arka planda kapandı: öneri artık yok, sorulara dönülür.
-    if (state is PickState.Idle) LaunchedEffect(Unit) { navController.popBackStack(Screen.Pick.route, inclusive = false) }
+    if (state is PickState.Idle) LaunchedEffect(Unit) { if (!navController.popBackStack(Screen.Pick.route, inclusive = false)) navController.popBackStack() }
 
     Box(Modifier.fillMaxSize().background(AppBackground)) {
         when (val current = state) {
@@ -352,10 +352,11 @@ private fun Message(state: PickState.None, backFocus: FocusRequester, onBack: ()
     val mainFocus = remember { FocusRequester() }
     RequestTvFocus(mainFocus, state)
     val (title, text) = when (val result = state.result) {
-        PickResult.AllSeen -> stringResource(R.string.pick_seen_title) to stringResource(R.string.pick_seen_text)
-        PickResult.Offline -> stringResource(R.string.pick_offline_title) to stringResource(if (state.choices.source == PickSource.LIST) R.string.pick_offline_list else R.string.pick_offline_new)
-        else -> stringResource(R.string.pick_none_title) to blockText((result as? PickResult.Nothing)?.block ?: PickBlock.TIME, state.choices)
+        PickResult.AllSeen -> stringResource(R.string.pick_seen_title) to stringResource(if (state.ownList) R.string.lists_pick_seen else R.string.pick_seen_text)
+        PickResult.Offline -> stringResource(R.string.pick_offline_title) to stringResource(if (state.ownList) R.string.lists_pick_offline else if (state.choices.source == PickSource.LIST) R.string.pick_offline_list else R.string.pick_offline_new)
+        else -> stringResource(R.string.pick_none_title) to ((result as? PickResult.Nothing)?.block ?: PickBlock.TIME).let { if (state.ownList && it == PickBlock.LIST_EMPTY) stringResource(R.string.lists_pick_none) else blockText(it, state.choices) }
     }
+    val backText = stringResource(if (state.ownList) R.string.lists_pick_back else R.string.pick_change)
     Column(Modifier.fillMaxSize().statusBarsPadding().scrollWithDpad(scroll)) {
         PageHeader(stringResource(R.string.pick_title), onBack, focusRequester = backFocus)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).navigationBarsPadding().padding(horizontal = window.side, vertical = 24.dp), Arrangement.Center) {
@@ -369,11 +370,11 @@ private fun Message(state: PickState.None, backFocus: FocusRequester, onBack: ()
                 when (state.result) {
                     PickResult.AllSeen -> PrimaryButton(stringResource(R.string.pick_restart), onRestart, Modifier.fillMaxWidth(), focusRequester = mainFocus)
                     PickResult.Offline -> PrimaryButton(stringResource(R.string.general_retry), onRetry, Modifier.fillMaxWidth(), focusRequester = mainFocus)
-                    else -> PrimaryButton(stringResource(R.string.pick_change), onBack, Modifier.fillMaxWidth(), focusRequester = mainFocus)
+                    else -> PrimaryButton(backText, onBack, Modifier.fillMaxWidth(), focusRequester = mainFocus)
                 }
                 if (state.result == PickResult.AllSeen || state.result == PickResult.Offline) {
                     Spacer(Modifier.height(10.dp))
-                    SecondaryButton(stringResource(R.string.pick_change), onBack, Modifier.fillMaxWidth())
+                    SecondaryButton(backText, onBack, Modifier.fillMaxWidth())
                 }
             }
         }

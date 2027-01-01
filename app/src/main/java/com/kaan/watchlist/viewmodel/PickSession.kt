@@ -9,11 +9,14 @@ import com.kaan.watchlist.domain.model.MediaKey
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.NextEpisode
 import com.kaan.watchlist.domain.model.NextEpisodeRules
+import com.kaan.watchlist.domain.model.OwnListItem
 import com.kaan.watchlist.domain.model.PickChoices
 import com.kaan.watchlist.domain.model.PickData
 import com.kaan.watchlist.domain.model.PickPlatform
 import com.kaan.watchlist.domain.model.PickResult
+import com.kaan.watchlist.domain.model.PickTime
 import com.kaan.watchlist.domain.model.Picker
+import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.util.AlarmTime
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +32,9 @@ sealed class PickState {
 
     /** [platform]: Türkiye'de üyelikle izlenebildiği platform; bilinmiyorsa null. [next]: dizide sıradaki bölüm. */
     data class Found(val item: MediaItem, val minutes: Int?, val choices: PickChoices, val platform: PickPlatform?, val next: NextEpisode?) : PickState()
-    data class None(val result: PickResult, val choices: PickChoices) : PickState()
+
+    /** [ownList]: kullanıcının kendi listesinden seçiliyordu. */
+    data class None(val result: PickResult, val choices: PickChoices, val ownList: Boolean) : PickState()
 }
 
 /** "Ne izlesem?" oturumu: seçimler cihazda hatırlanır, gösterilenler ve platform bilgileri uygulama açıkken bellekte durur. */
@@ -44,7 +49,10 @@ class PickSession(
     private val _state = MutableStateFlow<PickState>(PickState.Idle)
     val state: StateFlow<PickState> = _state.asStateFlow()
 
-    private val seen = mutableSetOf<MediaKey>()
+    /** Kendi listesinde gösterilenler o listeye özeldir; anahtar null ise "Ne izlesem?" sayfasınınkiler. */
+    private val seenIn = mutableMapOf<String?, MutableSet<MediaKey>>()
+    private val seen: MutableSet<MediaKey> get() = seenIn.getOrPut(ownList) { mutableSetOf() }
+    private var ownList: String? = null
     private val providers = mutableMapOf<MediaKey, Set<Int>>()
     private val nextEpisodes = mutableMapOf<MediaKey, NextEpisode>()
     private var picker: Picker? = null
@@ -57,7 +65,19 @@ class PickSession(
     }
 
     fun start(playInstalled: Boolean) {
+        ownList = null
         used = _choices.value.withPlay(playInstalled)
+        begin()
+    }
+
+    /** "Seç bana": yalnızca [listId] listesindeki izlenmemişlerden seçer, kayıtlı seçimlere dokunmaz. */
+    fun startFrom(listId: String) {
+        ownList = listId
+        used = PickChoices(time = PickTime.ANY)
+        begin()
+    }
+
+    private fun begin() {
         picker = Picker(used, source, AlarmTime.today(), seen)
         next()
     }
@@ -68,11 +88,15 @@ class PickSession(
         job?.cancel()
         _state.value = PickState.Loading
         job = scope.launch {
-            val list = repository.myList.value
-            val found = when (val result = current.next(list, list + repository.favorites.value)) {
+            val myList = repository.myList.value
+            val favorites = repository.favorites.value
+            val own = ownList
+            val list = if (own == null) myList
+            else repository.ownLists.value.find { it.id == own }?.items.orEmpty().map { mediaOf(it, myList, favorites) ?: stubOf(it) }
+            val found = when (val result = current.next(list, myList + favorites)) {
                 is PickResult.Found -> result
                 else -> {
-                    _state.value = PickState.None(result, used)
+                    _state.value = PickState.None(result, used, own != null)
                     return@launch
                 }
             }
@@ -87,7 +111,7 @@ class PickSession(
 
     fun restart(playInstalled: Boolean) {
         seen.clear()
-        start(playInstalled)
+        ownList?.let(::startFrom) ?: start(playInstalled)
     }
 
     /** Ekrandan çıkıldı; süren istekler bırakılır. */
@@ -99,7 +123,7 @@ class PickSession(
     fun clear() {
         job?.cancel()
         picker = null
-        seen.clear()
+        seenIn.clear()
         nextEpisodes.clear()
         _state.value = PickState.Idle
     }
@@ -137,7 +161,13 @@ class PickSession(
         override suspend fun discover(type: MediaType, choices: PickChoices, page: Int) = repository.discover(type, choices, page)
     }
 
-    private companion object {
-        const val KEY_CHOICES = "pick_choices"
+    companion object {
+        private const val KEY_CHOICES = "pick_choices"
+
+        /** Kendi listesindeki yapımın Listem'deki veya favorilerdeki kaydı. */
+        fun mediaOf(item: OwnListItem, myList: List<MediaItem>, favorites: List<MediaItem>): MediaItem? =
+            myList.findMedia(item.id, item.type) ?: favorites.findMedia(item.id, item.type)
+
+        fun stubOf(item: OwnListItem) = MediaItem(id = item.id, title = item.title, posterPath = item.posterPath, backdropPath = null, year = "", overview = "", type = item.type)
     }
 }

@@ -36,6 +36,8 @@ import com.kaan.watchlist.domain.model.MediaKey
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.OpenShareResult
+import com.kaan.watchlist.domain.model.OwnList
+import com.kaan.watchlist.domain.model.OwnListItem
 import com.kaan.watchlist.domain.model.PersonAlarm
 import com.kaan.watchlist.domain.model.PersonAlarmRules
 import com.kaan.watchlist.domain.model.PersonInfo
@@ -216,8 +218,17 @@ class MediaRepository(val context: Context) {
         }
     }
 
+    private val listStore = OwnListStore(prefs)
+    /** Kullanıcının kendi listeleri. Listem'den, Trakt'tan ve arkadaşlardan bağımsızdır. */
+    val ownLists: StateFlow<List<OwnList>> = listStore.lists
+    fun createList(name: String): String? = listStore.create(name)
+    fun renameList(id: String, name: String) = listStore.rename(id, name)
+    fun deleteList(id: String) = listStore.delete(id)
+    fun addToOwnList(id: String, items: List<OwnListItem>) = listStore.addItems(id, items)
+    fun removeFromOwnList(id: String, key: String) = listStore.removeItem(id, key)
+
     /** Listeden ayrı eşitlenen bölümler; hesapla birlikte açılıp kapanırlar. */
-    private val syncedStores = listOf(goalStore, peopleStore)
+    private val syncedStores = listOf(goalStore, peopleStore, listStore)
 
     private val _guestMergePrompt = MutableStateFlow(false)
     val guestMergePrompt: StateFlow<Boolean> = _guestMergePrompt.asStateFlow()

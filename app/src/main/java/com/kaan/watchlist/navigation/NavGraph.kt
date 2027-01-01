@@ -28,6 +28,8 @@ import com.kaan.watchlist.screens.GoalScreen
 import com.kaan.watchlist.screens.HomeScreen
 import com.kaan.watchlist.screens.InfoScreen
 import com.kaan.watchlist.screens.LoginScreen
+import com.kaan.watchlist.screens.OwnListScreen
+import com.kaan.watchlist.screens.OwnListsScreen
 import com.kaan.watchlist.screens.PersonScreen
 import com.kaan.watchlist.screens.PickResultScreen
 import com.kaan.watchlist.screens.PickScreen
@@ -163,6 +165,12 @@ fun SetupNavGraph(
         }
         composable(route = Screen.Person.route, arguments = listOf(navArgument("personId") { type = NavType.IntType })) { entry ->
             PersonScreen(navController = navController, viewModel = sharedViewModel, personId = entry.arguments?.getInt("personId") ?: 0)
+        }
+        composable(route = Screen.OwnLists.route) {
+            OwnListsScreen(navController = navController, viewModel = sharedViewModel)
+        }
+        composable(route = Screen.OwnList.route, arguments = listOf(navArgument("listId") { type = NavType.StringType })) { entry ->
+            OwnListScreen(navController = navController, viewModel = sharedViewModel, listId = entry.arguments?.getString("listId").orEmpty())
         }
         composable(route = Screen.Friends.route) {
             FriendsScreen(navController = navController, viewModel = sharedViewModel)
