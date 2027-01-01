@@ -44,6 +44,168 @@
         ".write": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid)",
         ".validate": "newData.hasChildren(['ownerUid','title','items']) && newData.child('ownerUid').val() === auth.uid"
       }
+    },
+
+    // Arkadaşlar. Anonim oturum bu düğümlerin hiçbirine giremez; hiçbirinin üst düzeyi listelenemez.
+    // Kullanıcı adının sahibi. Boşsa alınır, yalnız sahibi bırakır; herkesin tek adı olur (profiles ile karşılıklı).
+    "usernames": {
+      "$name": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (!data.exists() || !root.child('blocks').child(data.val()).child(auth.uid).exists())",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (newData.exists() ? newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid) && !root.child('bans').child(auth.uid).exists() : (!data.exists() || data.val() === auth.uid) && newData.parent().parent().child('profiles').child(auth.uid).child('username').val() !== $name)",
+        ".validate": "newData.isString() && $name.matches(/^[a-z][a-z0-9_]{2,19}$/) && newData.parent().parent().child('profiles').child(newData.val()).child('username').val() === $name"
+      }
+    },
+
+    // Görünen ad. Yalnız sahibi, arkadaşı ve arasında bekleyen istek olan kişi okur.
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $uid || auth.uid === '85lwGSAWPRXay3oSu4AQAfw2hM73' || (root.child('users').child($uid).child('friends/settings/on').val() === true && (root.child('friends').child($uid).child(auth.uid).exists() || root.child('requests').child(auth.uid).child($uid).exists() || root.child('requests').child($uid).child(auth.uid).exists())))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid && (!newData.exists() || !root.child('bans').child(auth.uid).exists()) && (!data.exists() || data.child('username').val() === newData.child('username').val() || newData.parent().parent().child('usernames').child(data.child('username').val()).val() !== auth.uid)",
+        ".validate": "newData.hasChildren(['username', 'name'])",
+        "username": { ".validate": "newData.isString() && newData.val().length <= 20 && newData.parent().parent().parent().child('usernames').child(newData.val()).val() === $uid" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40 && !newData.val().contains('@')" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    // İstek: requests/{alan}/{gönderen}. Karşı taraftan bekleyen istek varsa yenisi yazılmaz, kabul edilir.
+    "requests": {
+      "$to": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $to",
+        "$from": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $from",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (newData.exists() ? auth.uid === $from && $from !== $to && !data.exists() && !root.child('bans').child(auth.uid).exists() && root.child('profiles').child($from).exists() && root.child('profiles').child($to).exists() && root.child('users').child($to).child('friends/settings/on').val() === true && !root.child('friends').child($to).child($from).exists() && !root.child('friends').child($from).child($to).exists() && !root.child('blocks').child($to).child($from).exists() && !root.child('blocks').child($from).child($to).exists() && !root.child('requests').child($from).child($to).exists() : auth.uid === $from || auth.uid === $to)",
+          ".validate": "newData.isNumber() && newData.val() === now"
+        }
+      }
+    },
+
+    // Arkadaşlık yalnız bekleyen isteği alan kişi tarafından, iki yönü ve isteğin silinmesi aynı anda yazılarak kurulur.
+    // İki taraf da silebilir; tek yönü kalamaz.
+    "friends": {
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
+        "$friend": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (newData.exists() ? !data.exists() && $uid !== $friend && !root.child('bans').child(auth.uid).exists() && ((auth.uid === $friend && root.child('requests').child($friend).child($uid).exists()) || (auth.uid === $uid && root.child('requests').child($uid).child($friend).exists())) && root.child('profiles').child($uid).exists() && root.child('profiles').child($friend).exists() && !root.child('blocks').child($uid).child($friend).exists() && !root.child('blocks').child($friend).child($uid).exists() && newData.parent().parent().child($friend).child($uid).exists() && !newData.parent().parent().parent().child('requests').child($uid).child($friend).exists() && !newData.parent().parent().parent().child('requests').child($friend).child($uid).exists() : (auth.uid === $uid || auth.uid === $friend) && !newData.parent().parent().child($friend).child($uid).exists())",
+          ".validate": "newData.isNumber() && newData.val() === now"
+        }
+      }
+    },
+
+    // Engellenenler; yalnız sahibi okur. Engellerken arkadaşlık ve istekler de kalkmış olmalı.
+    "blocks": {
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid && !newData.exists()",
+        "$blocked": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
+          ".validate": "newData.isNumber() && newData.val() === now && $blocked !== $uid && $blocked.length <= 128 && !newData.parent().parent().parent().child('friends').child($uid).child($blocked).exists() && !newData.parent().parent().parent().child('friends').child($blocked).child($uid).exists() && !newData.parent().parent().parent().child('requests').child($uid).child($blocked).exists() && !newData.parent().parent().parent().child('requests').child($blocked).child($uid).exists()"
+        }
+      }
+    },
+
+    // Arkadaşların gördüğü kopya. Kapatılan seçenek ve gizlenen yapım, sahibinin users altındaki ayarına bakılarak reddedilir.
+    "social": {
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $uid || (root.child('friends').child($uid).child(auth.uid).exists() && root.child('friends').child(auth.uid).child($uid).exists() && !root.child('blocks').child($uid).child(auth.uid).exists() && root.child('users').child($uid).child('friends/settings/on').val() === true))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid && (!newData.exists() || root.child('users').child($uid).child('friends/settings/on').val() === true)",
+        ".validate": "newData.hasChildren()",
+        "summary": {
+          ".validate": "newData.hasChildren()",
+          "watched": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000000 && root.child('users').child($uid).child('friends/settings/watched').val() === true" },
+          "episodes": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000000 && root.child('users').child($uid).child('friends/settings/watched').val() === true" },
+          "average": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 10 && root.child('users').child($uid).child('friends/settings/ratings').val() === true" },
+          "$other": { ".validate": false }
+        },
+        "watching": {
+          ".validate": "newData.hasChildren()",
+          "$key": {
+            ".validate": "$key.matches(/^TV_[0-9]{1,9}$/) && newData.hasChildren(['title', 'season', 'episode', 'at']) && root.child('users').child($uid).child('friends/settings/watched').val() === true && !root.child('users').child($uid).child('friends/hidden').child($key).exists()",
+            "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "poster": { ".validate": "newData.isString() && newData.val().matches(/^\\/[A-Za-z0-9._-]{1,100}$/)" },
+            "backdrop": { ".validate": "newData.isString() && newData.val().matches(/^\\/[A-Za-z0-9._-]{1,100}$/)" },
+            "season": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 999" },
+            "episode": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 9999" },
+            "count": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 9999" },
+            "done": { ".validate": "newData.val() === true" },
+            "at": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 600000" },
+            "$other": { ".validate": false }
+          }
+        },
+        "titles": {
+          ".validate": "newData.hasChildren()",
+          "$key": {
+            ".validate": "$key.matches(/^(TV|MOVIE)_[0-9]{1,9}$/) && newData.hasChildren(['title']) && (newData.hasChild('season') || newData.hasChild('done') || newData.hasChild('rating') || newData.hasChild('favorite')) && !root.child('users').child($uid).child('friends/hidden').child($key).exists()",
+            "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "poster": { ".validate": "newData.isString() && newData.val().matches(/^\\/[A-Za-z0-9._-]{1,100}$/)" },
+            "season": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 999 && newData.parent().hasChild('episode') && root.child('users').child($uid).child('friends/settings/watched').val() === true" },
+            "episode": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 9999 && newData.parent().hasChild('season') && root.child('users').child($uid).child('friends/settings/watched').val() === true" },
+            "done": { ".validate": "newData.val() === true && root.child('users').child($uid).child('friends/settings/watched').val() === true" },
+            "rating": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 10 && root.child('users').child($uid).child('friends/settings/ratings').val() === true" },
+            "favorite": { ".validate": "newData.val() === true && root.child('users').child($uid).child('friends/settings/favorites').val() === true" },
+            "$other": { ".validate": false }
+          }
+        },
+        "activity": {
+          ".validate": "newData.hasChildren()",
+          "$id": {
+            ".validate": "$id.matches(/^20[0-9]{6}_(TV|MOVIE)_[0-9]{1,9}$/) && newData.hasChildren(['key', 'title', 'at']) && (newData.hasChild('episodes') || newData.hasChild('started') || newData.hasChild('season') || newData.hasChild('done') || newData.hasChild('rating') || newData.hasChild('favorite'))",
+            "key": { ".validate": "newData.isString() && newData.val().length <= 20 && newData.val().matches(/^(TV|MOVIE)_[0-9]{1,9}$/) && $id.endsWith('_' + newData.val()) && !root.child('users').child($uid).child('friends/hidden').child(newData.val()).exists()" },
+            "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "poster": { ".validate": "newData.isString() && newData.val().matches(/^\\/[A-Za-z0-9._-]{1,100}$/)" },
+            "at": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 600000" },
+            "episodes": { ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^[0-9]+x[0-9]+(-[0-9]+)?(,[0-9]+x[0-9]+(-[0-9]+)?)*$/) && root.child('users').child($uid).child('friends/settings/watched').val() === true" },
+            "started": { ".validate": "newData.val() === true && root.child('users').child($uid).child('friends/settings/watched').val() === true" },
+            "season": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 999 && root.child('users').child($uid).child('friends/settings/watched').val() === true" },
+            "done": { ".validate": "newData.val() === true && root.child('users').child($uid).child('friends/settings/watched').val() === true" },
+            "rating": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 10 && root.child('users').child($uid).child('friends/settings/ratings').val() === true" },
+            "favorite": { ".validate": "newData.val() === true && root.child('users').child($uid).child('friends/settings/favorites').val() === true" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    // Beğeni: likes/{sahip}/{activityId}/{beğenen}. Yalnız o anki arkadaş, duran bir hareket için yazar.
+    "likes": {
+      "$owner": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $owner || (root.child('friends').child($owner).child(auth.uid).exists() && root.child('friends').child(auth.uid).child($owner).exists() && !root.child('blocks').child($owner).child(auth.uid).exists() && root.child('users').child($owner).child('friends/settings/on').val() === true))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $owner && !newData.exists()",
+        "$id": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $owner && !newData.exists()",
+          "$liker": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (newData.exists() ? auth.uid === $liker && !root.child('bans').child(auth.uid).exists() && root.child('friends').child($owner).child(auth.uid).exists() && root.child('friends').child(auth.uid).child($owner).exists() && !root.child('blocks').child($owner).child(auth.uid).exists() && root.child('users').child($owner).child('friends/settings/on').val() === true && root.child('social').child($owner).child('activity').child($id).exists() : auth.uid === $liker || auth.uid === $owner)",
+            ".validate": "newData.val() === true"
+          }
+        }
+      }
+    },
+
+    // Şikâyet: reports/{edilen}/{eden}. Yazan okuyamaz, yalnız yönetici okur ve kapatır.
+    "reports": {
+      ".read": "auth != null && auth.uid === '85lwGSAWPRXay3oSu4AQAfw2hM73'",
+      "$target": {
+        ".write": "auth != null && auth.uid === '85lwGSAWPRXay3oSu4AQAfw2hM73' && !newData.exists()",
+        "$reporter": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (newData.exists() ? auth.uid === $reporter && $target !== $reporter && !root.child('bans').child(auth.uid).exists() && root.child('profiles').child($target).exists() && root.child('profiles').child($reporter).exists() : auth.uid === $reporter || auth.uid === '85lwGSAWPRXay3oSu4AQAfw2hM73')",
+          ".validate": "newData.hasChildren(['reason', 'at', 'username', 'by'])",
+          "reason": { ".validate": "newData.isString() && newData.val().matches(/^(spam|name|abuse|other)$/)" },
+          "at": { ".validate": "newData.isNumber() && newData.val() === now" },
+          "username": { ".validate": "newData.val() === root.child('profiles').child($target).child('username').val()" },
+          "by": { ".validate": "newData.val() === root.child('profiles').child($reporter).child('username').val()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    // Yasaklılar; yalnız yönetici okur ve yazar.
+    "bans": {
+      ".read": "auth != null && auth.uid === '85lwGSAWPRXay3oSu4AQAfw2hM73'",
+      "$uid": {
+        ".write": "auth != null && auth.uid === '85lwGSAWPRXay3oSu4AQAfw2hM73'",
+        ".validate": "newData.isNumber() && newData.val() === now"
+      }
     }
   }
 }

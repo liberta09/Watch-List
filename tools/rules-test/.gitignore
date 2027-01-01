@@ -1,0 +1,4 @@
+node_modules/
+*-debug.log
+# Firebase yapılandırması klasör dışındaki dosyayı kabul etmiyor; her çalıştırmada kopyalanır.
+database.rules.copy.json
