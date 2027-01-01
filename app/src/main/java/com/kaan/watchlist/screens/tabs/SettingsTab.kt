@@ -60,6 +60,7 @@ import com.kaan.watchlist.data.repository.UpdateStatus
 import com.kaan.watchlist.domain.model.WatchStats
 import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.navigation.InfoPage
+import com.kaan.watchlist.screens.tabs.settings.FriendsSection
 import com.kaan.watchlist.screens.tabs.settings.AccountSection
 import com.kaan.watchlist.screens.tabs.settings.AppSection
 import com.kaan.watchlist.screens.tabs.settings.LanguageSection
@@ -101,6 +102,7 @@ import com.kaan.watchlist.viewmodel.MediaViewModel
 
 private enum class SettingsSection(val title: Int, val icon: Int) {
     ACCOUNT(R.string.settings_group_account, R.drawable.ic_wl_user),
+    FRIENDS(R.string.friends_title, R.drawable.ic_wl_users),
     SHARING(R.string.settings_group_sharing, R.drawable.ic_wl_upload),
     TRAKT(R.string.settings_trakt_title, R.drawable.ic_wl_sync),
     NOTIFICATIONS(R.string.settings_notifications_title, R.drawable.ic_wl_bell),
@@ -109,7 +111,7 @@ private enum class SettingsSection(val title: Int, val icon: Int) {
 }
 
 /**
- * Ayarlar: üstte profil ve sayılar, altında altı bölüm. Telefonda bölüm kendi sayfasında açılır, geniş ekranda
+ * Ayarlar: üstte profil ve sayılar, altında yedi bölüm. Telefonda bölüm kendi sayfasında açılır, geniş ekranda
  * solda bölümler, sağda seçili bölümün içeriği durur.
  */
 @Composable
@@ -121,6 +123,7 @@ fun SettingsTab(
     onNavigateToSharedList: (String) -> Unit,
     onOpenStats: () -> Unit,
     onOpenInfo: (InfoPage) -> Unit,
+    onOpenFriends: () -> Unit,
     onOpenAlarm: (MediaAlarm) -> Unit
 ) {
     val window = rememberWindowSize()
@@ -136,6 +139,7 @@ fun SettingsTab(
     val content: @Composable (SettingsSection) -> Unit = { section ->
         when (section) {
             SettingsSection.ACCOUNT -> AccountSection(viewModel, onLogout)
+            SettingsSection.FRIENDS -> FriendsSection(viewModel, onOpenFriends)
             SettingsSection.SHARING -> SharingSection(viewModel, shares, onNavigateToSharedList)
             SettingsSection.TRAKT -> TraktSection(viewModel, trakt)
             SettingsSection.NOTIFICATIONS -> NotificationsSection(viewModel, onOpenAlarm)
@@ -202,6 +206,10 @@ fun SettingsTab(
 @Composable
 private fun sectionValue(section: SettingsSection, viewModel: MediaViewModel, shares: SharesState, trakt: TraktStatus): String? = when (section) {
     SettingsSection.ACCOUNT -> null
+    SettingsSection.FRIENDS -> {
+        val account by viewModel.friends.account.collectAsState()
+        if (account.isOn) account.me?.let { "@${it.username}" } else stringResource(R.string.settings_value_off)
+    }
     SettingsSection.SHARING -> shares.list?.let {
         if (it.isEmpty()) stringResource(R.string.settings_value_no_shares) else pluralStringResource(R.plurals.settings_value_shares, it.size, it.size)
     }

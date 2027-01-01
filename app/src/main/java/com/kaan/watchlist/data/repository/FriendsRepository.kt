@@ -427,6 +427,7 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
             "users/$current/friends/settings/watched" to new.watched, "users/$current/friends/settings/ratings" to new.ratings, "users/$current/friends/settings/favorites" to new.favorites
         )
         // Açılan seçenek bu yazmadan sonra, kopya yeniden üretilirken eklenir.
+        localChange = true
         val kept = new.copy(watched = new.watched && old.watched, ratings = new.ratings && old.ratings, favorites = new.favorites && old.favorites)
         if (kept != old) {
             val copy = cloudCopy.value ?: return ActionResult.NETWORK
@@ -454,6 +455,7 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
         val current = uid ?: return ActionResult.DENIED
         if (!connected.value) return ActionResult.NETWORK
         val path = "users/$current/friends/hidden/$key"
+        if (!hide) localChange = true
         if (!hide) return FriendsRemote.write(mapOf(path to null)).toResult()
         val updates = hashMapOf<String, Any?>(
             path to SocialCodec.write(SharedTitle(SocialCopyRules.cleanTitle(title), SocialCopyRules.cleanImage(poster))),
@@ -604,8 +606,14 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
     /** Ekran açılınca çağrılır; son okumadan beri [REFRESH_MS] geçmediyse hiçbir istek gitmez. */
     fun refresh(force: Boolean = false) {
         val current = uid ?: return
+        if (_account.value.status == FriendsStatus.LOADING) return waitForAccount(current)
         if (!_account.value.isOn) return
-        if (!force && (refreshJob?.isActive == true || System.currentTimeMillis() - loadedAt < REFRESH_MS)) return
+        if (!force && refreshJob?.isActive == true) return
+        if (!force && System.currentTimeMillis() - loadedAt < REFRESH_MS) {
+            // Arkadaş verisi yeniden okunmaz; yalnızca gönderilen istek kabul edildiyse yeni arkadaş hemen görünür.
+            if (_account.value.sent.isNotEmpty()) refreshJob = scope.launch { if (connected.value && cleanSent(current)) refresh(force = true) }
+            return
+        }
         refreshJob?.cancel()
         _load.value = LoadState(loading = true)
         refreshJob = scope.launch {
@@ -617,6 +625,19 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
                 titleTimes.clear()
             }
             _load.value = LoadState(error = error)
+        }
+    }
+
+    /** İnternetsiz açılışta özelliğin açık olup olmadığı bilinmez; ekran sonsuza dek beklemesin. Bağlantı gelince kendiliğinden sürer. */
+    private fun waitForAccount(current: String) {
+        if (refreshJob?.isActive == true) return
+        _load.value = LoadState(loading = true)
+        refreshJob = scope.launch {
+            val arrived = withTimeoutOrNull(6_000) { _account.first { it.status != FriendsStatus.LOADING } } != null
+            if (uid != current) return@launch
+            _load.value = LoadState(error = if (arrived) null else FriendsError.NETWORK)
+            refreshJob = null
+            if (arrived) refresh()
         }
     }
 
@@ -663,12 +684,14 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
 
     private fun likes(raw: Any?): Map<String, Set<String>> = (raw as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to keys(it.value) }
 
-    /** Kabul veya reddedilen istekler "Gönderdiklerin" listesinden düşer. */
-    private suspend fun cleanSent(current: String) {
+    /** Kabul veya reddedilen istekler "Gönderdiklerin" listesinden düşer; düşen varsa true. */
+    private suspend fun cleanSent(current: String): Boolean {
         val answered = coroutineScope {
             _account.value.sent.map { person -> async { person.uid.takeIf { FriendsRemote.read("requests/$it/$current").let { read -> read.ok && read.value == null } } } }.awaitAll().filterNotNull()
         }
-        if (uid == current && answered.isNotEmpty()) FriendsRemote.write(answered.associate { "users/$current/friends/sent/$it" to null })
+        if (uid != current || answered.isEmpty()) return false
+        FriendsRemote.write(answered.associate { "users/$current/friends/sent/$it" to null })
+        return true
     }
 
     private val _profileLoad = MutableStateFlow(LoadState())

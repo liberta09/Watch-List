@@ -53,3 +53,10 @@ val OverlayRound = Color(0xB3161A23)
 val ProgressTrack = Color(0x990B0D12)
 val OnCheck = Color.White
 val VideoBackground = Color.Black
+
+/** Arkadaşların daire renkleri; üstündeki harf koyu zemindir. */
+val FriendColors = listOf(Color(0xFF8EC5FF), Color(0xFF86D7B0), Color(0xFFF2A9BE), Color(0xFFC7B5F5), Color(0xFFD5E08C), Color(0xFF9ADBE0))
+val LikeActive = Color(0xFFFF8A93)
+val LineTrack = Color(0xFF39414F)
+val PositiveText = Color(0xFF86D7B0)
+val RoundOnImage = Color(0x990B0D12)

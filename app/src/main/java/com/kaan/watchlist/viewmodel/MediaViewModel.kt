@@ -351,6 +351,23 @@ class MediaViewModel(
             findMediaType(mediaId)
         }
 
+    // --- Arkadaşlar ---
+
+    /** Ekran kapansa da başlamış işlem yarıda kesilmez. */
+    fun friendAction(block: suspend com.kaan.watchlist.data.repository.FriendsRepository.() -> Unit) {
+        viewModelScope.launch { friends.block() }
+    }
+
+    /** Arkadaşın profilinden listeye ekleme; yapımın bilgisi alınamazsa false. */
+    suspend fun addByKey(id: Int, type: MediaType): Boolean {
+        if (myList.value.hasMedia(id, type)) return true
+        val session = repository.ownerSession.value
+        val item = repository.fetchMediaById(id, type) ?: return false
+        if (session != repository.ownerSession.value) return false
+        repository.addToList(item, watched = false)
+        return true
+    }
+
     // --- Alt bilgi çubuğu ve "Geri al" ---
     private val _message = MutableStateFlow<UiMessage?>(null)
     val message: StateFlow<UiMessage?> = _message.asStateFlow()

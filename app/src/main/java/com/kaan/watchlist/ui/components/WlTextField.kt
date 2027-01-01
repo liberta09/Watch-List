@@ -82,7 +82,8 @@ fun WlTextField(
     onUp: FocusRequester? = null,
     trailing: (@Composable () -> Unit)? = null,
     shape: androidx.compose.ui.graphics.Shape = Shapes.button,
-    large: Boolean = false
+    large: Boolean = false,
+    prefix: String? = null
 ) {
     val textStyle = MaterialTheme.typography.bodyLarge.let { if (large) it.copy(fontSize = 20.sp, lineHeight = 26.sp) else it }
     val interaction = remember { MutableInteractionSource() }
@@ -110,6 +111,10 @@ fun WlTextField(
         if (leadingIcon != null) {
             WlIcon(leadingIcon, tint = TextMuted, size = if (large) 26.dp else 22.dp)
             Spacer(Modifier.width(if (large) 16.dp else 12.dp))
+        }
+        if (prefix != null) {
+            Text(prefix, style = textStyle, color = TextMuted)
+            Spacer(Modifier.width(6.dp))
         }
         BasicTextField(
             value = value,

@@ -38,6 +38,7 @@ import com.kaan.watchlist.util.AlarmScheduler
 class MainActivity : AppCompatActivity() {
     private val openMediaId = mutableStateOf<Int?>(null)
     private val openMediaType = mutableStateOf<MediaType?>(null)
+    private val invitedName = mutableStateOf<String?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -46,6 +47,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) com.kaan.watchlist.domain.friends.Usernames.fromInvite(intent.dataString)?.let { invitedName.value = it }
         val id = intent?.getIntExtra("open_media_id", -1) ?: -1
         if (id != -1) {
             intent?.let { AlarmNotifier.dismiss(this, it) }
@@ -94,6 +96,11 @@ class MainActivity : AppCompatActivity() {
                             openMediaType.value = null
                             // Ekran yeniden kurulunca (dil değişimi) aynı yapım bir daha açılmasın.
                             intent?.removeExtra("open_media_id")
+                        },
+                        invitedName = invitedName.value,
+                        onInviteHandled = {
+                            invitedName.value = null
+                            intent?.data = null
                         }
                     )
 

@@ -104,6 +104,14 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
             restoreState = true
         }
     }
+    val loginNeeded = stringResource(R.string.friends_login_needed)
+    val openFriends: () -> Unit = {
+        if (AuthRepository.isSignedIn) rootNavController.navigate(Screen.Friends.route)
+        else {
+            viewModel.showMessage(loginNeeded)
+            rootNavController.navigate(Screen.Login.route)
+        }
+    }
     val openMedia: (MediaItem) -> Unit = { rootNavController.navigate(Screen.Detail.createRoute(it.type, it.id)) }
 
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -135,7 +143,7 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
                 exitTransition = { fadeOut(tween(180)) }
             ) {
                 composable(BottomNavScreen.Discover.route) {
-                    DiscoverTab(viewModel, bottomSpace, onMediaClick = openMedia, onOpenYear = { rootNavController.navigate(Screen.YearSummary.createRoute(it)) })
+                    DiscoverTab(viewModel, bottomSpace, onMediaClick = openMedia, onOpenYear = { rootNavController.navigate(Screen.YearSummary.createRoute(it)) }, onOpenFriends = openFriends)
                 }
                 composable(BottomNavScreen.Search.route) {
                     SearchTab(viewModel, bottomSpace, onMediaClick = openMedia)
@@ -168,6 +176,7 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
                         onNavigateToSharedList = { code -> rootNavController.navigate(Screen.SharedList.createRoute(code)) },
                         onOpenStats = { rootNavController.navigate(Screen.Stats.route) },
                         onOpenInfo = { rootNavController.navigate(Screen.Info.createRoute(it)) },
+                        onOpenFriends = openFriends,
                         onOpenAlarm = { rootNavController.navigate(Screen.Detail.createRoute(it.type, it.id)) }
                     )
                 }

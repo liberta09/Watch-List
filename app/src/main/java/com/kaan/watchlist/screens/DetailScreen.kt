@@ -96,6 +96,8 @@ import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.NextEpisode
 import com.kaan.watchlist.domain.model.NextEpisodeRules
 import com.kaan.watchlist.navigation.Screen
+import com.kaan.watchlist.domain.friends.SocialKeys
+import com.kaan.watchlist.screens.friends.*
 import com.kaan.watchlist.ui.components.Backdrop
 import com.kaan.watchlist.ui.components.CheckMark
 import com.kaan.watchlist.ui.components.DialogText
@@ -170,13 +172,30 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
     val contentFocus = remember { FocusRequester() }
     val undoFocus = remember { FocusRequester() }
     var undoFocused by remember { mutableStateOf(false) }
+    val friendsAccount by viewModel.friends.account.collectAsState()
+    val friendsOn = friendsAccount.isOn
+    val moreFocus = remember { FocusRequester() }
+    var showMore by remember { mutableStateOf(false) }
 
     LaunchedEffect(mediaId, mediaType) {
         viewModel.loadMediaDetails(mediaId, mediaType)
     }
 
+    val rawMedia = selectedMedia?.takeIf { it.id == mediaId && it.type == mediaType }
+    if (showMore && rawMedia != null) {
+        val context = LocalContext.current
+        val hidden = SocialKeys.of(mediaType, mediaId) in friendsAccount.hidden
+        ActionMenu(
+            onDismiss = { showMore = false },
+            actions = listOf(MenuAction(if (hidden) R.string.friends_show_title else R.string.friends_hide_title) {
+                viewModel.friendAction {
+                    val problem = setHidden(rawMedia, !hidden).message
+                    viewModel.showMessage(if (problem != null) context.getString(problem) else context.getString(if (hidden) R.string.friends_title_shown else R.string.friends_title_hidden, rawMedia.title))
+                }
+            })
+        )
+    }
     Box(Modifier.fillMaxSize().background(AppBackground)) {
-        val rawMedia = selectedMedia?.takeIf { it.id == mediaId && it.type == mediaType }
         when {
             rawMedia != null -> Box(
                 Modifier
@@ -213,11 +232,33 @@ fun DetailScreen(navController: NavController, viewModel: MediaViewModel, mediaI
             modifier = Modifier.statusBarsPadding().padding(start = if (window.isPhone) 12.dp else window.side - 2.dp, top = if (window.isPhone || window.isShort) 6.dp else 12.dp)
                 // Düğme içeriğin üstünde yüzer; yön araması altındaki sayfayı kendiliğinden bulamıyor.
                 .onPreviewKeyEvent { event ->
+                    if (event.key == Key.DirectionRight && friendsOn) {
+                        if (event.type == KeyEventType.KeyDown) runCatching { moreFocus.requestFocus() }
+                        return@onPreviewKeyEvent true
+                    }
                     if (event.key != Key.DirectionDown && event.key != Key.DirectionRight) return@onPreviewKeyEvent false
                     if (event.type == KeyEventType.KeyDown) runCatching { contentFocus.requestFocus() }
                     true
                 }
         )
+        if (friendsOn && rawMedia != null) {
+            // Geniş ekranda sağ üstte bölümler paneli var; düğme geri okunun yanında durur.
+            val top = if (window.isPhone || window.isShort) 6.dp else 12.dp
+            RoundIconButton(
+                icon = R.drawable.ic_wl_more,
+                description = stringResource(R.string.friends_more),
+                onClick = { showMore = true },
+                background = OverlayRound,
+                focusRequester = moreFocus,
+                modifier = Modifier.align(if (window.isWide) Alignment.TopStart else Alignment.TopEnd).statusBarsPadding()
+                    .padding(start = if (window.isWide) window.side + 54.dp else 0.dp, end = if (window.isPhone) 12.dp else window.side - 2.dp, top = top)
+                    .onPreviewKeyEvent { event ->
+                        if (event.key != Key.DirectionDown && event.key != Key.DirectionRight) return@onPreviewKeyEvent false
+                        if (event.type == KeyEventType.KeyDown) runCatching { contentFocus.requestFocus() }
+                        true
+                    }
+            )
+        }
         MessageBar(
             message = message,
             onUndo = { if (isTv) runCatching { contentFocus.requestFocus() }; viewModel.undoMessage(it) },
@@ -261,6 +302,9 @@ private fun DetailContent(
     val alarmInfo = alarmInfos[alarmKey] ?: alarm?.known ?: AlarmRules.infoOf(media).takeIf { media.type == MediaType.TV || Days.parse(it.release) != null }
     val alarmOptions = AlarmRules.options(media.type, alarmInfo, today)
     val unreleased = alarmInfo?.takeIf { alarmOptions == AlarmOptions.MOVIE }
+
+    val titleFriends = rememberTitleFriends(viewModel, media)
+    val openFriend: (String) -> Unit = { navController.navigate(Screen.FriendProfile.createRoute(it)) }
 
     var showAddDialog by remember { mutableStateOf(false) }
     var showRating by remember { mutableStateOf(false) }
@@ -354,6 +398,7 @@ private fun DetailContent(
             details = seasonDetails.takeIf { currentSeasonKey == "${media.id}_$season" },
             failed = seasonError && nextReady,
             frame = frame,
+            friends = titleFriends,
             onRetry = { viewModel.loadTvSeasonDetails(media.id, season) },
             onPickSeason = { showSeasons = true },
             onToggleEpisode = { ep, watched -> viewModel.setEpisodeWatched(media, season, ep, watched) },
@@ -371,6 +416,7 @@ private fun DetailContent(
             item(key = "head") {
                 WideHead(
                     media = media, window = window, onRate = { showRating = true }, playButton = playButton, hasPlay = hasMainButton, unreleased = unreleased, actions = actions,
+                    friends = { TitleFriendsRow(titleFriends, media, Modifier.widthIn(max = 480.dp).padding(top = 14.dp), openFriend) },
                     panel = {
                         if (media.type == MediaType.TV) {
                             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp)) { episodes(PanelFrame) }
@@ -400,6 +446,7 @@ private fun DetailContent(
                     actions(Modifier.fillMaxWidth())
                     Spacer(Modifier.height(16.dp))
                     Overview(media)
+                    TitleFriendsRow(titleFriends, media, Modifier.padding(top = 18.dp), openFriend)
                     Spacer(Modifier.height(28.dp))
                 }
             }
@@ -493,6 +540,7 @@ private fun WideHead(
     hasPlay: Boolean,
     unreleased: AlarmInfo?,
     actions: @Composable (Modifier) -> Unit,
+    friends: @Composable () -> Unit,
     panel: @Composable () -> Unit
 ) {
     val roomy = window.width >= 1100.dp
@@ -516,6 +564,7 @@ private fun WideHead(
                 Ratings(media, large = true, onRate)
                 Spacer(Modifier.height(4.dp))
                 Column(Modifier.widthIn(max = 540.dp)) { Overview(media, large = true) }
+                friends()
                 Spacer(Modifier.height(18.dp))
                 if (roomy) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -690,6 +739,7 @@ private fun LazyListScope.episodeItems(
     details: TvSeasonResponseDto?,
     failed: Boolean,
     frame: Frame,
+    friends: List<TitleFriend>,
     onRetry: () -> Unit,
     onPickSeason: () -> Unit,
     onToggleEpisode: (Int, Boolean) -> Unit,
@@ -754,13 +804,13 @@ private fun LazyListScope.episodeItems(
         }
     }
     items(episodes) { ep ->
-        frame { EpisodeRow(media, season, ep, isWatched(ep)) { onToggleEpisode(ep.episodeNumber ?: 1, !isWatched(ep)) } }
+        frame { EpisodeRow(media, season, ep, isWatched(ep), friends) { onToggleEpisode(ep.episodeNumber ?: 1, !isWatched(ep)) } }
     }
     item(key = "episodes_end") { Spacer(Modifier.height(28.dp)) }
 }
 
 @Composable
-private fun EpisodeRow(media: MediaItem, season: Int, ep: EpisodeDto, watched: Boolean, onToggle: () -> Unit) {
+private fun EpisodeRow(media: MediaItem, season: Int, ep: EpisodeDto, watched: Boolean, friends: List<TitleFriend>, onToggle: () -> Unit) {
     val context = LocalContext.current
     val number = ep.episodeNumber ?: 1
     val state = stringResource(if (watched) R.string.my_list_tab_watched else R.string.episode_not_watched)
@@ -785,6 +835,7 @@ private fun EpisodeRow(media: MediaItem, season: Int, ep: EpisodeDto, watched: B
                     Text(DateUtils.formatEpisodeDate(ep.airDate), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
+            EpisodeFriends(friends, season, number)
             PlayLink.build(media.type, media.id, season, number)?.let { url ->
                 RoundIconButton(R.drawable.ic_wl_play, stringResource(R.string.detail_watch_on_play), { PlayLink.open(context, url) }, tint = TextSecondary)
             }

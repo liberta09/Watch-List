@@ -11,6 +11,13 @@ sealed class Screen(val route: String) {
         fun createRoute(type: MediaType, mediaId: Int) = "detail_screen/${type.name}/$mediaId"
     }
     object Stats : Screen("stats_screen")
+    object Friends : Screen("friends")
+    object AddFriend : Screen("add_friend?name={name}") {
+        fun createRoute(name: String? = null) = if (name == null) "add_friend" else "add_friend?name=$name"
+    }
+    object FriendProfile : Screen("friend_profile/{uid}") {
+        fun createRoute(uid: String) = "friend_profile/$uid"
+    }
     object YearSummary : Screen("year_summary?year={year}") {
         fun createRoute(year: Int? = null) = if (year == null) "year_summary" else "year_summary?year=$year"
     }

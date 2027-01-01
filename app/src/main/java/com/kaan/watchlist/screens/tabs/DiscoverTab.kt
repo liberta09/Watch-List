@@ -64,6 +64,9 @@ import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.YearSummary
 import com.kaan.watchlist.domain.model.YearSummary.Companion.isWorthCard
 import com.kaan.watchlist.domain.model.mediaKey
+import com.kaan.watchlist.screens.friends.FriendsNewsCard
+import com.kaan.watchlist.screens.friends.friendsNews
+import com.kaan.watchlist.ui.components.CountBadge
 import com.kaan.watchlist.ui.components.Artwork
 import com.kaan.watchlist.ui.components.MediaCard
 import com.kaan.watchlist.ui.components.MessagePane
@@ -86,6 +89,7 @@ import com.kaan.watchlist.ui.components.sideScrim
 import com.kaan.watchlist.ui.components.skeletonColor
 import com.kaan.watchlist.ui.components.tvFocusable
 import com.kaan.watchlist.ui.components.wideTitle
+import com.kaan.watchlist.ui.theme.RoundOnImage
 import com.kaan.watchlist.ui.theme.AccentText
 import com.kaan.watchlist.ui.theme.ButtonDark
 import com.kaan.watchlist.ui.theme.OverlayButton
@@ -114,7 +118,7 @@ private fun heroHeight(window: WindowSize): Dp = when {
 private const val UPCOMING_COLLAPSED = 5
 
 @Composable
-fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (MediaItem) -> Unit, onOpenYear: (Int) -> Unit) {
+fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (MediaItem) -> Unit, onOpenYear: (Int) -> Unit, onOpenFriends: () -> Unit) {
     val context = LocalContext.current
     val window = rememberWindowSize()
     val side = window.side
@@ -184,11 +188,14 @@ fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (Media
         }
     }
 
+    val friendsNews = friendsNews(viewModel)
+    // Geniş ekranda satır büyük görselin sağ altında durur.
+    val newsInHero = window.width >= 1100.dp
     val listState = rememberLazyListState()
     val scrolled by remember { derivedStateOf { listState.scrolledPastTop() } }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomSpace)) {
         item(key = "hero") {
-            Box(Modifier.padding(bottom = if (window.isPhone) 32.dp else 8.dp)) {
+            Box(Modifier.padding(bottom = if (friendsNews != null && !newsInHero) 20.dp else if (window.isPhone) 32.dp else 8.dp)) {
                 val loadError = error
                 if (loadError != null && hero !is HeroState.Episode) {
                     LoadErrorNote(loadError, side) { viewModel.loadHomeData() }
@@ -201,8 +208,15 @@ fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (Media
                     onMediaClick = onMediaClick,
                     window = window
                 )
-                HeroHeader(viewModel, window)
+                HeroHeader(viewModel, window, onOpenFriends)
+                if (friendsNews != null && newsInHero) {
+                    FriendsNewsCard(friendsNews, Modifier.align(Alignment.BottomEnd).padding(end = side, bottom = 28.dp).width(400.dp), onOpenFriends)
+                }
             }
+        }
+
+        if (friendsNews != null && !newsInHero) {
+            item(key = "friends") { FriendsNewsCard(friendsNews, Modifier.padding(start = side, end = side, bottom = 30.dp).widthIn(max = 560.dp), onOpenFriends) }
         }
 
         if (yearCard != null) {
@@ -294,8 +308,9 @@ private fun LoadErrorNote(text: String, side: Dp, onRetry: () -> Unit) {
 
 /** Büyük görselin üstündeki küçük ad ve yenile düğmesi. */
 @Composable
-private fun HeroHeader(viewModel: MediaViewModel, window: WindowSize) {
+private fun HeroHeader(viewModel: MediaViewModel, window: WindowSize, onOpenFriends: () -> Unit) {
     val context = LocalContext.current
+    val requests by viewModel.friends.requests.collectAsState()
     val updateStatus by viewModel.updateStatus.collectAsState()
     val checking = updateStatus is UpdateStatus.Checking
     Row(
@@ -303,6 +318,12 @@ private fun HeroHeader(viewModel: MediaViewModel, window: WindowSize) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge.copy(fontSize = if (window.isPhone) 19.sp else 20.sp, fontWeight = FontWeight.ExtraBold), color = TextPrimary, modifier = Modifier.weight(1f))
+        Box {
+            val text = if (requests.isEmpty()) stringResource(R.string.friends_title) else androidx.compose.ui.res.pluralStringResource(R.plurals.friends_badge, requests.size, requests.size)
+            RoundIconButton(R.drawable.ic_wl_users, text, onOpenFriends, background = if (window.isPhone) androidx.compose.ui.graphics.Color.Transparent else RoundOnImage)
+            CountBadge(requests.size, Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp))
+        }
+        if (!window.isPhone) Spacer(Modifier.width(4.dp))
         RoundIconButton(
             icon = R.drawable.ic_wl_refresh,
             description = stringResource(R.string.general_refresh),

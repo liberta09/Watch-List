@@ -18,6 +18,9 @@ import androidx.navigation.navArgument
 import com.kaan.watchlist.data.repository.AuthRepository
 
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.screens.friends.AddFriendScreen
+import com.kaan.watchlist.screens.friends.FriendProfileScreen
+import com.kaan.watchlist.screens.friends.FriendsScreen
 import com.kaan.watchlist.screens.AlarmHost
 import com.kaan.watchlist.screens.DetailScreen
 import com.kaan.watchlist.screens.HomeScreen
@@ -44,7 +47,9 @@ fun SetupNavGraph(
     navController: NavHostController,
     initialMediaId: Int? = null,
     initialMediaType: MediaType? = null,
-    onInitialMediaIdHandled: () -> Unit = {}
+    onInitialMediaIdHandled: () -> Unit = {},
+    invitedName: String? = null,
+    onInviteHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val factory = remember { MediaViewModelFactory(context) }
@@ -103,6 +108,14 @@ fun SetupNavGraph(
         }
     }
 
+    // Davet bağlantısı da girişten sonrasını bekler; yalnızca arama sonucunu açar, istek göndermez.
+    LaunchedEffect(invitedName, onAuthScreen) {
+        if (invitedName != null && !onAuthScreen) {
+            navController.navigate(Screen.AddFriend.createRoute(invitedName))
+            onInviteHandled()
+        }
+    }
+
     if (!onAuthScreen) AlarmHost(sharedViewModel)
 
     NavHost(
@@ -133,6 +146,21 @@ fun SetupNavGraph(
             val mediaId = entry.arguments?.getInt("mediaId") ?: 0
             val mediaType = if (entry.arguments?.getString("type") == MediaType.TV.name) MediaType.TV else MediaType.MOVIE
             DetailScreen(navController = navController, viewModel = sharedViewModel, mediaId = mediaId, mediaType = mediaType)
+        }
+        composable(route = Screen.Friends.route) {
+            FriendsScreen(navController = navController, viewModel = sharedViewModel)
+        }
+        composable(
+            route = Screen.AddFriend.route,
+            arguments = listOf(navArgument("name") { type = NavType.StringType; nullable = true })
+        ) { entry ->
+            AddFriendScreen(navController = navController, viewModel = sharedViewModel, invited = entry.arguments?.getString("name"))
+        }
+        composable(
+            route = Screen.FriendProfile.route,
+            arguments = listOf(navArgument("uid") { type = NavType.StringType })
+        ) { entry ->
+            FriendProfileScreen(navController = navController, viewModel = sharedViewModel, uid = entry.arguments?.getString("uid").orEmpty())
         }
         composable(route = Screen.Stats.route) {
             StatsScreen(navController = navController, viewModel = sharedViewModel)
