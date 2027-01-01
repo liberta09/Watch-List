@@ -58,7 +58,8 @@ import com.kaan.watchlist.data.repository.UpdateStatus
 
 class MediaViewModel(
     private val repository: MediaRepository,
-    private val traktRepository: com.kaan.watchlist.data.repository.TraktRepository
+    private val traktRepository: com.kaan.watchlist.data.repository.TraktRepository,
+    val friends: com.kaan.watchlist.data.repository.FriendsRepository
 ) : ViewModel() {
 
     private val updateRepository by lazy { UpdateRepository(repository.context) }
@@ -510,6 +511,8 @@ class MediaViewModel(
     }
 
     override fun onCleared() {
+        // Önce bu kapanır: liste deposunun kapanması hesap değişimi sanılmasın.
+        friends.close()
         repository.close()
     }
 
@@ -746,7 +749,10 @@ class MediaViewModel(
 
         viewModelScope.launch {
             val details = repository.getTvSeasonDetails(tvId, seasonNumber)
-            if (details != null) tvSeasonsCache[cacheKey] = details
+            if (details != null) {
+                tvSeasonsCache[cacheKey] = details
+                friends.noteSeason(tvId, seasonNumber, details.episodes?.mapNotNull { it.episodeNumber }?.maxOrNull() ?: 0)
+            }
             if (_currentSeasonKey.value == cacheKey) {
                 _currentSeasonDetails.value = details
                 _seasonError.value = details == null
@@ -1002,7 +1008,7 @@ class MediaViewModelFactory(private val context: android.content.Context) : View
             val repository = MediaRepository(context)
             val traktRepository = com.kaan.watchlist.data.repository.TraktRepository(context, repository)
             @Suppress("UNCHECKED_CAST")
-            return MediaViewModel(repository, traktRepository) as T
+            return MediaViewModel(repository, traktRepository, com.kaan.watchlist.data.repository.FriendsRepository(context, repository)) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

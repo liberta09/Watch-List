@@ -38,7 +38,7 @@ object ActivityRules {
     fun day(time: Long): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(time))
 
     /** İşten önceki ve sonraki kayıt arasındaki fark; paylaşılacak bir şey değişmediyse null. Kayıt yoksa (listede ve favoride değil) null verilir. */
-    fun between(before: MediaItem?, after: MediaItem?, wasFavorite: Boolean, isFavorite: Boolean, counts: Map<String, Int>, now: Long): ManualChange? {
+    fun between(before: MediaItem?, after: MediaItem?, wasFavorite: Boolean, isFavorite: Boolean, now: Long): ManualChange? {
         val item = after ?: before ?: return null
         val change = ManualChange(
             SocialKeys.of(item.type, item.id), SocialCopyRules.cleanTitle(item.title), SocialCopyRules.cleanImage(item.posterPath), now, day(now)
@@ -55,10 +55,6 @@ object ActivityRules {
                 seenBefore.isNotEmpty() && seenAfter.isEmpty() -> false
                 else -> null
             },
-            finishedSeason = added.map { it.season }.distinct().filter { season ->
-                val count = counts[SocialCopyRules.countKey(after.id, season)] ?: return@filter false
-                count > 0 && (1..count).all { EpisodeAt(season, it) in seenAfter }
-            }.maxOrNull(),
             done = after.isWatched.takeIf { it != (before?.isWatched == true) },
             ratingChanged = before?.userRating != after.userRating,
             rating = after.userRating,
@@ -66,6 +62,15 @@ object ActivityRules {
         )
         val nothing = result.added.isEmpty() && result.removed.isEmpty() && result.done == null && !result.ratingChanged && result.favorite == null
         return if (nothing) null else result
+    }
+
+    /** İşte izlenen bölümlerle tamamlanmış en son sezon; bölüm sayısı bilinmiyorsa null. Gönderilirken, [own] kaydın son haliyle bakılır. */
+    fun finishedSeason(change: ManualChange, own: MediaItem?, counts: Map<String, Int>): Int? {
+        val seen = own?.episodesSeen ?: return null
+        return change.added.map { it.season }.distinct().filter { season ->
+            val count = counts[SocialCopyRules.countKey(own.id, season)] ?: return@filter false
+            count > 0 && (1..count).all { EpisodeAt(season, it) in seen }
+        }.maxOrNull()
     }
 
     fun apply(

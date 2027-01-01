@@ -21,6 +21,7 @@ import com.kaan.watchlist.data.api.VideoDto
 import com.kaan.watchlist.data.api.WatchProviderCountryDto
 import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.data.api.alarmFetch
+import com.kaan.watchlist.domain.friends.BeforeChange
 import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.AlarmFetch
 import com.kaan.watchlist.domain.model.AlarmInfo
@@ -183,6 +184,13 @@ class MediaRepository(val context: Context) {
 
     private var authListener: FirebaseAuth.AuthStateListener? = null
     private var activeUid: String? = null
+        set(value) {
+            field = value
+            _activeAccount.value = value
+        }
+    private val _activeAccount = MutableStateFlow<String?>(null)
+    /** Listesi buluta bağlı olan hesap; misafirken ve hesap silinirken null. */
+    val activeAccount: StateFlow<String?> = _activeAccount.asStateFlow()
 
     private val nodeListeners = mutableMapOf<SyncNode, ValueEventListener>()
     private var connectedListener: ValueEventListener? = null
@@ -494,7 +502,10 @@ class MediaRepository(val context: Context) {
 
     private fun attachFirebaseListeners(uid: String) {
         resetLoadedState()
-        if (DeletionGuard.isBlocked(prefs, uid)) return
+        if (DeletionGuard.isBlocked(prefs, uid)) {
+            _activeAccount.value = null
+            return
+        }
         Log.d("FirebaseSync", "ATTACH LISTENERS for uid=$uid")
 
         for (node in SyncNode.entries) {
@@ -1000,7 +1011,40 @@ class MediaRepository(val context: Context) {
         )
     }
 
-    fun toggleFavorite(item: MediaItem) {
+    // --- Elle yapılan işler ---
+
+    /** Kullanıcının kendi yaptığı işleri dinler; aktarım, yedek, birleştirme ve otomatik yenileme buraya düşmez. */
+    interface ManualListener {
+        /** Kayıt listede ve favorilerde değilse öğe null. */
+        fun onManual(before: BeforeChange, after: BeforeChange)
+        /** Listeden çıkarma geri alındı. */
+        fun onRestored(item: MediaItem)
+    }
+
+    var manualListener: ManualListener? = null
+    private var manualDepth = 0
+
+    private fun stateOf(item: MediaItem) = _favorites.value.findMedia(item.id, item.type).let { favorite ->
+        BeforeChange(_myList.value.findMedia(item.id, item.type) ?: favorite, favorite != null)
+    }
+
+    /** İç içe çağrılarda yalnızca en dıştaki iş bildirilir. */
+    private inline fun manual(item: MediaItem, action: () -> Unit) {
+        val before = if (manualDepth == 0) stateOf(item) else null
+        manualDepth++
+        try {
+            action()
+        } finally {
+            manualDepth--
+        }
+        if (before != null) manualListener?.onManual(before, stateOf(item))
+    }
+
+    /** Hesabın buluta henüz gitmemiş liste değişikliği var mı. */
+    fun hasPendingLists(uid: String): Boolean =
+        PendingStore.queue(prefs, uid).let { it.of(SyncNode.MY_LIST).isNotEmpty() || it.of(SyncNode.FAVORITES).isNotEmpty() }
+
+    fun toggleFavorite(item: MediaItem) = manual(item) {
         val currentFavs = _favorites.value.toMutableList()
         val exists = currentFavs.findMedia(item.id, item.type)
         if (exists != null) {
@@ -1068,7 +1112,7 @@ class MediaRepository(val context: Context) {
         enqueueTraktSyncBatch(listOf(item))
     }
 
-    fun toggleList(item: MediaItem) {
+    fun toggleList(item: MediaItem) = manual(item) {
         val exists = _myList.value.findMedia(item.id, item.type)
         val currentList = MediaListRules.toggleInList(_myList.value, item, System.currentTimeMillis())
         if (exists != null) {
@@ -1106,24 +1150,25 @@ class MediaRepository(val context: Context) {
         record.alarm?.let { alarm -> if (alarm.key !in _alarms.value) _alarms.value = _alarms.value + (alarm.key to alarm) }
         saveLocalData()
         updateFirebase()
+        manualListener?.onRestored(record.item)
     }
 
     /** "İzledim" işaretini geri alır; [before] işaretlemeden önceki kayıttır. */
-    fun undoEpisodeWatched(before: MediaItem, season: Int, episode: Int) {
-        if (!_myList.value.hasMedia(before.id, before.type)) return
+    fun undoEpisodeWatched(before: MediaItem, season: Int, episode: Int) = manual(before) {
+        if (!_myList.value.hasMedia(before.id, before.type)) return@manual
         setEpisodeWatched(before, season, episode, watched = false)
-        val current = _myList.value.findMedia(before.id, before.type) ?: return
+        val current = _myList.value.findMedia(before.id, before.type) ?: return@manual
         val updated = UndoRules.undoEpisode(current, before, season, episode)
         updateListIfNecessary(before.id, before.type, updatedItem = updated)
         updateFavIfNecessary(before.id, before.type, updatedItem = updated)
         updateFirebase()
     }
 
-    fun addToList(item: MediaItem, watched: Boolean) {
+    fun addToList(item: MediaItem, watched: Boolean) = manual(item) {
         val currentList = _myList.value.toMutableList()
         val exists = currentList.findMedia(item.id, item.type)
         if (exists != null) {
-            return // Zaten listedeyse hiçbir şey yapma
+            return@manual // Zaten listedeyse hiçbir şey yapma
         }
 
         val now = System.currentTimeMillis()
@@ -1173,7 +1218,7 @@ class MediaRepository(val context: Context) {
         }
     }
 
-    fun toggleWatchedStatus(item: MediaItem) {
+    fun toggleWatchedStatus(item: MediaItem) = manual(item) {
         val newWatchedStatus = !item.isWatched
         val now = System.currentTimeMillis()
         val newWatchedAt = if (newWatchedStatus) now else null
@@ -1202,7 +1247,7 @@ class MediaRepository(val context: Context) {
         }
     }
 
-    fun setUserRating(item: MediaItem, rating: Int?) {
+    fun setUserRating(item: MediaItem, rating: Int?) = manual(item) {
         val now = System.currentTimeMillis()
         val inList = _myList.value.hasMedia(item.id, item.type)
         val inFav = _favorites.value.hasMedia(item.id, item.type)
@@ -1241,7 +1286,7 @@ class MediaRepository(val context: Context) {
         }
     }
 
-    fun setEpisodeWatched(item: MediaItem, season: Int, episode: Int, watched: Boolean) {
+    fun setEpisodeWatched(item: MediaItem, season: Int, episode: Int, watched: Boolean) = manual(item) {
         val inList = _myList.value.hasMedia(item.id, item.type)
         if (!inList) {
             addToList(item, watched = false)
@@ -1287,7 +1332,7 @@ class MediaRepository(val context: Context) {
         }
     }
 
-    fun setSeasonWatched(item: MediaItem, season: Int, episodeCount: Int, watched: Boolean) {
+    fun setSeasonWatched(item: MediaItem, season: Int, episodeCount: Int, watched: Boolean) = manual(item) {
         val inList = _myList.value.hasMedia(item.id, item.type)
         if (!inList) {
             addToList(item, watched = false)

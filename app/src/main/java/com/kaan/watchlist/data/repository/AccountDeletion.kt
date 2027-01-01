@@ -155,7 +155,8 @@ object AccountKeys {
             SyncNode.entries.map { cloudSeen(uid, it) } +
             setOf(
                 LocalOwnerRules.cloudSyncedKey(uid), pendingSync(uid), "${pendingSync(uid)}_unreadable",
-                guestDeclined(uid), yearCard(uid), alarmMemory(uid), alarmIntro(uid), DeletionGuard.key(uid)
+                guestDeclined(uid), yearCard(uid), alarmMemory(uid), alarmIntro(uid), DeletionGuard.key(uid),
+                friendSettings(uid), friendChanges(uid)
             )
 
     fun cloudSeen(uid: String, node: SyncNode) = "cloud_seen_${node.path}_$uid"
@@ -163,5 +164,9 @@ object AccountKeys {
     fun alarmMemory(owner: String) = "alarm_memory_$owner"
     fun alarmIntro(owner: String) = "alarm_intro_$owner"
     fun yearCard(owner: String) = "year_card_closed_$owner"
+    /** Arkadaşlar ayarının son bilinen hali; internetsiz açılışta hareketlerin yazılıp yazılmayacağını söyler. */
+    fun friendSettings(uid: String) = "friends_settings_$uid"
+    /** Arkadaşlara gidecek, henüz gönderilmemiş hareketler. */
+    fun friendChanges(uid: String) = "friends_changes_$uid"
     fun guestDeclined(uid: String) = "guest_merge_declined_$uid"
 }

@@ -158,7 +158,7 @@ class SocialCodecTest {
 class ActivityRulesTest {
     private val day = ActivityRules.day(NOW)
     private fun change(before: MediaItem?, after: MediaItem?, wasFav: Boolean = false, isFav: Boolean = false, at: Long = NOW, counts: Map<String, Int> = emptyMap()) =
-        ActivityRules.between(before, after, wasFav, isFav, counts, at)
+        ActivityRules.between(before, after, wasFav, isFav, at)?.let { it.copy(finishedSeason = ActivityRules.finishedSeason(it, after, counts)) }
 
     private fun apply(current: Map<String, SocialActivity>, vararg changes: ManualChange?, settings: FriendSettings = ALL, hidden: Set<String> = emptySet(), now: Long = NOW) =
         ActivityRules.apply(current, changes.toList().filterNotNull(), settings, hidden, now)
