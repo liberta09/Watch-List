@@ -1,10 +1,10 @@
 {
   "enabled": true,
-  "id": "announcement_013",
-  "title": "Alarm geldi",
-  "message": "Dizinin veya çıkmamış filmin sayfasında zile bas, yeni bölüm ya da vizyon günü haber verelim. İzlediğin diziler için alarmları kurduk. Bildirim saatini Ayarlar, Bildirimler'den seçebilirsin.",
+  "id": "announcement_014",
+  "title": "Arkadaşlar geldi",
+  "message": "Aynı dizide kim kaçıncı bölümde, tek bakışta gör. Keşfet'in sağ üstündeki kişi simgesine bas, kullanıcı adını seç ve arkadaşlarını çağır. Açmadan hiçbir bilgin paylaşılmaz, notların hiç görünmez.",
   "buttonText": "Harika!",
-  "titleEn": "Alarms are here",
-  "messageEn": "Tap the bell on a show or an upcoming movie and we'll tell you about new episodes or the release day. We've set alarms for the shows you watch. Pick your notification time in Settings, Notifications.",
+  "titleEn": "Friends are here",
+  "messageEn": "See who is on which episode at a glance. Tap the people icon at the top right of Discover, pick a username and invite your friends. Nothing is shared until you turn it on, and your notes are never visible.",
   "buttonTextEn": "Great!"
 }
