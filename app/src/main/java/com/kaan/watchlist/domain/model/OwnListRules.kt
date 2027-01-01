@@ -45,9 +45,9 @@ object OwnListRules {
 
     fun canCreate(records: Map<String, OwnListRecord>): Boolean = records.values.count { it.name != null } < MAX_LISTS
 
-    fun create(records: Map<String, OwnListRecord>, id: String, name: String, now: Long): Map<String, OwnListRecord> {
+    fun create(records: Map<String, OwnListRecord>, id: String, name: String, now: Long, createdAt: Long = 0): Map<String, OwnListRecord> {
         val clean = cleanName(name)
-        return if (clean == null || id in records || !canCreate(records)) records else records + (id to OwnListRecord(clean, now, now, pending = true))
+        return if (clean == null || id in records || !canCreate(records)) records else records + (id to OwnListRecord(clean, createdAt.takeIf { it > 0 } ?: now, now, pending = true))
     }
 
     fun rename(records: Map<String, OwnListRecord>, id: String, name: String, now: Long): Map<String, OwnListRecord> {

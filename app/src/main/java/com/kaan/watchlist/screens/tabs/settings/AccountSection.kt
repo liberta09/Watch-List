@@ -228,7 +228,10 @@ private fun RestoreDialog(viewModel: MediaViewModel, preview: RestorePreview) {
             pluralStringResource(R.plurals.backup_titles, summary.titles, summary.titles),
             pluralStringResource(R.plurals.backup_favorites, summary.favorites, summary.favorites),
             pluralStringResource(R.plurals.backup_notes, summary.notes, summary.notes),
-            if (summary.alarms > 0) pluralStringResource(R.plurals.alarm_count, summary.alarms, summary.alarms) else null
+            if (summary.alarms > 0) pluralStringResource(R.plurals.alarm_count, summary.alarms, summary.alarms) else null,
+            if (summary.goals > 0) pluralStringResource(R.plurals.backup_goals, summary.goals, summary.goals) else null,
+            if (summary.people > 0) pluralStringResource(R.plurals.backup_people, summary.people, summary.people) else null,
+            if (summary.lists > 0) pluralStringResource(R.plurals.backup_lists, summary.lists, summary.lists) else null
         ).joinToString(", ")
         Text(contents, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
         Spacer(Modifier.height(8.dp))

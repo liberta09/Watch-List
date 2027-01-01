@@ -722,9 +722,11 @@ class MediaRepository(val context: Context) {
 
     fun currentData(): OwnerData = OwnerData(_myList.value, _favorites.value, _notes.value, _alarms.value)
 
+    fun backupData(): OwnerData = currentData().copy(goals = goals.value, people = people.value, lists = ownLists.value)
+
     /** Yedeği şimdiki listeye ekler; hiçbir kayıt silinmez. Eklenen yapım sayısını döndürür. */
     fun restoreBackup(backup: OwnerData): Int {
-        val before = currentData()
+        val before = backupData()
         val merged = BackupRules.merge(before, backup)
         _myList.value = merged.myList
         _favorites.value = merged.favorites
@@ -732,6 +734,13 @@ class MediaRepository(val context: Context) {
         _alarms.value = merged.alarms
         saveLocalData()
         updateFirebase()
+        merged.goals.filterKeys { it !in before.goals }.forEach { (year, count) -> goalStore.set(year, count) }
+        BackupExtras.newPeople(before.people, backup.people).forEach { peopleStore.add(it.id, it.name, it.photo) }
+        for (saved in backup.lists) {
+            // Liste hâlâ duruyorsa eksikleri ona eklenir; silinmişse aynı adla yeniden kurulur.
+            val id = BackupExtras.matching(ownLists.value, saved)?.id ?: listStore.create(saved.name, saved.createdAt) ?: continue
+            listStore.addItems(id, saved.items)
+        }
         return merged.myList.size - before.myList.size
     }
 

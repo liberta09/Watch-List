@@ -2,6 +2,8 @@ package com.kaan.watchlist.data.repository
 
 import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
+import com.kaan.watchlist.domain.model.OwnList
+import com.kaan.watchlist.domain.model.PersonAlarm
 import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.mediaKey
@@ -74,9 +76,14 @@ data class OwnerData(
     val favorites: List<MediaItem> = emptyList(),
     val notes: Map<Int, String> = emptyMap(),
     /** Anahtar: "TV_1396". */
-    val alarms: Map<String, MediaAlarm> = emptyMap()
+    val alarms: Map<String, MediaAlarm> = emptyMap(),
+    /** Yıl -> film hedefi. Bu ve sonrakiler yalnızca yedekte doludur; misafir listesiyle taşınmaz. */
+    val goals: Map<Int, Int> = emptyMap(),
+    val people: List<PersonAlarm> = emptyList(),
+    val lists: List<OwnList> = emptyList()
 ) {
-    val isEmpty: Boolean get() = myList.isEmpty() && favorites.isEmpty() && notes.isEmpty() && alarms.isEmpty()
+    val isEmpty: Boolean
+        get() = myList.isEmpty() && favorites.isEmpty() && notes.isEmpty() && alarms.isEmpty() && goals.isEmpty() && people.isEmpty() && lists.isEmpty()
 }
 
 object GuestMergeRules {

@@ -22,11 +22,11 @@ class OwnListStore(prefs: SharedPreferences) :
     /** Son değişen önde. */
     val lists: StateFlow<List<OwnList>> = _lists.asStateFlow()
 
-    /** Yeni listenin numarası; ad geçersizse veya sınır dolduysa null. */
-    fun create(name: String): String? {
+    /** Yeni listenin numarası; ad geçersizse veya sınır dolduysa null. [createdAt]: yedekten gelen listenin kurulma anı. */
+    fun create(name: String, createdAt: Long = 0): String? {
         // Firebase yalnızca sayıdan oluşan anahtarları diziye çevirir; harfle başlar.
         val id = "l" + UUID.randomUUID().toString().replace("-", "").take(19)
-        change { OwnListRules.create(it, id, name, System.currentTimeMillis()) }
+        change { OwnListRules.create(it, id, name, System.currentTimeMillis(), createdAt) }
         return id.takeIf { _lists.value.any { list -> list.id == it } }
     }
 

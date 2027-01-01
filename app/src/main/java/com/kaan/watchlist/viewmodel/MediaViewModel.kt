@@ -302,10 +302,10 @@ class MediaViewModel(
     /** Okunmuş ve onay bekleyen yedek. */
     val restore: StateFlow<RestorePreview?> = _restore.asStateFlow()
 
-    val hasBackupContent: Boolean get() = !repository.currentData().isEmpty
+    val hasBackupContent: Boolean get() = !repository.backupData().isEmpty
 
     fun writeBackup(uri: android.net.Uri, onResult: (Boolean) -> Unit) {
-        val data = repository.currentData()
+        val data = repository.backupData()
         viewModelScope.launch {
             onResult(withContext(Dispatchers.IO) { BackupFiles.write(repository.context, uri, BackupRules.write(data, java.util.Date())) })
         }
@@ -319,7 +319,7 @@ class MediaViewModel(
             when (result) {
                 is BackupReadResult.Failed -> onError(result.error)
                 is BackupReadResult.Ok -> {
-                    val current = repository.currentData()
+                    val current = repository.backupData()
                     val summary = withContext(Dispatchers.Default) { BackupRules.summary(current, result.data) }
                     _restore.value = RestorePreview(result.data, summary, result.skipped)
                 }

@@ -590,12 +590,12 @@
         <item>Watch List keeps a list of the movies and shows you have watched and want to watch. This text explains which data the app keeps and where.</item>
         <item>The app has no ads and no third-party analytics tools. Your data is not sold.</item>
         <item>Developer: Liberta Softworks. Contact: liberta.softworks@gmail.com</item>
-        <item>Last updated: January 1, 2027</item>
+        <item>Last updated: January 2, 2027</item>
         <item># Your account</item>
         <item>The email address and username you give when signing up are kept in Google\'s Firebase Authentication service. Your password is sent to Firebase to be verified; the app does not store it on the device.</item>
         <item>Firebase sends the verification and password reset emails. To prevent abuse, Google processes your IP address and browser or device information when you sign in or sign up.</item>
         <item># Your list</item>
-        <item>When you are signed in, your list, favorites, ratings, notes, alarms, watched episodes, and the times you added and watched things are kept in Google\'s Firebase Realtime Database, linked to your account. TMDB details such as titles, poster paths, genres and cast are part of these records. Your active share codes are kept there too.</item>
+        <item>When you are signed in, your list, favorites, ratings, notes, alarms, yearly goal, the lists you make, the actors you set alarms for, watched episodes, and the times you added and watched things are kept in Google\'s Firebase Realtime Database, linked to your account. TMDB details such as titles, poster paths, genres and cast are part of these records. Your active share codes are kept there too.</item>
         <item>Database rules allow only your account to read these records; your friends cannot read them either. The developer, who manages the database, also has technical access. The database servers are in the United States.</item>
         <item># Lists you share</item>
         <item>Sharing a list creates an 8-character code. Anyone who knows the code can see the list name, the titles you selected, your ratings, whether you watched them, and your username, even without signing in. The record also contains your account\'s technical ID and the time it was created. Your notes and email address are not shared.</item>
@@ -616,25 +616,25 @@
         <item>If a guest list was kept on the device, it stays only on this device and is not moved to your account unless you add it.</item>
         <item># Services the app connects to</item>
         <item>The app sends requests to the services below. Each request reveals your IP address to that service, and that service\'s own privacy rules apply.</item>
-        <item>- TMDB: movie and show information, posters and search. The words you search for, the IDs of the titles you view and the app language are sent. \"Where to watch\" information also comes from TMDB, with JustWatch as its source.</item>
+        <item>- TMDB: movie and show information, posters and search. The words you search for, the IDs of the titles and actors you view and the app language are sent. \"Where to watch\" information also comes from TMDB, with JustWatch as its source.</item>
         <item>- YouTube: when you open a trailer. YouTube may use its own cookies.</item>
         <item>- Trakt: only if you connect your account. Your Trakt watch history, watchlist and ratings are read; if you turn on automatic sending, what you watch, rate and add to your list is written to Trakt.</item>
         <item>- GitHub: for new versions, announcements and the update file.</item>
         <item>- Telegram: only when you open the Telegram channel.</item>
         <item>- Google Firebase: for your account, sync, sharing, friends and the device record.</item>
         <item># What stays on this device</item>
-        <item>A copy of your list, your alarms, pending changes, your settings, recent searches, a record of notifications already shown and, if you connected it, your Trakt access key are kept in the app\'s own storage. Your friends\' data is not saved on the device. Signing out deletes your recent searches and the device copy of your Friends settings; the copy of your list stays on the device so it can be used when you sign in with the same account again. Uninstalling the app or clearing its data deletes all of it.</item>
-        <item>Backup files and images you share go wherever you choose. A backup contains your list, ratings, episodes, notes and alarms; it does not contain your email address, account details or friends data.</item>
+        <item>A copy of your list, your alarms, your goal, the lists you make, the actors you set alarms for and their known titles, pending changes, your settings, recent searches, a record of notifications already shown and, if you connected it, your Trakt access key are kept in the app\'s own storage. Your friends\' data is not saved on the device. Signing out deletes your recent searches and the device copy of your Friends settings; the copy of your list stays on the device so it can be used when you sign in with the same account again. Uninstalling the app or clearing its data deletes all of it.</item>
+        <item>Backup files and images you share go wherever you choose. A backup contains your list, ratings, episodes, notes, alarms, yearly goals, the lists you made and the actors you set alarms for; it does not contain your email address, account details or friends data.</item>
         <item># The Play app</item>
         <item>If the developer\'s Play app is installed on the same device, the two apps read data from each other. Watch List reads what you watched, left unfinished and marked as favorite in Play, and adds what you watched and your favorites to your list. Play can read the title, ID, poster and date added of unwatched items in Watch List. This exchange happens on the device.</item>
         <item># Notifications</item>
-        <item>Notifications about new episodes and movies are prepared on your device: once a day the app checks only the titles you set alarms for with TMDB. Which titles you set alarms for, and for what, is kept in your account so your alarms also reach your other devices. The record of which notifications were shown stays only on the device. You can turn notifications off in Settings and remove alarms one by one.</item>
+        <item>Notifications about new episodes and movies are prepared on your device: once a day the app checks only the titles and actors you set alarms for with TMDB. Which titles you set alarms for and for what, and which actors you set alarms for, is kept in your account so your alarms also reach your other devices. The record of which notifications were shown stays only on the device. You can turn notifications off in Settings and remove alarms one by one.</item>
         <item># Android backup</item>
         <item>If Google backup is on, Android may back up the app\'s data on the device, including the copy of your list and your settings, to your own Google account. Google stores that backup; you can turn it off or delete it in your device settings.</item>
         <item># How long data is kept</item>
         <item>Your account, list and shared lists are kept until you delete them. Activity shown to friends is deleted after 30 days; if you do not open the app in that time, it is deleted the next time you open it. The device record, the open and close history and anonymous sessions are not deleted automatically; they remain until the developer clears them. Google states that it keeps IP addresses in Firebase sign-in logs for a few weeks and removes what remains of deleted accounts from its backups within 180 days.</item>
         <item># When you delete your account</item>
-        <item>You can delete your account under Settings, Account, Delete my account by entering your password. Your account, list, favorites, ratings, notes, alarms, watched episodes, share codes, username, the copy your friends see, friendships, requests and likes are deleted from the server; this account\'s list and alarm copy, pending changes, recent searches and Trakt connection are deleted from this device.</item>
+        <item>You can delete your account under Settings, Account, Delete my account by entering your password. Your account, list, favorites, ratings, notes, alarms, yearly goal, the lists you made, the actors you set alarms for, watched episodes, share codes, username, the copy your friends see, friendships, requests and likes are deleted from the server; this account\'s list, goal and alarm copy, pending changes, recent searches and Trakt connection are deleted from this device.</item>
         <item>These may remain:</item>
         <item>- The device record and the open and close history, because they are not linked to your account.</item>
         <item>- Reports made about you, a ban placed on your account if there is one, and your username in the block lists of people who blocked you.</item>
@@ -652,7 +652,7 @@
         <item quantity="other">Wait %1$d seconds before sending again.</item>
     </plurals>
     <string name="backup_create">Back up</string>
-    <string name="backup_create_desc">Your list, ratings, episodes, notes and alarms are saved to a file</string>
+    <string name="backup_create_desc">Your list, ratings, episodes, notes, alarms, goals and your own lists are saved to a file</string>
     <string name="backup_restore">Restore from backup</string>
     <string name="backup_restore_desc">Records in the backup are added to your list, nothing is deleted</string>
     <string name="backup_saved">Backup saved.</string>
@@ -737,6 +737,18 @@
     <plurals name="backup_missing">
         <item quantity="one">%1$d is not in your list.</item>
         <item quantity="other">%1$d are not in your list.</item>
+    </plurals>
+    <plurals name="backup_goals">
+        <item quantity="one">%1$d yearly goal</item>
+        <item quantity="other">%1$d yearly goals</item>
+    </plurals>
+    <plurals name="backup_people">
+        <item quantity="one">%1$d actor alarm</item>
+        <item quantity="other">%1$d actor alarms</item>
+    </plurals>
+    <plurals name="backup_lists">
+        <item quantity="one">%1$d personal list</item>
+        <item quantity="other">%1$d personal lists</item>
     </plurals>
     <string name="backup_keep">Your current records, ratings and notes are kept; what is missing is added.</string>
     <string name="backup_all_known">Everything in this backup is already in your list.</string>
@@ -1113,6 +1125,7 @@
     <string name="pick_on_disney">on Disney+</string>
     <string name="pick_on_hbo">on HBO Max</string>
     <string name="pick_loading">Picking something for you</string>
+    <string name="pick_slow">Your connection is slow, still looking</string>
     <string name="pick_tonight">Watch this tonight</string>
     <string name="pick_another">Another</string>
     <string name="pick_details">See details</string>

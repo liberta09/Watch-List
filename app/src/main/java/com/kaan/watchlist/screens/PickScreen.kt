@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -96,6 +97,10 @@ import com.kaan.watchlist.util.PlayLink
 import com.kaan.watchlist.util.UiText
 import com.kaan.watchlist.viewmodel.MediaViewModel
 import com.kaan.watchlist.viewmodel.PickState
+import kotlinx.coroutines.delay
+
+/** Bu süreden sonra bağlantının yavaş olduğu söylenir. */
+private const val SLOW_MS = 12_000L
 
 /** "Ne izlesem?" soruları. Seçimler cihazda hatırlanır. */
 @Composable
@@ -226,12 +231,17 @@ fun PickResultScreen(navController: NavController, viewModel: MediaViewModel) {
             )
             is PickState.None -> Message(current, backFocus, back, onRetry = { viewModel.pick.next() }, onRestart = { viewModel.pick.restart(playInstalled) })
             else -> Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                var slow by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    delay(SLOW_MS)
+                    slow = true
+                }
                 RequestTvFocus(backFocus)
                 PageHeader(stringResource(R.string.pick_title), back, focusRequester = backFocus)
                 Column(Modifier.weight(1f).fillMaxWidth().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                     CircularProgressIndicator(Modifier.size(36.dp), color = WarmAccent, trackColor = SurfaceColor)
                     Spacer(Modifier.height(16.dp))
-                    Text(stringResource(R.string.pick_loading), color = TextSoft, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(if (slow) R.string.pick_slow else R.string.pick_loading), color = TextSoft, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

@@ -23,12 +23,12 @@ sealed class BackupReadResult {
     data class Failed(val error: BackupError) : BackupReadResult()
 }
 
-data class BackupSummary(val titles: Int, val favorites: Int, val notes: Int, val missing: Int, val changesNothing: Boolean, val alarms: Int = 0)
+data class BackupSummary(val titles: Int, val favorites: Int, val notes: Int, val missing: Int, val changesNothing: Boolean, val alarms: Int = 0, val goals: Int = 0, val people: Int = 0, val lists: Int = 0)
 
 /**
  * Yedek dosyasının biçimi ve listeye eklenme kuralları. Android'siz, birim testli.
  *
- * Dosyada yalnızca yapım kayıtları, notlar ve alarmlar bulunur; hesap, paylaşım ve cihaz bilgisi [write]'a hiç verilmez.
+ * Dosyada yalnızca yapım kayıtları, notlar, alarmlar, hedefler ve kendi listeleri bulunur; hesap, paylaşım ve cihaz bilgisi [write]'a hiç verilmez.
  */
 object BackupRules {
     const val MAX_BYTES = 20 * 1024 * 1024
@@ -48,8 +48,9 @@ object BackupRules {
             add("myList", list(data.myList))
             add("favorites", list(data.favorites))
             add("notes", JsonObject().apply { data.notes.forEach { (id, text) -> addProperty(id.toString(), text) } })
-            // İsteğe bağlı bölüm: 1.2.2 tanımadığı bölümü atlar, bu yüzden biçim sürümü artmaz.
+            // İsteğe bağlı bölümler: eski sürümler tanımadığı bölümü atlar, bu yüzden biçim sürümü artmaz.
             if (data.alarms.isNotEmpty()) add("alarms", AlarmRecords.toJson(data.alarms))
+            BackupExtras.write(this, data)
         }
         return gson.toJson(json)
     }
@@ -82,10 +83,13 @@ object BackupRules {
         }.toMap()
         val rawAlarms = root.get("alarms") as? JsonObject
         val alarms = AlarmRecords.fromJson(rawAlarms)
-        val total = rawList.size() + rawFavorites.size() + rawNotes.size() + (rawAlarms?.size() ?: 0)
-        val read = list.size + favorites.size + notes.size + alarms.size
+        val goals = BackupExtras.goals(root)
+        val people = BackupExtras.people(root)
+        val lists = BackupExtras.lists(root)
+        val total = rawList.size() + rawFavorites.size() + rawNotes.size() + (rawAlarms?.size() ?: 0) + BackupExtras.size(root)
+        val read = list.size + favorites.size + notes.size + alarms.size + goals.size + people.size + lists.size
         if (total > 0 && read == 0) return BackupReadResult.Failed(BackupError.CORRUPT)
-        return BackupReadResult.Ok(OwnerData(list.distinctBy { it.mediaKey }, favorites.distinctBy { it.mediaKey }, notes, alarms), total - read)
+        return BackupReadResult.Ok(OwnerData(list.distinctBy { it.mediaKey }, favorites.distinctBy { it.mediaKey }, notes, alarms, goals, people, lists), total - read)
     }
 
     /** Eksik veya yanlış türde alanı olan kayıt listeyi bozmasın diye ya düzeltilir ya atlanır (null). */
@@ -121,7 +125,10 @@ object BackupRules {
             notes = backup.notes.size,
             missing = backup.myList.count { it.mediaKey !in known },
             changesNothing = merge(current, backup) == current,
-            alarms = backup.alarms.size
+            alarms = backup.alarms.size,
+            goals = backup.goals.size,
+            people = backup.people.size,
+            lists = backup.lists.size
         )
     }
 
@@ -158,7 +165,10 @@ object BackupRules {
             myList = mergeList(current.myList, current.favorites, backup.myList),
             favorites = mergeList(current.favorites, current.myList, backup.favorites),
             notes = current.notes + backup.notes.filterKeys { it !in current.notes },
-            alarms = current.alarms + backup.alarms.filterKeys { it !in current.alarms }
+            alarms = current.alarms + backup.alarms.filterKeys { it !in current.alarms },
+            goals = current.goals + backup.goals.filterKeys { it !in current.goals },
+            people = (current.people + BackupExtras.newPeople(current.people, backup.people)),
+            lists = BackupExtras.mergeLists(current.lists, backup.lists)
         )
     }
 
