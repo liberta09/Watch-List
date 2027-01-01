@@ -144,7 +144,12 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
                 exitTransition = { fadeOut(tween(180)) }
             ) {
                 composable(BottomNavScreen.Discover.route) {
-                    DiscoverTab(viewModel, bottomSpace, onMediaClick = openMedia, onOpenYear = { rootNavController.navigate(Screen.YearSummary.createRoute(it)) }, onOpenFriends = openFriends)
+                    DiscoverTab(
+                        viewModel, bottomSpace, onMediaClick = openMedia, onOpenYear = { rootNavController.navigate(Screen.YearSummary.createRoute(it)) }, onOpenFriends = openFriends,
+                        onOpenPick = { rootNavController.navigate(Screen.Pick.route) { launchSingleTop = true } },
+                        onOpenCalendar = { rootNavController.navigate(Screen.Calendar.route) { launchSingleTop = true } },
+                        onOpenGoal = { rootNavController.navigate(Screen.Goal.route) { launchSingleTop = true } }
+                    )
                 }
                 composable(BottomNavScreen.Search.route) {
                     SearchTab(viewModel, bottomSpace, onMediaClick = openMedia)

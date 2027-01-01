@@ -1152,4 +1152,18 @@
         <item quantity="one">Waiting in your watchlist for %1$d year</item>
         <item quantity="other">Waiting in your watchlist for %1$d years</item>
     </plurals>
+    <!-- Discover entry cards -->
+    <string name="discover_pick_text">I can pick for your time</string>
+    <string name="discover_calendar_text">New episodes and movies</string>
+    <string name="discover_goal_text">Your movie goal for %1$d</string>
+    <string name="discover_today">%1$s today</string>
+    <string name="discover_tomorrow">%1$s tomorrow</string>
+    <plurals name="discover_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <plurals name="discover_movies">
+        <item quantity="one">%1$d movie</item>
+        <item quantity="other">%1$d movies</item>
+    </plurals>
 </resources>

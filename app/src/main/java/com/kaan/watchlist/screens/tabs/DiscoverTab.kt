@@ -118,7 +118,10 @@ private fun heroHeight(window: WindowSize): Dp = when {
 private const val UPCOMING_COLLAPSED = 5
 
 @Composable
-fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (MediaItem) -> Unit, onOpenYear: (Int) -> Unit, onOpenFriends: () -> Unit) {
+fun DiscoverTab(
+    viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (MediaItem) -> Unit, onOpenYear: (Int) -> Unit, onOpenFriends: () -> Unit,
+    onOpenPick: () -> Unit, onOpenCalendar: () -> Unit, onOpenGoal: () -> Unit
+) {
     val context = LocalContext.current
     val window = rememberWindowSize()
     val side = window.side
@@ -217,6 +220,10 @@ fun DiscoverTab(viewModel: MediaViewModel, bottomSpace: Dp, onMediaClick: (Media
 
         if (friendsNews != null && !newsInHero) {
             item(key = "friends") { FriendsNewsCard(friendsNews, Modifier.padding(start = side, end = side, bottom = 30.dp).widthIn(max = 560.dp), onOpenFriends) }
+        }
+
+        item(key = "entries") {
+            DiscoverEntries(viewModel, window, Modifier.padding(start = side, end = side, bottom = 28.dp), onPick = onOpenPick, onCalendar = onOpenCalendar, onGoal = onOpenGoal)
         }
 
         if (yearCard != null) {
