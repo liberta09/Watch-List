@@ -102,12 +102,9 @@ fun SharedListScreen(navController: NavController, viewModel: MediaViewModel, co
                         if (newItems.isEmpty()) {
                             Toast.makeText(context, context.getString(R.string.toast_already_in_list), Toast.LENGTH_SHORT).show()
                         } else {
-                            newItems.forEach { shared ->
-                                viewModel.addToList(
-                                    shared.toMedia().copy(isWatched = shared.isWatched, userRating = shared.userRating, nextEpisodeAirDate = shared.releaseDate),
-                                    watched = shared.isWatched
-                                )
-                            }
+                            viewModel.importList(newItems.map { shared ->
+                                shared.toMedia().copy(isWatched = shared.isWatched, userRating = shared.userRating, nextEpisodeAirDate = shared.releaseDate) to shared.isWatched
+                            })
                             Toast.makeText(context, context.getString(R.string.toast_added), Toast.LENGTH_SHORT).show()
                         }
                     },

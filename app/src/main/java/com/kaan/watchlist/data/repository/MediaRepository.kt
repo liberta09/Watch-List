@@ -1218,6 +1218,16 @@ class MediaRepository(val context: Context) {
         }
     }
 
+    /** Toplu aktarım: içindeki eklemeler kullanıcının kendi işi sayılmaz, arkadaşlara hareket gitmez. */
+    fun importList(items: List<Pair<MediaItem, Boolean>>) {
+        manualDepth++
+        try {
+            items.forEach { (item, watched) -> addToList(item, watched) }
+        } finally {
+            manualDepth--
+        }
+    }
+
     fun toggleWatchedStatus(item: MediaItem) = manual(item) {
         val newWatchedStatus = !item.isWatched
         val now = System.currentTimeMillis()

@@ -789,6 +789,8 @@ class MediaViewModel(
         repository.addToList(item, watched)
     }
 
+    fun importList(items: List<Pair<MediaItem, Boolean>>) = repository.importList(items)
+
     /** Listeden çıkarırken "Geri al" sunulur; puan, not, bölüm ve izlenme bilgisi eksiksiz geri gelir. */
     fun toggleList(item: MediaItem) {
         val removed = repository.captureForUndo(item)
