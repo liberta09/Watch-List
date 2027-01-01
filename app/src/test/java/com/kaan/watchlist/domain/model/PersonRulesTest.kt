@@ -1,6 +1,7 @@
 package com.kaan.watchlist.domain.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,5 +67,51 @@ class PersonRulesTest {
         assertEquals("1938–2019", PersonRules.years("1938-05-01", "2019-03-01"))
         assertEquals("2019", PersonRules.years(null, "2019-03-01"))
         assertNull(PersonRules.years("1938-05-01", null))
+    }
+
+    @Test
+    fun `alarm yeni kurulunca hicbir yapim haber olmaz`() {
+        val decision = PersonAlarmRules.decide(listOf(credit(1, date = null), credit(2, date = "2027-05-01")), 100, null, today)
+        assertTrue(decision.news.isEmpty())
+        assertEquals(KnownTitles(100, setOf("MOVIE_1", "MOVIE_2")), decision.known)
+    }
+
+    @Test
+    fun `kaldirilip yeniden kurulan alarmda eski gecmis kullanilmaz`() {
+        assertTrue(PersonAlarmRules.decide(listOf(credit(1, date = null)), 200, KnownTitles(100, emptySet()), today).news.isEmpty())
+    }
+
+    @Test
+    fun `tarihsiz, gelecek ve son 30 gundeki yeni yapim haber olur, eskisi sessizce yazilir`() {
+        val titles = listOf(
+            credit(1), credit(2, date = null), credit(3, date = "2027-09-01"), credit(4, date = "2026-12-03"), credit(5, date = "2026-12-02"), credit(6, MediaType.TV, date = "1999-01-01")
+        )
+        val decision = PersonAlarmRules.decide(titles, 100, KnownTitles(100, setOf("MOVIE_1", "MOVIE_77")), today)
+        assertEquals(listOf(2, 3, 4), decision.news.map { it.id })
+        assertEquals(setOf("MOVIE_1", "MOVIE_2", "MOVIE_3", "MOVIE_4", "MOVIE_5", "TV_6", "MOVIE_77"), decision.known.keys)
+        assertTrue(PersonAlarmRules.decide(titles, 100, decision.known, today).news.isEmpty())
+    }
+
+    @Test
+    fun `elenen yapimlar haber olmaz`() {
+        val titles = PersonRules.titles(listOf(credit(1, MediaType.TV, "Self", null), credit(2, MediaType.TV, date = null, genres = listOf(10767)), credit(3, adult = true, date = null)))
+        assertTrue(PersonAlarmRules.decide(titles, 1, KnownTitles(1, emptySet()), today).news.isEmpty())
+    }
+
+    @Test
+    fun `kaldirilan oyuncu alarmi baska cihazdaki eski kayitla geri gelmez`() {
+        val old = PeopleSync.set(emptyMap(), 7, "Derya", null, 10).mapValues { it.value.copy(pending = false) }
+        val removed = PeopleSync.remove(old, 7, 5)
+        assertTrue(removed.getValue(7).at > 10)
+        assertTrue(PeopleSync.shown(StampSync.receive(old, removed)).isEmpty())
+        assertTrue(PeopleSync.shown(StampSync.receive(removed, old)).isEmpty())
+        assertFalse(StampSync.wins(old.getValue(7), removed.getValue(7)))
+        assertEquals(listOf(7), PeopleSync.shown(PeopleSync.set(removed, 7, "Derya", null, 50)).map { it.id })
+    }
+
+    @Test
+    fun `iki cihazda ayri ayri kurulan alarmlarin ikisi de kalir`() {
+        val merged = StampSync.receive(PeopleSync.set(emptyMap(), 1, "A", null, 10), mapOf(2 to PersonRecord("B", null, 20)))
+        assertEquals(listOf(2, 1), PeopleSync.shown(merged).map { it.id })
     }
 }

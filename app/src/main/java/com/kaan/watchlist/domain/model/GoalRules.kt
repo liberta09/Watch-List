@@ -4,19 +4,18 @@ import java.util.Calendar
 import java.util.TimeZone
 
 /** Yıllık film hedefi. [count] null ise kaldırılmıştır. [at]: değiştirildiği an; iki cihazda son değişiklik geçerlidir. */
-data class GoalRecord(val count: Int?, val at: Long, val pending: Boolean = false)
+data class GoalRecord(val count: Int?, override val at: Long, override val pending: Boolean = false) : Stamped
 
 /** Cihazdaki hedef kaydının bulutla eşitlenmesi. */
 object GoalSync {
     fun set(records: Map<Int, GoalRecord>, year: Int, count: Int?, now: Long): Map<Int, GoalRecord> =
-        // Saati geri kalmış cihazda da yeni değişiklik, bilinen son değişiklikten sonra sayılır.
-        records + (year to GoalRecord(count, maxOf(now, (records[year]?.at ?: 0) + 1), pending = true))
+        records + (year to GoalRecord(count, StampSync.next(now, records[year]?.at), pending = true))
 
     /** Buluttan inen hali; henüz gönderilmemiş ve daha yeni olan değer korunur. */
     fun receive(records: Map<Int, GoalRecord>, cloud: Map<Int, GoalRecord>): Map<Int, GoalRecord> =
-        cloud + records.filter { (year, mine) -> mine.pending && wins(mine, cloud[year]) }
+        StampSync.receive(records, cloud)
 
-    fun wins(mine: GoalRecord, cloud: GoalRecord?): Boolean = cloud == null || mine.at > cloud.at
+    fun wins(mine: GoalRecord, cloud: GoalRecord?): Boolean = StampSync.wins(mine, cloud)
 
     /** [sent] gönderildi; bu arada yeniden değiştiyse yeni değer beklemeye devam eder. */
     fun sent(records: Map<Int, GoalRecord>, year: Int, sent: GoalRecord): Map<Int, GoalRecord> =

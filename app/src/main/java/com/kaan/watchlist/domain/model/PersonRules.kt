@@ -91,3 +91,35 @@ object PersonRules {
         return "$born–$died"
     }
 }
+
+/** Oyuncu alarmının bu cihazdaki geçmişi. [at]: ait olduğu alarmın kurulma anı. */
+data class KnownTitles(val at: Long, val keys: Set<String>)
+
+/** Oyuncunun yeni duyurulan yapımlarını bulur. */
+object PersonAlarmRules {
+    const val MAX = 30
+    const val FRESH_DAYS = 30L
+
+    /** [news]: haber verilecekler, yenisi önde. [known]: haberden sonra saklanacak bütün yapımlar. */
+    data class Decision(val news: List<PersonCredit>, val known: KnownTitles)
+
+    fun keyOf(title: PersonCredit): String = MediaAlarm.keyOf(title.type, title.id)
+
+    fun known(titles: List<PersonCredit>, at: Long): KnownTitles = KnownTitles(at, titles.mapTo(mutableSetOf(), ::keyOf))
+
+    /**
+     * [titles]: [PersonRules.titles] sonucu, [at]: alarmın kurulma anı. Bu alarm için geçmiş yoksa hiçbir şey haber olmaz; TMDB'ye
+     * sonradan eklenmiş eski yapım da sessizce bilinenlere yazılır.
+     */
+    fun decide(titles: List<PersonCredit>, at: Long, before: KnownTitles?, today: String): Decision {
+        val now = known(titles, at)
+        val old = before?.takeIf { it.at == at } ?: return Decision(emptyList(), now)
+        val news = titles.filter { keyOf(it) !in old.keys && isNews(it.date, today) }
+        return Decision(PersonRules.sorted(news, PersonSort.NEWEST), KnownTitles(at, old.keys + now.keys))
+    }
+
+    private fun isNews(date: String?, today: String): Boolean {
+        val days = Days.until(date, today) ?: return true
+        return days >= -FRESH_DAYS
+    }
+}

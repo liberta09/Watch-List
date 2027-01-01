@@ -22,6 +22,9 @@ import com.google.gson.Gson
 import com.kaan.watchlist.MainActivity
 import com.kaan.watchlist.R
 import com.kaan.watchlist.domain.model.MediaAlarm
+import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.PersonAlarm
+import com.kaan.watchlist.domain.model.PersonCredit
 import com.kaan.watchlist.ui.theme.WarmAccent
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -121,6 +124,28 @@ object AlarmNotifier {
         )
     }
 
+    /** Oyuncunun yeni duyurulan yapımları tek bildirimde; bir tane varsa onun ayrıntısı, birden çoksa oyuncunun sayfası açılır. */
+    @SuppressLint("MissingPermission")
+    suspend fun postPerson(app: Context, person: PersonAlarm, titles: List<PersonCredit>) {
+        val context = AlarmText.localized(app)
+        createChannel(context)
+        val single = titles.singleOrNull()
+        val body = if (single != null) context.getString(if (single.type == MediaType.MOVIE) R.string.person_news_movie else R.string.person_news_show, single.title)
+        else context.resources.getQuantityString(R.plurals.person_news, titles.size, titles.size, titles.joinToString(", ") { it.title })
+        val intent = Intent(app, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse("watchlist://person/${person.id}"))
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (single != null) intent.putExtra("open_media_id", single.id).putExtra("open_media_type", single.type.name) else intent.putExtra(EXTRA_PERSON, person.id)
+        NotificationManagerCompat.from(app).notify(
+            PERSON, person.id,
+            NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_wl_bell_fill).setColor(WarmAccent.toArgb())
+                .setContentTitle(person.name).setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setLargeIcon(poster(app, single?.posterPath ?: person.photo)).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(app, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                .build()
+        )
+    }
+
     /** Düğmeye basılınca bildirimi kapatır; sistem bunu yalnızca bildirimin kendisine basılınca yapar. */
     fun dismiss(context: Context, intent: Intent) {
         val tag = intent.getStringExtra(EXTRA_TAG) ?: return
@@ -139,6 +164,9 @@ object AlarmNotifier {
         }
     }
 
+    /** Birden çok yeni yapımda açılacak oyuncu sayfası. */
+    const val EXTRA_PERSON = "open_person_id"
+    private const val PERSON = "person"
     private const val EXTRA_TAG = "notification_tag"
     private const val EXTRA_ID = "notification_id"
 }

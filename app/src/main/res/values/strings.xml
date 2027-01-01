@@ -1171,4 +1171,15 @@
     <string name="person_not_found">Bu oyuncu bulunamadı.</string>
     <string name="person_offline">Oyuncunun yapımlarını görmek için internet gerekiyor.</string>
     <string name="person_failed">Oyuncunun bilgileri alınamadı.</string>
+    <string name="person_alarm_note">Yeni bir filmi ya da dizisi duyurulunca haber gelir.</string>
+    <plurals name="person_alarm_limit">
+        <item quantity="one">En çok %1$d oyuncuya alarm kurabilirsin. Ayarlar\'dan birini kaldırıp yeniden dene.</item>
+        <item quantity="other">En çok %1$d oyuncuya alarm kurabilirsin. Ayarlar\'dan birini kaldırıp yeniden dene.</item>
+    </plurals>
+    <string name="person_news_movie">Yeni film duyuruldu: %1$s</string>
+    <string name="person_news_show">Yeni dizi duyuruldu: %1$s</string>
+    <plurals name="person_news">
+        <item quantity="one">%1$d yeni yapım duyuruldu: %2$s</item>
+        <item quantity="other">%1$d yeni yapım duyuruldu: %2$s</item>
+    </plurals>
 </resources>

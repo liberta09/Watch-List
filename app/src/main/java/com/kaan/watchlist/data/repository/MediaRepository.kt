@@ -29,12 +29,15 @@ import com.kaan.watchlist.domain.model.AlarmFetch
 import com.kaan.watchlist.domain.model.AlarmInfo
 import com.kaan.watchlist.domain.model.AlarmRules
 import com.kaan.watchlist.domain.model.CastPerson
+import com.kaan.watchlist.domain.model.KnownTitles
 import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaKey
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.OpenShareResult
+import com.kaan.watchlist.domain.model.PersonAlarm
+import com.kaan.watchlist.domain.model.PersonAlarmRules
 import com.kaan.watchlist.domain.model.PersonInfo
 import com.kaan.watchlist.domain.model.PersonRules
 import com.kaan.watchlist.domain.model.PickChoices
@@ -56,6 +59,7 @@ import com.kaan.watchlist.domain.model.sanitized
 import com.kaan.watchlist.util.AlarmScheduler
 import com.kaan.watchlist.util.AlarmStore
 import com.kaan.watchlist.util.AlarmTime
+import com.kaan.watchlist.util.KnownTitlesStore
 import com.kaan.watchlist.util.PlayBridgeClient
 import com.kaan.watchlist.util.PlayFavoritesSync
 import com.kaan.watchlist.util.PlaySyncLoadingGate
@@ -180,6 +184,29 @@ class MediaRepository(val context: Context) {
     /** Ayrıntısı alınan yapımların oyuncuları; yalnızca bellekte durur. */
     val casts: StateFlow<Map<MediaKey, List<CastPerson>>> = _casts.asStateFlow()
 
+    private val peopleStore = PeopleStore(prefs)
+    /** Alarm kurulan oyuncular. */
+    val people: StateFlow<List<PersonAlarm>> = peopleStore.people
+
+    /** [titles]: sayfada görünen yapımlar; bilinen sayılır. Sınır dolduysa false. */
+    fun setPersonAlarm(person: PersonInfo): Boolean {
+        val owner = dataOwner ?: return false
+        val alarm = peopleStore.add(person.id, person.name, person.photo) ?: return false
+        KnownTitlesStore.update(prefs, owner) { it + (person.id to PersonAlarmRules.known(person.titles, alarm.at)) }
+        return true
+    }
+
+    /** Kaldırılan alarmı, bilinen yapımlarıyla birlikte geri kurar. */
+    fun restorePersonAlarm(alarm: PersonAlarm, known: KnownTitles?) {
+        val owner = dataOwner ?: return
+        val added = peopleStore.add(alarm.id, alarm.name, alarm.photo) ?: return
+        if (known != null) KnownTitlesStore.update(prefs, owner) { it + (alarm.id to known.copy(at = added.at)) }
+    }
+
+    fun knownTitles(personId: Int): KnownTitles? = dataOwner?.let { KnownTitlesStore.read(prefs, it)[personId] }
+
+    fun removePersonAlarm(personId: Int) = peopleStore.remove(personId)
+
     /** Kişi TMDB'de yoksa null; bağlantı ve sunucu hatası fırlatılır. */
     suspend fun fetchPerson(personId: Int): PersonInfo? = withContext(Dispatchers.Default) {
         try {
@@ -188,6 +215,9 @@ class MediaRepository(val context: Context) {
             if (e.code() == 404) null else throw e
         }
     }
+
+    /** Listeden ayrı eşitlenen bölümler; hesapla birlikte açılıp kapanırlar. */
+    private val syncedStores = listOf(goalStore, peopleStore)
 
     private val _guestMergePrompt = MutableStateFlow(false)
     val guestMergePrompt: StateFlow<Boolean> = _guestMergePrompt.asStateFlow()
@@ -332,7 +362,7 @@ class MediaRepository(val context: Context) {
             dataOwner = newOwner
             _closedYearCard.value = prefs.getInt(AccountKeys.yearCard(newOwner), 0)
             _alarmIntro.value = prefs.getBoolean(AccountKeys.alarmIntro(newOwner), false)
-            goalStore.open(newOwner)
+            syncedStores.forEach { it.open(newOwner) }
             loadLocalData()
         }
         TraktRepository(context, this).disconnectIfOtherAccount(uid)
@@ -522,7 +552,7 @@ class MediaRepository(val context: Context) {
         val oldUid = activeUid ?: return
         nodeListeners.forEach { (node, listener) -> db.getReference("users/$oldUid/${node.path}").removeEventListener(listener) }
         nodeListeners.clear()
-        goalStore.detach()
+        syncedStores.forEach { it.detach() }
         connectedListener?.let { db.getReference(".info/connected").removeEventListener(it) }
         connectedListener = null
         activeUid = null
@@ -568,14 +598,14 @@ class MediaRepository(val context: Context) {
             db.getReference("users/$uid/${node.path}").addValueEventListener(listener)
         }
 
-        goalStore.attach(uid)
+        syncedStores.forEach { it.attach(uid) }
 
         // Bağlantı gelince (internet dönünce, uygulama açılınca) bekleyen değişiklikler gönderilir.
         val connected = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 if (snapshot.getValue(Boolean::class.java) == true && activeUid == uid) {
                     flushPending(uid)
-                    goalStore.flush(uid)
+                    syncedStores.forEach { it.flush(uid) }
                 }
             }
 

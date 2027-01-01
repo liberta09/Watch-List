@@ -124,7 +124,10 @@ fun SettingsTab(
     onOpenStats: () -> Unit,
     onOpenInfo: (InfoPage) -> Unit,
     onOpenFriends: () -> Unit,
-    onOpenAlarm: (MediaAlarm) -> Unit
+    onOpenAlarm: (MediaAlarm) -> Unit,
+    onOpenPerson: (Int) -> Unit,
+    openedPerson: Int?,
+    personFocus: FocusRequester
 ) {
     val window = rememberWindowSize()
     val isTv = rememberIsTv()
@@ -142,7 +145,7 @@ fun SettingsTab(
             SettingsSection.FRIENDS -> FriendsSection(viewModel, onOpenFriends)
             SettingsSection.SHARING -> SharingSection(viewModel, shares, onNavigateToSharedList)
             SettingsSection.TRAKT -> TraktSection(viewModel, trakt)
-            SettingsSection.NOTIFICATIONS -> NotificationsSection(viewModel, onOpenAlarm)
+            SettingsSection.NOTIFICATIONS -> NotificationsSection(viewModel, onOpenAlarm, onOpenPerson, openedPerson, personFocus)
             SettingsSection.LANGUAGE -> LanguageSection(viewModel)
             SettingsSection.APP -> AppSection(viewModel, onOpenTelegramWeb, onOpenInfo)
         }
@@ -222,7 +225,8 @@ private fun sectionValue(section: SettingsSection, viewModel: MediaViewModel, sh
     }
     SettingsSection.NOTIFICATIONS -> {
         val enabled by viewModel.notificationsEnabled.collectAsState()
-        val count = rememberAlarmGroups(viewModel).count
+        val people by viewModel.people.collectAsState()
+        val count = rememberAlarmGroups(viewModel).count + people.size
         when {
             !enabled && !rememberIsTv() -> stringResource(R.string.settings_value_off)
             count > 0 -> pluralStringResource(R.plurals.alarm_count, count, count)

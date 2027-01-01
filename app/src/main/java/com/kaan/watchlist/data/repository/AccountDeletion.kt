@@ -177,7 +177,7 @@ object AccountKeys {
             setOf(
                 LocalOwnerRules.cloudSyncedKey(uid), pendingSync(uid), "${pendingSync(uid)}_unreadable",
                 guestDeclined(uid), yearCard(uid), alarmMemory(uid), alarmIntro(uid), DeletionGuard.key(uid),
-                friendSettings(uid), friendChanges(uid), friendLikesSeen(uid), goals(uid)
+                friendSettings(uid), friendChanges(uid), friendLikesSeen(uid), goals(uid), people(uid), knownTitles(uid)
             )
 
     fun cloudSeen(uid: String, node: SyncNode) = "cloud_seen_${node.path}_$uid"
@@ -193,5 +193,9 @@ object AccountKeys {
     fun friendLikesSeen(uid: String) = "friends_likes_seen_$uid"
     /** Yıllık film hedefleri ve buluta gönderilmeyi bekleyen değişiklikleri. */
     fun goals(owner: String) = "goals_$owner"
+    /** Alarm kurulan oyuncular ve buluta gönderilmeyi bekleyen değişiklikleri. */
+    fun people(owner: String) = "people_$owner"
+    /** Alarm kurulan oyuncuların bilinen yapımları; yalnızca bu cihazda. */
+    fun knownTitles(owner: String) = "people_known_$owner"
     fun guestDeclined(uid: String) = "guest_merge_declined_$uid"
 }

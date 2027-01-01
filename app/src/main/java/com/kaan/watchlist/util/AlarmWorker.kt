@@ -15,9 +15,11 @@ import com.google.gson.reflect.TypeToken
 import com.kaan.watchlist.BuildConfig
 import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.data.api.alarmFetch
+import com.kaan.watchlist.data.api.toInfo
 import com.kaan.watchlist.data.repository.AlarmRecords
 import com.kaan.watchlist.data.repository.DeletionGuard
 import com.kaan.watchlist.data.repository.LocalOwnerRules
+import com.kaan.watchlist.data.repository.PeopleStore
 import com.kaan.watchlist.domain.model.Airing
 import com.kaan.watchlist.domain.model.AlarmDecision
 import com.kaan.watchlist.domain.model.AlarmFetch
@@ -27,6 +29,7 @@ import com.kaan.watchlist.domain.model.Days
 import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.PersonAlarmRules
 import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.sanitized
 import com.kaan.watchlist.widget.WidgetUpdater
@@ -172,6 +175,46 @@ class AlarmCheck(private val context: Context) {
         if (target != 0L && prefs.getLong(LAST_CHECK, 0) == target) return@withLock
         check()
         if (target != 0L) prefs.edit().putLong(LAST_CHECK, target).apply()
+        // Oyuncular en son ve ayrı: buradaki hata yapım alarmlarını etkilemez.
+        try {
+            checkPeople()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("Alarm", "Oyuncu kontrolü tamamlanamadı", e)
+        }
+    }
+
+    /** Alarm kurulan oyuncuların yeni duyurulan yapımları. Bildirim gösterilemiyorsa bilinenler değişmez; haber izin gelince kaybolmasın. */
+    private suspend fun checkPeople() {
+        val owner = prefs.getString(LocalOwnerRules.KEY_LOCAL_OWNER, null) ?: return
+        if (!prefs.getBoolean("notifications_enabled", true) || DeletionGuard.isBlocked(prefs, owner)) return
+        val people = PeopleStore.saved(prefs, owner)
+        if (people.isEmpty()) return
+
+        awaitNetwork(context)
+        val canNotify = AlarmNotifier.canNotify(context)
+        val today = AlarmTime.today()
+        var shown = 0
+        for (chunk in people.chunked(PEOPLE_PARALLEL)) {
+            val fetched = coroutineScope {
+                chunk.map { person -> async { person to request { api.getPerson(person.id, BuildConfig.TMDB_API_KEY, language) }?.toInfo() } }.awaitAll()
+            }
+            for ((person, info) in fetched) {
+                if (info == null) continue
+                val decision = PersonAlarmRules.decide(info.titles, person.at, KnownTitlesStore.read(prefs, owner)[person.id], today)
+                if (decision.news.isNotEmpty() && !canNotify) continue
+                // Kontrol sürerken hesap değiştiyse veya alarm kaldırıldıysa bildirim gösterilmez.
+                if (!isOwner(owner)) return
+                if (PeopleStore.saved(prefs, owner).none { it.id == person.id && it.at == person.at }) continue
+                if (decision.news.isNotEmpty()) {
+                    AlarmNotifier.postPerson(context, person, decision.news)
+                    shown++
+                }
+                KnownTitlesStore.update(prefs, owner) { it + (person.id to decision.known) }
+            }
+        }
+        Log.i("Alarm", "Oyuncu kontrolü: ${people.size} oyuncu, $shown bildirim")
     }
 
     private suspend fun check() {
@@ -287,6 +330,7 @@ class AlarmCheck(private val context: Context) {
         val lock = Mutex()
         const val LAST_CHECK = "alarm_last_check"
         const val PARALLEL = 5
+        const val PEOPLE_PARALLEL = 4
         const val GROUP_AFTER = 4
         const val MAX_SHOWN = 40
         const val OFFLINE_AFTER = 5

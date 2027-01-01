@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,7 +95,14 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
     val contentFocus = remember { FocusRequester() }
     val undoFocus = remember { FocusRequester() }
     var undoFocused by remember { mutableStateOf(false) }
-    RequestTvFocus(menuFocus)
+    // Oyuncu sayfasından dönünce odak menüye değil, sayfayı açan öğeye gider.
+    val returnFocus = remember { FocusRequester() }
+    var openedPerson by rememberSaveable { mutableStateOf<Int?>(null) }
+    RequestTvFocus(if (openedPerson != null) returnFocus else menuFocus)
+    LaunchedEffect(Unit) {
+        delay(1_000)
+        openedPerson = null
+    }
 
     HomeDialogs(viewModel)
 
@@ -183,7 +191,13 @@ fun HomeScreen(rootNavController: NavController, viewModel: MediaViewModel) {
                         onOpenStats = { rootNavController.navigate(Screen.Stats.route) },
                         onOpenInfo = { rootNavController.navigate(Screen.Info.createRoute(it)) },
                         onOpenFriends = openFriends,
-                        onOpenAlarm = { rootNavController.navigate(Screen.Detail.createRoute(it.type, it.id)) }
+                        onOpenAlarm = { rootNavController.navigate(Screen.Detail.createRoute(it.type, it.id)) },
+                        onOpenPerson = {
+                            openedPerson = it
+                            rootNavController.navigate(Screen.Person.createRoute(it))
+                        },
+                        openedPerson = openedPerson,
+                        personFocus = returnFocus
                     )
                 }
             }

@@ -1186,4 +1186,15 @@
     <string name="person_not_found">This actor could not be found.</string>
     <string name="person_offline">You need an internet connection to see this actor\'s titles.</string>
     <string name="person_failed">Could not load this actor\'s details.</string>
+    <string name="person_alarm_note">We will let you know when a new movie or show is announced.</string>
+    <plurals name="person_alarm_limit">
+        <item quantity="one">You can set an alarm for up to %1$d actor. Remove one in Settings and try again.</item>
+        <item quantity="other">You can set alarms for up to %1$d actors. Remove one in Settings and try again.</item>
+    </plurals>
+    <string name="person_news_movie">New movie announced: %1$s</string>
+    <string name="person_news_show">New show announced: %1$s</string>
+    <plurals name="person_news">
+        <item quantity="one">%1$d new title announced: %2$s</item>
+        <item quantity="other">%1$d new titles announced: %2$s</item>
+    </plurals>
 </resources>

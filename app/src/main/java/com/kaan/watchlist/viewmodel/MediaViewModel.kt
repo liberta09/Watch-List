@@ -27,6 +27,7 @@ import com.kaan.watchlist.domain.model.EpisodeInfo
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.NextEpisode
 import com.kaan.watchlist.domain.model.NextEpisodeRules
+import com.kaan.watchlist.domain.model.PersonInfo
 import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.mediaKey
@@ -251,6 +252,20 @@ class MediaViewModel(
     // --- Oyuncular ---
     val casts = repository.casts
     val person = PersonBoard(repository, viewModelScope)
+    val people = repository.people
+
+    /** Alarm sınırı dolduysa false. */
+    fun setPersonAlarm(person: PersonInfo): Boolean = repository.setPersonAlarm(person)
+
+    fun removePersonAlarm(id: Int, undo: Boolean) {
+        val alarm = people.value.find { it.id == id } ?: return
+        val session = repository.ownerSession.value
+        val known = repository.knownTitles(id)
+        repository.removePersonAlarm(id)
+        if (undo) showMessage(repository.context.getString(R.string.alarm_removed, alarm.name)) {
+            if (session == repository.ownerSession.value && people.value.none { it.id == id }) repository.restorePersonAlarm(alarm, known)
+        }
+    }
 
     // --- Ne izlesem? ---
     val pick = PickSession(repository, viewModelScope) { id, season -> seasonDetails(id, season) }

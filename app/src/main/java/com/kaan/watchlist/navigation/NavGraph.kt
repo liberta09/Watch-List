@@ -53,6 +53,8 @@ fun SetupNavGraph(
     initialMediaId: Int? = null,
     initialMediaType: MediaType? = null,
     onInitialMediaIdHandled: () -> Unit = {},
+    initialPersonId: Int? = null,
+    onInitialPersonIdHandled: () -> Unit = {},
     invitedName: String? = null,
     onInviteHandled: () -> Unit = {}
 ) {
@@ -110,6 +112,13 @@ fun SetupNavGraph(
                 navController.navigate(Screen.Detail.createRoute(type, initialMediaId))
             }
             onInitialMediaIdHandled()
+        }
+    }
+
+    LaunchedEffect(initialPersonId, onAuthScreen) {
+        if (initialPersonId != null && !onAuthScreen) {
+            navController.navigate(Screen.Person.createRoute(initialPersonId))
+            onInitialPersonIdHandled()
         }
     }
 

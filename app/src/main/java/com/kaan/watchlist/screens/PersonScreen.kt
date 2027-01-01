@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.kaan.watchlist.R
+import com.kaan.watchlist.domain.model.PersonAlarmRules
 import com.kaan.watchlist.domain.model.PersonCredit
 import com.kaan.watchlist.domain.model.PersonInfo
 import com.kaan.watchlist.domain.model.PersonRules
@@ -68,6 +69,7 @@ import com.kaan.watchlist.ui.components.PosterTile
 import com.kaan.watchlist.ui.components.ProgressLine
 import com.kaan.watchlist.ui.components.RequestTvFocus
 import com.kaan.watchlist.ui.components.RoundIconButton
+import com.kaan.watchlist.ui.components.SecondaryButton
 import com.kaan.watchlist.ui.components.SkeletonBox
 import com.kaan.watchlist.ui.components.SkeletonGrid
 import com.kaan.watchlist.ui.components.StatusBarShade
@@ -75,11 +77,15 @@ import com.kaan.watchlist.ui.components.WindowSize
 import com.kaan.watchlist.ui.components.WlSheet
 import com.kaan.watchlist.ui.components.layoutBleed
 import com.kaan.watchlist.ui.components.posterColumns
+import com.kaan.watchlist.ui.components.rememberIsTv
+import com.kaan.watchlist.ui.components.rememberNotificationAccess
 import com.kaan.watchlist.ui.components.rememberWindowSize
 import com.kaan.watchlist.ui.components.scrim
 import com.kaan.watchlist.ui.components.scrollWithDpad
 import com.kaan.watchlist.ui.components.skeletonColor
+import com.kaan.watchlist.ui.theme.ButtonDark
 import com.kaan.watchlist.ui.theme.EpisodeTrack
+import com.kaan.watchlist.ui.theme.OnWarmAccent
 import com.kaan.watchlist.ui.theme.RoundOnImage
 import com.kaan.watchlist.ui.theme.SurfaceColor
 import com.kaan.watchlist.ui.theme.TextPrimary
@@ -92,7 +98,7 @@ import com.kaan.watchlist.viewmodel.MediaViewModel
 import com.kaan.watchlist.viewmodel.PersonState
 import kotlinx.coroutines.launch
 
-/** Oyuncunun yapımları ve kaçının izlendiği. */
+/** Oyuncunun yapımları, kaçının izlendiği ve alarmı. */
 @Composable
 fun PersonScreen(navController: NavController, viewModel: MediaViewModel, personId: Int) {
     val states by viewModel.person.states.collectAsState()
@@ -154,10 +160,10 @@ private fun PersonContent(navController: NavController, viewModel: MediaViewMode
     val watched = remember(person, myList, favorites) { PersonRules.watched(person.titles, myList, favorites) }
 
     val openedFocus = remember { FocusRequester() }
-    val returning = opened != null && titles.any { keyOf(it) == opened }
+    val returning = opened != null && titles.any { PersonAlarmRules.keyOf(it) == opened }
     RequestTvFocus(if (returning) openedFocus else backFocus)
     val open: (PersonCredit) -> Unit = {
-        opened = keyOf(it)
+        opened = PersonAlarmRules.keyOf(it)
         viewModel.cacheMedia(it.toMediaItem())
         navController.navigate(Screen.Detail.createRoute(it.type, it.id))
     }
@@ -171,13 +177,13 @@ private fun PersonContent(navController: NavController, viewModel: MediaViewMode
         ) {
             fullRow("head") { head() }
             if (titles.isEmpty()) fullRow("empty") { DialogText(stringResource(R.string.person_no_titles)) }
-            items(titles, key = { keyOf(it) }, contentType = { "title" }) { title ->
+            items(titles, key = { PersonAlarmRules.keyOf(it) }, contentType = { "title" }) { title ->
                 val soon = title.date == null
                 PosterTile(
                     posterUrl = UiText.posterUrl(title.posterPath), title = title.title,
                     subtitle = if (soon) listOf(stringResource(R.string.person_soon), title.role).filter { it.isNotEmpty() }.joinToString(", ") else title.role.ifEmpty { title.year },
                     watched = title.key in watched, onClick = { open(title) }, subtitleColor = if (soon) WarmAccent else TextSecondary,
-                    focusRequester = openedFocus.takeIf { keyOf(title) == opened }
+                    focusRequester = openedFocus.takeIf { PersonAlarmRules.keyOf(title) == opened }
                 )
             }
         }
@@ -203,7 +209,7 @@ private fun PersonContent(navController: NavController, viewModel: MediaViewMode
                 Column(Modifier.width(left).fillMaxHeight().scrollWithDpad(side).verticalScroll(side).navigationBarsPadding().padding(top = 14.dp, bottom = 24.dp)) {
                     PersonPhoto(photoOf(person.photo), person.name, Modifier.size(photo).clip(RoundedCornerShape(24.dp)), photo * 0.4f, Alignment.TopCenter)
                     Spacer(Modifier.height(18.dp))
-                    PersonAbout(person, watched.size, 40)
+                    PersonAbout(viewModel, person, watched.size, 40)
                 }
                 Spacer(Modifier.width(if (roomy) 52.dp else 22.dp))
                 // Odak çerçevesi ve büyüyen afiş kenarda kesilmesin.
@@ -219,7 +225,7 @@ private fun PersonContent(navController: NavController, viewModel: MediaViewMode
                         PersonPhoto(photoOf(person.photo), person.name, Modifier.fillMaxSize(), 110.dp, Alignment.TopCenter)
                         Box(Modifier.fillMaxSize().background(scrim(0f to 0.3f, 0.4f to 0f, 0.98f to 1f)))
                     }
-                    Column(Modifier.offsetUp(54.dp).widthIn(max = 560.dp)) { PersonAbout(person, watched.size, 38) }
+                    Column(Modifier.offsetUp(54.dp).widthIn(max = 560.dp)) { PersonAbout(viewModel, person, watched.size, 38) }
                     Spacer(Modifier.height(22.dp))
                     titleRow()
                 }
@@ -241,8 +247,6 @@ private fun PersonContent(navController: NavController, viewModel: MediaViewMode
     }
 }
 
-private fun keyOf(title: PersonCredit) = "${title.type}_${title.id}"
-
 private fun sortText(sort: PersonSort) = if (sort == PersonSort.KNOWN) R.string.person_sort_known else R.string.person_sort_newest
 
 private fun photoOf(path: String?): String = if (path.isNullOrBlank()) "" else "https://image.tmdb.org/t/p/h632$path"
@@ -254,9 +258,13 @@ private fun Modifier.offsetUp(by: Dp): Modifier = layout { measurable, constrain
     layout(placeable.width, (placeable.height - up).coerceAtLeast(0)) { placeable.place(0, -up) }
 }
 
-/** Ad, yaş ve izlenen sayısı. */
+/** Ad, yaş, izlenen sayısı ve alarm düğmesi. */
 @Composable
-private fun PersonAbout(person: PersonInfo, watched: Int, nameSize: Int) {
+private fun PersonAbout(viewModel: MediaViewModel, person: PersonInfo, watched: Int, nameSize: Int) {
+    val isTv = rememberIsTv()
+    val people by viewModel.people.collectAsState()
+    val access = rememberNotificationAccess(viewModel)
+    val on = people.any { it.id == person.id }
     val total = person.titles.size
 
     val size = if (person.name.length > 16) nameSize - 8 else nameSize
@@ -274,6 +282,28 @@ private fun PersonAbout(person: PersonInfo, watched: Int, nameSize: Int) {
     }
     Spacer(Modifier.height(8.dp))
     ProgressLine(if (total == 0) 0f else watched / total.toFloat(), Modifier.clip(RoundedCornerShape(3.dp)), height = 6.dp, track = EpisodeTrack)
+    Spacer(Modifier.height(18.dp))
+    val limit = pluralStringResource(R.plurals.person_alarm_limit, PersonAlarmRules.MAX, PersonAlarmRules.MAX)
+    SecondaryButton(
+        stringResource(if (on) R.string.alarm_on else R.string.alarm_setup),
+        onClick = {
+            when {
+                on -> viewModel.removePersonAlarm(person.id, undo = false)
+                viewModel.setPersonAlarm(person) -> if (!isTv) access.askPermission { }
+                else -> viewModel.showMessage(limit)
+            }
+        },
+        modifier = Modifier.fillMaxWidth(), icon = if (on) R.drawable.ic_wl_bell_fill else R.drawable.ic_wl_bell, minHeight = 52.dp,
+        background = if (on) WarmAccent else ButtonDark, contentColor = if (on) OnWarmAccent else TextPrimary
+    )
+    if (on) {
+        Spacer(Modifier.height(10.dp))
+        Text(stringResource(if (isTv) R.string.alarm_tv_note else R.string.person_alarm_note), color = TextSecondary, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp))
+        if (access.problem != null && !isTv) {
+            Spacer(Modifier.height(12.dp))
+            NotificationWarning(access.problem) { access.fix() }
+        }
+    }
 }
 
 /** "Oyuncu, 34 yaşında"; vefat etmişse "Oyuncu, 1938–2019". */

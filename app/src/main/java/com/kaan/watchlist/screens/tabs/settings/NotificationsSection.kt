@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -50,8 +52,10 @@ import com.kaan.watchlist.domain.model.AlarmInfo
 import com.kaan.watchlist.domain.model.AlarmRules
 import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.PersonAlarm
 import com.kaan.watchlist.screens.NotificationWarning
 import com.kaan.watchlist.ui.components.DialogButtons
+import com.kaan.watchlist.ui.components.PersonPhoto
 import com.kaan.watchlist.ui.components.WindowSize
 import com.kaan.watchlist.ui.components.WlDialog
 import com.kaan.watchlist.ui.components.WlIcon
@@ -75,6 +79,7 @@ import com.kaan.watchlist.util.AlarmStore
 import com.kaan.watchlist.util.AlarmText
 import com.kaan.watchlist.util.AlarmTime
 import com.kaan.watchlist.util.NotificationHelper
+import com.kaan.watchlist.util.UiText
 import com.kaan.watchlist.viewmodel.MediaViewModel
 
 @Composable
@@ -88,7 +93,7 @@ internal fun rememberAlarmGroups(viewModel: MediaViewModel): AlarmGroups {
 
 /** Ana anahtar, bildirim saati ve kurulu alarmlar. TV'de bildirim yoktur; orada yalnızca alarmlar durur. */
 @Composable
-internal fun NotificationsSection(viewModel: MediaViewModel, onOpen: (MediaAlarm) -> Unit) {
+internal fun NotificationsSection(viewModel: MediaViewModel, onOpen: (MediaAlarm) -> Unit, onOpenPerson: (Int) -> Unit, openedPerson: Int?, personFocus: FocusRequester) {
     val context = LocalContext.current
     val isTv = rememberIsTv()
     val window = rememberWindowSize()
@@ -98,6 +103,7 @@ internal fun NotificationsSection(viewModel: MediaViewModel, onOpen: (MediaAlarm
     val minutes by viewModel.noticeTime.collectAsState()
     val access = rememberNotificationAccess(viewModel)
     val groups = rememberAlarmGroups(viewModel)
+    val people by viewModel.people.collectAsState()
     var pickTime by rememberSaveable { mutableStateOf(false) }
 
     Column {
@@ -143,7 +149,7 @@ internal fun NotificationsSection(viewModel: MediaViewModel, onOpen: (MediaAlarm
             stringResource(R.string.alarm_mine), style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 26.sp), color = TextPrimary,
             modifier = Modifier.padding(top = if (window.isWide) 18.dp else 26.dp)
         )
-        if (groups.count == 0) {
+        if (groups.count == 0 && people.isEmpty()) {
             Text(stringResource(R.string.alarm_empty), style = MaterialTheme.typography.bodyMedium, color = TextSecondary, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
         }
         val group: @Composable (Int, List<Pair<MediaAlarm, AlarmInfo>>, Modifier) -> Unit = { title, alarms, modifier ->
@@ -169,6 +175,15 @@ internal fun NotificationsSection(viewModel: MediaViewModel, onOpen: (MediaAlarm
             group(R.string.alarm_this_week, groups.thisWeek, Modifier)
             group(R.string.alarm_upcoming, groups.upcoming, Modifier)
             group(R.string.alarm_waiting, groups.waiting, Modifier)
+        }
+        if (people.isNotEmpty()) {
+            Text(stringResource(R.string.cast), style = MaterialTheme.typography.titleSmall, color = TextSecondary, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+            people.chunked(if (twoColumns) 2 else 1).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+                    row.forEach { person -> PersonRow(person, Modifier.weight(1f), personFocus.takeIf { person.id == openedPerson }, { onOpenPerson(person.id) }) { viewModel.removePersonAlarm(person.id, undo = true) } }
+                    if (twoColumns && row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
 
         if (!isTv) {
@@ -244,11 +259,36 @@ private fun AlarmRow(alarm: MediaAlarm, info: AlarmInfo, onOpen: () -> Unit, onR
             }
         }
         Spacer(Modifier.width(10.dp))
-        val remove = stringResource(R.string.alarm_remove_for, alarm.title)
-        Box(
-            Modifier.size(48.dp).tvFocusable(shape = CircleShape, onClick = onRemove).semantics { role = Role.Button; contentDescription = remove }
-                .clip(CircleShape).background(WarmAccent.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center
-        ) { WlIcon(R.drawable.ic_wl_bell_fill, tint = WarmAccent, size = 22.dp) }
+        RemoveBell(alarm.title, onRemove)
     }
+}
+
+/** Alarm kurulan oyuncu. */
+@Composable
+private fun PersonRow(person: PersonAlarm, modifier: Modifier, focus: FocusRequester?, onOpen: () -> Unit, onRemove: () -> Unit) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).then(if (focus != null) Modifier.focusRequester(focus) else Modifier).tvFocusable(shape = Shapes.chip, scaleOnFocus = 1.01f, onClick = onOpen).semantics(mergeDescendants = true) { role = Role.Button }.padding(vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PersonPhoto(UiText.thumb(person.photo), person.name, Modifier.size(52.dp).clip(CircleShape), 21.dp)
+            Spacer(Modifier.width(14.dp))
+            Text(
+                person.name, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), color = TextPrimary,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        RemoveBell(person.name, onRemove)
+    }
+}
+
+@Composable
+private fun RemoveBell(name: String, onRemove: () -> Unit) {
+    val remove = stringResource(R.string.alarm_remove_for, name)
+    Box(
+        Modifier.size(48.dp).tvFocusable(shape = CircleShape, onClick = onRemove).semantics { role = Role.Button; contentDescription = remove }
+            .clip(CircleShape).background(WarmAccent.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center
+    ) { WlIcon(R.drawable.ic_wl_bell_fill, tint = WarmAccent, size = 22.dp) }
 }

@@ -44,6 +44,7 @@ import com.kaan.watchlist.util.AlarmScheduler
 class MainActivity : AppCompatActivity() {
     private val openMediaId = mutableStateOf<Int?>(null)
     private val openMediaType = mutableStateOf<MediaType?>(null)
+    private val openPersonId = mutableStateOf<Int?>(null)
     private val invitedName = mutableStateOf<String?>(null)
 
     override fun onNewIntent(intent: Intent) {
@@ -61,6 +62,7 @@ class MainActivity : AppCompatActivity() {
             openMediaType.value = MediaType.values().find { it.name == typeName }
             openMediaId.value = id
         }
+        intent?.getIntExtra(AlarmNotifier.EXTRA_PERSON, -1)?.takeIf { it != -1 }?.let { openPersonId.value = it }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,6 +106,11 @@ class MainActivity : AppCompatActivity() {
                                 openMediaType.value = null
                                 // Ekran yeniden kurulunca (dil değişimi) aynı yapım bir daha açılmasın.
                                 intent?.removeExtra("open_media_id")
+                            },
+                            initialPersonId = openPersonId.value,
+                            onInitialPersonIdHandled = {
+                                openPersonId.value = null
+                                intent?.removeExtra(AlarmNotifier.EXTRA_PERSON)
                             },
                             invitedName = invitedName.value,
                             onInviteHandled = {
