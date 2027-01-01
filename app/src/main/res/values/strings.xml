@@ -993,4 +993,61 @@
         <item quantity="one">%1$d bölüm izledin</item>
         <item quantity="other">%1$d bölüm izledin</item>
     </plurals>
+    <!-- Hedef ve rozetler -->
+    <string name="goal_title">Hedef ve rozetler</string>
+    <string name="goal_change">Değiştir</string>
+    <string name="goal_your_goal">%1$d hedefin</string>
+    <string name="goal_welcome_title">%1$d yılında kaç film izleyeceksin?</string>
+    <string name="goal_welcome_text">Kendine bir sayı seç. İzlediğin her film afişiyle bir kareyi doldurur.</string>
+    <string name="goal_set">Hedef koy</string>
+    <string name="goal_reached">Hedefine ulaştın, tebrikler!</string>
+    <string name="goal_on_plan">Tam planındasın.</string>
+    <string name="goal_dialog_title">%1$d film hedefin</string>
+    <string name="goal_dialog_text">Birini seç veya kendi sayını yaz.</string>
+    <string name="goal_field">Film sayısı</string>
+    <string name="goal_range">1 ile %1$d arasında bir sayı yaz.</string>
+    <string name="goal_save">Kaydet</string>
+    <string name="goal_remove">Hedefi kaldır</string>
+    <string name="goal_row">%1$s, %2$s</string>
+    <string name="goal_row_empty">Hedef koy, %1$s</string>
+    <string name="badges_title">Rozetlerin</string>
+    <string name="badges_summary">%1$d kazanıldı, %2$d kaldı</string>
+    <string name="badge_first_movies">İlk 10 film</string>
+    <string name="badge_first_movies_done">%1$d film izledin</string>
+    <string name="badge_first_movies_left">%1$d film izle, %2$d oldu</string>
+    <string name="badge_episodes">100 bölüm</string>
+    <string name="badge_episodes_done">%1$d bölüm izledin</string>
+    <string name="badge_episodes_left">%1$d bölüm izle, %2$d oldu</string>
+    <string name="badge_night">Gece kuşu</string>
+    <string name="badge_night_done">Gece yarısından sonra %1$d bölüm</string>
+    <string name="badge_night_left">Gece yarısından sonra %1$d bölüm izle, %2$d oldu</string>
+    <string name="badge_marathon">Maraton</string>
+    <string name="badge_marathon_done">Bir günde %1$d bölüm</string>
+    <string name="badge_marathon_left">Bir günde %1$d bölüm izle, en çok %2$d oldu</string>
+    <string name="badge_critic">Eleştirmen</string>
+    <string name="badge_critic_done">%1$d yapıma puan verdin</string>
+    <string name="badge_critic_left">%1$d yapıma puan ver, %2$d oldu</string>
+    <string name="badge_hours">1000 saat</string>
+    <string name="badge_hours_done">%1$d saat izledin</string>
+    <string name="badge_hours_left">%1$d saat izle, %2$d oldu</string>
+    <plurals name="goal_count">
+        <item quantity="one">%1$d / %2$d film</item>
+        <item quantity="other">%1$d / %2$d film</item>
+    </plurals>
+    <plurals name="goal_ahead">
+        <item quantity="one">Planının %1$d film önündesin.</item>
+        <item quantity="other">Planının %1$d film önündesin.</item>
+    </plurals>
+    <plurals name="goal_behind">
+        <item quantity="one">Planının %1$d film gerisindesin.</item>
+        <item quantity="other">Planının %1$d film gerisindesin.</item>
+    </plurals>
+    <plurals name="goal_over">
+        <item quantity="one">Hedefini %1$d film geçtin, tebrikler!</item>
+        <item quantity="other">Hedefini %1$d film geçtin, tebrikler!</item>
+    </plurals>
+    <plurals name="badges_earned">
+        <item quantity="one">%1$d rozet</item>
+        <item quantity="other">%1$d rozet</item>
+    </plurals>
 </resources>

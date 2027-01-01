@@ -23,6 +23,7 @@ import com.kaan.watchlist.screens.friends.FriendProfileScreen
 import com.kaan.watchlist.screens.friends.FriendsScreen
 import com.kaan.watchlist.screens.AlarmHost
 import com.kaan.watchlist.screens.DetailScreen
+import com.kaan.watchlist.screens.GoalScreen
 import com.kaan.watchlist.screens.HomeScreen
 import com.kaan.watchlist.screens.InfoScreen
 import com.kaan.watchlist.screens.LoginScreen
@@ -164,6 +165,9 @@ fun SetupNavGraph(
         }
         composable(route = Screen.Stats.route) {
             StatsScreen(navController = navController, viewModel = sharedViewModel)
+        }
+        composable(route = Screen.Goal.route) {
+            GoalScreen(navController = navController, viewModel = sharedViewModel)
         }
         composable(
             route = Screen.YearSummary.route,

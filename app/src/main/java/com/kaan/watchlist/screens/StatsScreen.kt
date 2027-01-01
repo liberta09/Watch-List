@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -50,6 +51,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.kaan.watchlist.R
+import com.kaan.watchlist.domain.model.BadgeRules
+import com.kaan.watchlist.domain.model.GoalRules
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.WatchStats
 import com.kaan.watchlist.navigation.Screen
@@ -61,6 +64,7 @@ import com.kaan.watchlist.ui.components.RoundIconButton
 import com.kaan.watchlist.ui.components.SecondaryButton
 import com.kaan.watchlist.ui.components.StatusBarShade
 import com.kaan.watchlist.ui.components.WindowSize
+import com.kaan.watchlist.ui.components.WlIcon
 import com.kaan.watchlist.ui.components.rememberWindowSize
 import com.kaan.watchlist.ui.components.scrim
 import com.kaan.watchlist.ui.components.scrollWithDpad
@@ -78,6 +82,7 @@ import com.kaan.watchlist.ui.theme.WarmAccent
 import com.kaan.watchlist.util.UiText
 import com.kaan.watchlist.viewmodel.MediaViewModel
 import java.text.DateFormatSymbols
+import java.util.Calendar
 import kotlinx.coroutines.flow.first
 
 /** İstatistikler. Sayılar [WatchStats]'tan gelir; dar ekranda alt alta, geniş ekranda sütunlar halinde. */
@@ -95,6 +100,8 @@ fun StatsScreen(navController: NavController, viewModel: MediaViewModel) {
     val back: () -> Unit = { navController.popBackStack() }
 
     val openYear: () -> Unit = { navController.navigate(Screen.YearSummary.createRoute()) }
+    val goals by viewModel.goals.collectAsState()
+    val goalRow: @Composable () -> Unit = { GoalRow(myList, favorites, goals) { navController.navigate(Screen.Goal.route) } }
 
     Box(Modifier.fillMaxSize().background(AppBackground).scrollWithDpad(scroll)) {
         Box(Modifier.fillMaxSize().verticalScroll(scroll)) {
@@ -103,8 +110,8 @@ fun StatsScreen(navController: NavController, viewModel: MediaViewModel) {
                 Modifier.fillMaxWidth().statusBarsPadding().navigationBarsPadding()
                     .padding(start = window.side, end = window.side, top = if (window.isWide) 16.dp else 8.dp, bottom = 40.dp)
             ) {
-                if (window.isWide) WideContent(stats, favorites.size, window, backFocus, back, openMedia, openYear)
-                else PhoneContent(stats, favorites.size, backFocus, back, openMedia, openYear)
+                if (window.isWide) WideContent(stats, favorites.size, window, backFocus, back, openMedia, openYear, goalRow)
+                else PhoneContent(stats, favorites.size, backFocus, back, openMedia, openYear, goalRow)
             }
         }
         StatusBarShade(scroll.value > 200)
@@ -116,7 +123,9 @@ private fun totalText(stats: WatchStats): String =
     if (stats.hours > 0) stringResource(R.string.stats_hours, stats.hours) else stringResource(R.string.stats_minutes, stats.totalMinutes)
 
 @Composable
-private fun ColumnScope.PhoneContent(stats: WatchStats, favorites: Int, backFocus: FocusRequester, onBack: () -> Unit, onOpen: (MediaItem) -> Unit, onOpenYear: () -> Unit) {
+private fun ColumnScope.PhoneContent(
+    stats: WatchStats, favorites: Int, backFocus: FocusRequester, onBack: () -> Unit, onOpen: (MediaItem) -> Unit, onOpenYear: () -> Unit, goalRow: @Composable () -> Unit
+) {
     Row(Modifier.offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
         RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.general_back), onBack, focusRequester = backFocus)
         Spacer(Modifier.width(4.dp))
@@ -137,6 +146,8 @@ private fun ColumnScope.PhoneContent(stats: WatchStats, favorites: Int, backFocu
         FigureCard(stats.watchedShows, R.string.stats_figure_shows, Modifier.weight(1f))
         FigureCard(stats.episodes, R.string.settings_figure_episodes, Modifier.weight(1f))
     }
+    Spacer(Modifier.height(10.dp))
+    goalRow()
     Gap()
     YearChart(stats, barHeight = 84.dp, gap = 6.dp, longNames = false, onOpenYear)
     Gap()
@@ -149,7 +160,8 @@ private fun ColumnScope.PhoneContent(stats: WatchStats, favorites: Int, backFocu
 
 @Composable
 private fun WideContent(
-    stats: WatchStats, favorites: Int, window: WindowSize, backFocus: FocusRequester, onBack: () -> Unit, onOpen: (MediaItem) -> Unit, onOpenYear: () -> Unit
+    stats: WatchStats, favorites: Int, window: WindowSize, backFocus: FocusRequester, onBack: () -> Unit, onOpen: (MediaItem) -> Unit, onOpenYear: () -> Unit,
+    goalRow: @Composable () -> Unit
 ) {
     val roomy = window.width >= 1100.dp
     RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.general_back), onBack, Modifier.offset(x = (-12).dp), focusRequester = backFocus)
@@ -172,7 +184,9 @@ private fun WideContent(
             WideFigure(stats.averageRating?.let { UiText.rating(it) } ?: stringResource(R.string.stats_none), R.string.settings_figure_average, roomy, WarmAccent)
         }
     }
-    Spacer(Modifier.height(44.dp))
+    Spacer(Modifier.height(32.dp))
+    goalRow()
+    Spacer(Modifier.height(36.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(if (roomy) 56.dp else 32.dp)) {
         Column(Modifier.weight(1.25f)) { YearChart(stats, barHeight = 132.dp, gap = if (roomy) 10.dp else 6.dp, longNames = true, onOpenYear) }
         Column(Modifier.weight(1f)) { TopRated(stats, wide = true, onOpen) }
@@ -189,7 +203,7 @@ private fun WideContent(
 private fun Gap() = Spacer(Modifier.height(28.dp))
 
 @Composable
-private fun BigText(text: String, sizeSp: Int) {
+internal fun BigText(text: String, sizeSp: Int) {
     // Çok büyük sayı veya yazı boyutunda satıra sığana kadar küçülür.
     BasicText(
         text,
@@ -198,6 +212,33 @@ private fun BigText(text: String, sizeSp: Int) {
         autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = sizeSp.sp, stepSize = 2.sp),
         modifier = Modifier.fillMaxWidth()
     )
+}
+
+/** Hedef ve rozetler sayfasının girişi. */
+@Composable
+private fun GoalRow(myList: List<MediaItem>, favorites: List<MediaItem>, goals: Map<Int, Int>, onClick: () -> Unit) {
+    val now = remember { Calendar.getInstance() }
+    val goal = goals[now.get(Calendar.YEAR)]
+    val count = remember(myList) { GoalRules.watchedIn(myList, now.get(Calendar.YEAR)).size }
+    val badges = remember(myList, favorites) { BadgeRules.of(myList, favorites).count { it.isEarned } }
+    val earned = pluralStringResource(R.plurals.badges_earned, badges, badges)
+    Row(
+        Modifier.fillMaxWidth().tvFocusable(shape = RoundedCornerShape(16.dp), scaleOnFocus = 1.01f, onClick = onClick).semantics { role = Role.Button }
+            .clip(RoundedCornerShape(16.dp)).background(SurfaceColor).heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        WlIcon(R.drawable.ic_wl_trophy, tint = WarmAccent, size = 28.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.goal_title), style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Text(
+                if (goal == null) stringResource(R.string.goal_row_empty, earned)
+                else stringResource(R.string.goal_row, pluralStringResource(R.plurals.goal_count, goal, count, goal), earned),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp), color = TextSoft
+            )
+        }
+        WlIcon(R.drawable.ic_wl_chevron_right, tint = TextSecondary, size = 20.dp)
+    }
 }
 
 @Composable

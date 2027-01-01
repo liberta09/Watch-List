@@ -163,6 +163,11 @@ class MediaRepository(val context: Context) {
         _closedYearCard.value = year
     }
 
+    private val goalStore = GoalStore(prefs)
+    /** Yıl -> film hedefi. */
+    val goals: StateFlow<Map<Int, Int>> = goalStore.goals
+    fun setGoal(year: Int, count: Int?) = goalStore.set(year, count)
+
     private val _guestMergePrompt = MutableStateFlow(false)
     val guestMergePrompt: StateFlow<Boolean> = _guestMergePrompt.asStateFlow()
 
@@ -306,6 +311,7 @@ class MediaRepository(val context: Context) {
             dataOwner = newOwner
             _closedYearCard.value = prefs.getInt(AccountKeys.yearCard(newOwner), 0)
             _alarmIntro.value = prefs.getBoolean(AccountKeys.alarmIntro(newOwner), false)
+            goalStore.open(newOwner)
             loadLocalData()
         }
         TraktRepository(context, this).disconnectIfOtherAccount(uid)
@@ -495,6 +501,7 @@ class MediaRepository(val context: Context) {
         val oldUid = activeUid ?: return
         nodeListeners.forEach { (node, listener) -> db.getReference("users/$oldUid/${node.path}").removeEventListener(listener) }
         nodeListeners.clear()
+        goalStore.detach()
         connectedListener?.let { db.getReference(".info/connected").removeEventListener(it) }
         connectedListener = null
         activeUid = null
@@ -540,10 +547,15 @@ class MediaRepository(val context: Context) {
             db.getReference("users/$uid/${node.path}").addValueEventListener(listener)
         }
 
+        goalStore.attach(uid)
+
         // Bağlantı gelince (internet dönünce, uygulama açılınca) bekleyen değişiklikler gönderilir.
         val connected = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                if (snapshot.getValue(Boolean::class.java) == true && activeUid == uid) flushPending(uid)
+                if (snapshot.getValue(Boolean::class.java) == true && activeUid == uid) {
+                    flushPending(uid)
+                    goalStore.flush(uid)
+                }
             }
 
             override fun onCancelled(error: DatabaseError) {}

@@ -1008,4 +1008,61 @@
         <item quantity="one">You watched %1$d episode</item>
         <item quantity="other">You watched %1$d episodes</item>
     </plurals>
+    <!-- Goal and badges -->
+    <string name="goal_title">Goal and badges</string>
+    <string name="goal_change">Change</string>
+    <string name="goal_your_goal">Your %1$d goal</string>
+    <string name="goal_welcome_title">How many movies will you watch in %1$d?</string>
+    <string name="goal_welcome_text">Pick a number. Every movie you watch fills a square with its poster.</string>
+    <string name="goal_set">Set a goal</string>
+    <string name="goal_reached">You reached your goal, congratulations!</string>
+    <string name="goal_on_plan">You are right on track.</string>
+    <string name="goal_dialog_title">Your %1$d movie goal</string>
+    <string name="goal_dialog_text">Pick one or type your own number.</string>
+    <string name="goal_field">Number of movies</string>
+    <string name="goal_range">Type a number from 1 to %1$d.</string>
+    <string name="goal_save">Save</string>
+    <string name="goal_remove">Remove goal</string>
+    <string name="goal_row">%1$s, %2$s</string>
+    <string name="goal_row_empty">Set a goal, %1$s</string>
+    <string name="badges_title">Your badges</string>
+    <string name="badges_summary">%1$d earned, %2$d to go</string>
+    <string name="badge_first_movies">First 10 movies</string>
+    <string name="badge_first_movies_done">You watched %1$d movies</string>
+    <string name="badge_first_movies_left">Watch %1$d movies, %2$d so far</string>
+    <string name="badge_episodes">100 episodes</string>
+    <string name="badge_episodes_done">You watched %1$d episodes</string>
+    <string name="badge_episodes_left">Watch %1$d episodes, %2$d so far</string>
+    <string name="badge_night">Night owl</string>
+    <string name="badge_night_done">%1$d episodes after midnight</string>
+    <string name="badge_night_left">Watch %1$d episodes after midnight, %2$d so far</string>
+    <string name="badge_marathon">Marathon</string>
+    <string name="badge_marathon_done">%1$d episodes in one day</string>
+    <string name="badge_marathon_left">Watch %1$d episodes in one day, best is %2$d</string>
+    <string name="badge_critic">Critic</string>
+    <string name="badge_critic_done">You rated %1$d titles</string>
+    <string name="badge_critic_left">Rate %1$d titles, %2$d so far</string>
+    <string name="badge_hours">1000 hours</string>
+    <string name="badge_hours_done">You watched for %1$d hours</string>
+    <string name="badge_hours_left">Watch for %1$d hours, %2$d so far</string>
+    <plurals name="goal_count">
+        <item quantity="one">%1$d / %2$d movie</item>
+        <item quantity="other">%1$d / %2$d movies</item>
+    </plurals>
+    <plurals name="goal_ahead">
+        <item quantity="one">You are %1$d movie ahead of your plan.</item>
+        <item quantity="other">You are %1$d movies ahead of your plan.</item>
+    </plurals>
+    <plurals name="goal_behind">
+        <item quantity="one">You are %1$d movie behind your plan.</item>
+        <item quantity="other">You are %1$d movies behind your plan.</item>
+    </plurals>
+    <plurals name="goal_over">
+        <item quantity="one">You passed your goal by %1$d movie, congratulations!</item>
+        <item quantity="other">You passed your goal by %1$d movies, congratulations!</item>
+    </plurals>
+    <plurals name="badges_earned">
+        <item quantity="one">%1$d badge</item>
+        <item quantity="other">%1$d badges</item>
+    </plurals>
 </resources>
