@@ -26,6 +26,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +46,9 @@ import com.kaan.watchlist.ui.theme.SurfaceColor
 import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.ui.theme.TextSecondary
 
+/** Zorunlu güncelleme ekranı açık mı? Açıkken hiçbir pencere ve alttan açılan sayfa çizilmez; yoksa onun üstüne çıkarlar. */
+val LocalUpdateRequired = compositionLocalOf { false }
+
 /** Uygulamadaki bütün pencerelerin ortak görünümü. Uzun içerik kayar, düğmeler hep görünür. */
 @Composable
 fun WlDialog(
@@ -54,6 +58,7 @@ fun WlDialog(
     buttons: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (LocalUpdateRequired.current) return
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
@@ -113,6 +118,7 @@ fun DialogButtons(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WlSheet(onDismissRequest: () -> Unit, title: String, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalUpdateRequired.current) return
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

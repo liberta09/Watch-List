@@ -11,21 +11,27 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import com.kaan.watchlist.data.repository.AuthRepository
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.navigation.SetupNavGraph
+import com.kaan.watchlist.screens.RequiredUpdateScreen
 import com.kaan.watchlist.ui.components.DialogButtons
 import com.kaan.watchlist.ui.components.DialogText
+import com.kaan.watchlist.ui.components.LocalUpdateRequired
 import com.kaan.watchlist.ui.components.WlDialog
 import com.kaan.watchlist.ui.theme.WatchListTheme
 import com.kaan.watchlist.util.PresenceManager
 import com.kaan.watchlist.util.RemoteCommandListener
+import com.kaan.watchlist.util.RequiredUpdate
 import com.kaan.watchlist.util.UpdateHelper
+import com.kaan.watchlist.viewmodel.MediaViewModelFactory
 import kotlinx.coroutines.delay
 
 import android.content.Intent
@@ -85,29 +91,33 @@ class MainActivity : AppCompatActivity() {
             WatchListTheme {
                 val navController = rememberNavController()
                 val downloadState by UpdateHelper.downloadState.collectAsState()
+                val updateRequired by RequiredUpdate.required.collectAsState()
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    SetupNavGraph(
-                        navController = navController,
-                        initialMediaId = openMediaId.value,
-                        initialMediaType = openMediaType.value,
-                        onInitialMediaIdHandled = {
-                            openMediaId.value = null
-                            openMediaType.value = null
-                            // Ekran yeniden kurulunca (dil değişimi) aynı yapım bir daha açılmasın.
-                            intent?.removeExtra("open_media_id")
-                        },
-                        invitedName = invitedName.value,
-                        onInviteHandled = {
-                            invitedName.value = null
-                            intent?.data = null
-                        }
-                    )
+                    CompositionLocalProvider(LocalUpdateRequired provides updateRequired) {
+                        SetupNavGraph(
+                            navController = navController,
+                            initialMediaId = openMediaId.value,
+                            initialMediaType = openMediaType.value,
+                            onInitialMediaIdHandled = {
+                                openMediaId.value = null
+                                openMediaType.value = null
+                                // Ekran yeniden kurulunca (dil değişimi) aynı yapım bir daha açılmasın.
+                                intent?.removeExtra("open_media_id")
+                            },
+                            invitedName = invitedName.value,
+                            onInviteHandled = {
+                                invitedName.value = null
+                                intent?.data = null
+                            }
+                        )
+                    }
+                    if (updateRequired) RequiredUpdateScreen(viewModel(factory = MediaViewModelFactory(this@MainActivity)))
 
                     when (val state = downloadState) {
                         is UpdateHelper.DownloadState.Downloading -> {
                             // Optionally show a small toast or overlay
-                            LaunchedEffect(Unit) {
+                            if (!updateRequired) LaunchedEffect(Unit) {
                                 Toast.makeText(this@MainActivity, getString(R.string.toast_update_downloading), Toast.LENGTH_SHORT).show()
                             }
                         }
@@ -117,7 +127,7 @@ class MainActivity : AppCompatActivity() {
                                 UpdateHelper.resetDownloadState()
                                 UpdateHelper.promptInstall(this@MainActivity, state.apkFile)
                             }
-                            WlDialog(
+                            if (!updateRequired) WlDialog(
                                 onDismissRequest = { },
                                 title = getString(R.string.update_download_completed),
                                 dismissable = false,
@@ -134,7 +144,8 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         is UpdateHelper.DownloadState.Error -> {
-                            LaunchedEffect(state) {
+                            // Zorunlu ekranda hata, düğmenin üstünde yeni denemeye kadar durur.
+                            if (!updateRequired) LaunchedEffect(state) {
                                 Toast.makeText(this@MainActivity, state.message, Toast.LENGTH_LONG).show()
                                 UpdateHelper.resetDownloadState()
                             }
@@ -144,6 +155,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        RequiredUpdate.check()
     }
 
     override fun onResume() {

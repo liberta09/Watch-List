@@ -14,6 +14,12 @@
     <string name="update_install">Kur</string>
     <string name="update_later">Daha sonra</string>
     <string name="update_do_update">Güncelle</string>
+    <string name="update_required_title">Güncelleme gerekiyor</string>
+    <string name="update_required_text">Watch List\'i kullanmaya devam etmek için yeni sürümü yükle. Listen, puanların ve notların yerinde kalır.</string>
+    <string name="update_required_button">Güncelle</string>
+    <string name="update_required_downloading">İndiriliyor</string>
+    <string name="update_required_current">Sende %1$s var</string>
+    <string name="update_required_versions">Sende %1$s var, yeni sürüm %2$s</string>
 
     <!-- Detail Screen -->
     <string name="detail_watch_on_play">Play\'de izle</string>

@@ -59,6 +59,7 @@ import com.kaan.watchlist.ui.components.BottomMenu
 import com.kaan.watchlist.ui.components.BottomMenuHeight
 import com.kaan.watchlist.ui.components.DialogButtons
 import com.kaan.watchlist.ui.components.DialogText
+import com.kaan.watchlist.ui.components.LocalUpdateRequired
 import com.kaan.watchlist.ui.components.MenuItem
 import com.kaan.watchlist.ui.components.MessageBar
 import com.kaan.watchlist.ui.components.PrimaryButton
@@ -238,9 +239,10 @@ private fun HomeDialogs(viewModel: MediaViewModel) {
     val guestMergePrompt by viewModel.guestMergePrompt.collectAsState()
     val alarmIntro by viewModel.alarmIntro.collectAsState()
     val alarmIntroText = stringResource(R.string.alarm_intro)
+    val updateRequired = LocalUpdateRequired.current
 
     // Pencere açıkken altta kalıp görünmeden kaybolmasın.
-    val covered = currentAnnouncement != null || guestMergePrompt
+    val covered = currentAnnouncement != null || guestMergePrompt || updateRequired
     LaunchedEffect(alarmIntro, covered) {
         if (!alarmIntro || covered) return@LaunchedEffect
         delay(1_500)
@@ -248,7 +250,7 @@ private fun HomeDialogs(viewModel: MediaViewModel) {
         viewModel.closeAlarmIntro()
     }
 
-    currentAnnouncement?.let { announcement ->
+    currentAnnouncement?.takeIf { !updateRequired }?.let { announcement ->
         val isEn = UiText.locale.language.startsWith("en")
         val focus = remember { FocusRequester() }
         RequestTvFocus(focus)

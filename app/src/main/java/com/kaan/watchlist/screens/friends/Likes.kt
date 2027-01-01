@@ -71,6 +71,7 @@ internal fun LikesCard(news: LikeNews, colors: Map<String, Color>, modifier: Mod
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LikesWindow(liked: List<LikedActivity>, color: (String) -> Color, now: Long, onClose: () -> Unit, onOpen: (SocialActivity) -> Unit) {
+    if (LocalUpdateRequired.current) return
     if (rememberWindowSize().isPhone) {
         ModalBottomSheet(
             onDismissRequest = onClose,

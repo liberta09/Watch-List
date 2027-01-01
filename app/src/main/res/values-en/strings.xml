@@ -14,6 +14,12 @@
     <string name="update_install">Install</string>
     <string name="update_later">Later</string>
     <string name="update_do_update">Update now</string>
+    <string name="update_required_title">Update required</string>
+    <string name="update_required_text">Install the new version to keep using Watch List. Your list, ratings and notes stay where they are.</string>
+    <string name="update_required_button">Update</string>
+    <string name="update_required_downloading">Downloading</string>
+    <string name="update_required_current">You have %1$s</string>
+    <string name="update_required_versions">You have %1$s, the new version is %2$s</string>
 
     <!-- Detail Screen -->
     <string name="detail_watch_on_play">Watch in Play</string>

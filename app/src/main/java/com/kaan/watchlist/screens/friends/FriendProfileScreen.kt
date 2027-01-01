@@ -156,6 +156,7 @@ internal class MenuAction(val text: Int, val danger: Boolean = false, val onClic
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ActionMenu(actions: List<MenuAction>, onDismiss: () -> Unit) {
+    if (LocalUpdateRequired.current) return
     val focus = remember { FocusRequester() }
     RequestTvFocus(focus)
     val rows: @Composable ColumnScope.() -> Unit = {

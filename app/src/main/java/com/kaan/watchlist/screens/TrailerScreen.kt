@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextAlign
+import com.kaan.watchlist.ui.components.LocalUpdateRequired
 import com.kaan.watchlist.ui.components.RequestTvFocus
 import com.kaan.watchlist.ui.components.RoundIconButton
 import com.kaan.watchlist.ui.components.SecondaryButton
@@ -55,7 +56,8 @@ fun TrailerScreen(navController: NavController, trailerKey: String) {
     }
 
     Box(modifier = Modifier.fillMaxSize().background(VideoBackground)) {
-        AndroidView(
+        // Zorunlu güncelleme ekranının arkasında video ve sesi sürmesin.
+        if (!LocalUpdateRequired.current) AndroidView(
             factory = { ctx ->
                 YouTubePlayerView(ctx).apply {
                     enableAutomaticInitialization = false

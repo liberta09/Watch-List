@@ -99,12 +99,15 @@ object UpdateHelper {
                                     _downloadState.value = DownloadState.Idle
                                 }
                             } else {
-                                if (isAppInForeground) {
-                                    Log.d("UpdateDebug", "State değişti: Error (İndirme başarısız oldu)")
-                                    _downloadState.value = DownloadState.Error(recvContext?.getString(R.string.update_err_download_failed) ?: "Download failed.")
-                                }
+                                Log.d("UpdateDebug", "State değişti: Error (İndirme başarısız oldu)")
+                                _downloadState.value = DownloadState.Error(recvContext?.getString(R.string.update_err_download_failed) ?: "Download failed.")
                             }
                             cursor.close()
+                        } else {
+                            // İndirme bildirimden iptal edilince kaydı da silinir.
+                            Log.d("UpdateDebug", "State değişti: Error (İndirme iptal edildi)")
+                            _downloadState.value = DownloadState.Error(recvContext?.getString(R.string.update_err_download_failed) ?: "Download failed.")
+                            cursor?.close()
                         }
                     }
                 }

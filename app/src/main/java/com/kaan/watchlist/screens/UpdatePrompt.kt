@@ -14,6 +14,7 @@ import com.kaan.watchlist.R
 import com.kaan.watchlist.data.repository.UpdateStatus
 import com.kaan.watchlist.ui.components.DialogButtons
 import com.kaan.watchlist.ui.components.DialogText
+import com.kaan.watchlist.ui.components.LocalUpdateRequired
 import com.kaan.watchlist.ui.components.RequestTvFocus
 import com.kaan.watchlist.ui.components.WlDialog
 import com.kaan.watchlist.util.UpdateHelper
@@ -26,7 +27,7 @@ fun UpdatePrompt(viewModel: MediaViewModel, visible: Boolean) {
     var dismissed by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val update = status as? UpdateStatus.UpdateAvailable ?: return
-    if (dismissed || !visible) return
+    if (dismissed || !visible || LocalUpdateRequired.current) return
 
     val focus = remember { FocusRequester() }
     RequestTvFocus(focus)

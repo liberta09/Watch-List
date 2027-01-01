@@ -53,13 +53,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val updateInfoUrl = "https://raw.githubusercontent.com/liberta09/Watch-List/master/update.json"
+
     buildTypes {
         debug {
             // Denemeler için yerel Firebase: -PfirebaseEmulator=10.0.2.2 (src/debug, FirebaseEmulatorProvider).
             val emulatorHost = providers.gradleProperty("firebaseEmulator").getOrElse("")
             buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$emulatorHost\"")
+            // Zorunlu güncellemeyi yerelde denemek için: -PupdateInfoUrl=http://10.0.2.2:8000/update.json
+            buildConfigField("String", "UPDATE_INFO_URL", "\"${providers.gradleProperty("updateInfoUrl").getOrElse(updateInfoUrl)}\"")
         }
         release {
+            buildConfigField("String", "UPDATE_INFO_URL", "\"$updateInfoUrl\"")
             if (hasReleaseKey) {
                 signingConfig = signingConfigs.getByName("release")
             }

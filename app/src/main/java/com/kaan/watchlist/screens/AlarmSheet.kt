@@ -65,6 +65,7 @@ import com.kaan.watchlist.domain.model.Days
 import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.ui.components.LocalUpdateRequired
 import com.kaan.watchlist.ui.components.NotificationProblem
 import com.kaan.watchlist.ui.components.PrimaryButton
 import com.kaan.watchlist.ui.components.RequestTvFocus
@@ -167,6 +168,7 @@ private fun alarmSetText(context: Context, alarm: MediaAlarm, info: AlarmInfo, m
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AlarmWindow(onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalUpdateRequired.current) return
     val scroll = rememberScrollState()
     val scrim = AppBackground.copy(alpha = 0.66f)
     if (rememberWindowSize().isPhone) {
