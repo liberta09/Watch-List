@@ -44,6 +44,16 @@ class FirebaseAccountRemote : AccountRemote {
         return if (owner.result.getValue(String::class.java) == uid) remove(ref) else RemoteResult.DONE
     }
 
+    override suspend fun deleteSocial(uid: String): RemoteResult = when (FriendsRemote.wipe(uid, keepBlocks = false)) {
+        null -> RemoteResult.DONE
+        FriendsError.DENIED -> RemoteResult.REFUSED
+        FriendsError.NETWORK -> {
+            // Yanıtsız yazma, kullanıcı vazgeçtikten sonra kendiliğinden gitmesin.
+            db.purgeOutstandingWrites()
+            RemoteResult.UNKNOWN
+        }
+    }
+
     override suspend fun deleteUserData(uid: String): RemoteResult = remove(db.getReference("users/$uid"))
 
     override suspend fun deleteAccount(): RemoteResult {

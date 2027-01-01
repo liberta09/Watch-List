@@ -15,6 +15,8 @@ enum class PasswordResult { OK, WRONG, TOO_MANY, NETWORK, UNKNOWN }
 
 /** Silmenin geri dönüşü olmayan adımları. Uygulama kapansa da cihazda durur. */
 enum class DeletionStage {
+    /** Arkadaşlar verisinin (kullanıcı adı, profil, kopya, arkadaşlıklar, istekler, beğeniler) silinmesi istendi. */
+    SOCIAL,
     /** Buluttaki listenin silinmesi istendi. */
     CLOUD,
     /** Bulut listesi silindi, hesabın silinmesi istendi. */
@@ -29,6 +31,9 @@ interface AccountRemote {
     /** Hesabın paylaşım kodları; sunucudan okunamadıysa null. */
     suspend fun sharedCodes(uid: String): List<String>?
     suspend fun deleteShared(uid: String, code: String): RemoteResult
+
+    /** Arkadaşlar düğümlerindeki bütün izler. Özelliği hiç açmamış hesapta yapılacak bir şey yoktur. */
+    suspend fun deleteSocial(uid: String): RemoteResult
     suspend fun deleteUserData(uid: String): RemoteResult
 
     /** Oturum açık olan hesabı siler; hesap zaten yoksa da [RemoteResult.DONE]. */
@@ -61,6 +66,9 @@ sealed class DeletionResult {
 
     /** Paylaşımların bir kısmı silinemedi; liste ve hesap duruyor. */
     data class SharesLeft(val deleted: Int, val left: Int) : DeletionResult()
+
+    /** Paylaşımlar silindi, arkadaşlar verisinin silindiği doğrulanamadı; liste ve hesap duruyor. */
+    object FriendsUnknown : DeletionResult()
 
     /** Paylaşımlar silindi, liste ve hesap kesin olarak duruyor. */
     object ListKept : DeletionResult()
@@ -105,7 +113,20 @@ class AccountDeletion(private val remote: AccountRemote, private val local: Acco
             return DeletionResult.SharesLeft(deleted, codes.size - deleted)
         }
 
-        if (!resumed) local.setStage(uid, DeletionStage.CLOUD)
+        // Ne silineceği users altındaki kayıttan okunduğu için listeden önce yapılır.
+        if (!resumed) local.setStage(uid, DeletionStage.SOCIAL)
+        when (remote.deleteSocial(uid)) {
+            RemoteResult.DONE -> Unit
+            RemoteResult.UNKNOWN -> return DeletionResult.FriendsUnknown
+            RemoteResult.REFUSED -> {
+                if (resumed) return DeletionResult.FriendsUnknown
+                local.setStage(uid, null)
+                local.resume(uid)
+                return DeletionResult.ListKept
+            }
+        }
+
+        if (local.stage(uid) == DeletionStage.SOCIAL) local.setStage(uid, DeletionStage.CLOUD)
         when (remote.deleteUserData(uid)) {
             RemoteResult.DONE -> Unit
             RemoteResult.UNKNOWN -> return DeletionResult.ListUnknown

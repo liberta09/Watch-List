@@ -14,12 +14,14 @@ class AccountDeletionTest {
         var password = PasswordResult.OK
         var codes: List<String>? = listOf("A", "B")
         var shared: (String) -> RemoteResult = { RemoteResult.DONE }
+        var social = RemoteResult.DONE
         var data = RemoteResult.DONE
         var account = RemoteResult.DONE
         var gone = false
         override suspend fun checkPassword(password: String) = this.password.also { log += "şifre" }
         override suspend fun sharedCodes(uid: String) = codes
         override suspend fun deleteShared(uid: String, code: String) = shared(code).also { log += "paylaşım $code" }
+        override suspend fun deleteSocial(uid: String) = social.also { log += "arkadaşlar" }
         override suspend fun deleteUserData(uid: String) = data.also { log += "liste" }
         override suspend fun deleteAccount() = account.also { log += "hesap" }
         override suspend fun isAccountGone() = gone
@@ -40,9 +42,9 @@ class AccountDeletionTest {
     private fun run() = runBlocking { AccountDeletion(remote, local).run("u1", "x") }
 
     @Test
-    fun `sira - sifre, durdurma, paylasimlar, liste, hesap, yerel`() {
+    fun `sira - sifre, durdurma, paylasimlar, arkadaslar, liste, hesap, yerel`() {
         assertEquals(DeletionResult.Deleted, run())
-        assertEquals(listOf("şifre", "durdur", "paylaşım A", "paylaşım B", "liste", "hesap", "yerel"), log)
+        assertEquals(listOf("şifre", "durdur", "paylaşım A", "paylaşım B", "arkadaşlar", "liste", "hesap", "yerel"), log)
     }
 
     @Test
@@ -72,6 +74,35 @@ class AccountDeletionTest {
         assertFalse("liste" in log || "hesap" in log || "paylaşım C" in log)
         assertFalse(local.paused)
         assertNull(local.stage)
+    }
+
+    @Test
+    fun `arkadaslar silindigi dogrulanamazsa liste ve hesap durur, kaldigi yerden surer`() {
+        remote.social = RemoteResult.UNKNOWN
+        assertEquals(DeletionResult.FriendsUnknown, run())
+        assertEquals(DeletionStage.SOCIAL, local.stage)
+        assertTrue(local.paused)
+        assertFalse("liste" in log || "hesap" in log)
+
+        remote.social = RemoteResult.DONE
+        assertEquals(DeletionResult.Deleted, run())
+        assertNull(local.stage)
+    }
+
+    @Test
+    fun `sunucu arkadaslari silmeyi reddederse her sey eskisi gibi surer`() {
+        remote.social = RemoteResult.REFUSED
+        assertEquals(DeletionResult.ListKept, run())
+        assertNull(local.stage)
+        assertFalse(local.paused || "liste" in log)
+    }
+
+    @Test
+    fun `yarim kalan silmede asama geri gitmez`() {
+        local.stage = DeletionStage.ACCOUNT
+        remote.social = RemoteResult.UNKNOWN
+        assertEquals(DeletionResult.FriendsUnknown, run())
+        assertEquals(DeletionStage.ACCOUNT, local.stage)
     }
 
     @Test

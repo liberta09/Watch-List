@@ -100,6 +100,7 @@ private fun deletionMessage(result: DeletionResult): String = when (result) {
     )
     is DeletionResult.Unreachable -> stringResource(if (result.resumed) R.string.delete_err_network_resumed else R.string.delete_err_network)
     is DeletionResult.SharesLeft -> stringResource(R.string.delete_err_shares, result.deleted, result.left)
+    is DeletionResult.FriendsUnknown -> stringResource(R.string.delete_err_friends_unknown)
     is DeletionResult.ListKept -> stringResource(R.string.delete_err_list_kept)
     is DeletionResult.ListUnknown -> stringResource(R.string.delete_err_list_unknown)
     is DeletionResult.AccountLeft -> stringResource(R.string.delete_err_account_left)
