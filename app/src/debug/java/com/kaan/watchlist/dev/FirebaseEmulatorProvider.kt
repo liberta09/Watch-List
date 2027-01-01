@@ -8,7 +8,6 @@ import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.database.FirebaseDatabase
 import com.kaan.watchlist.BuildConfig
 
 /**
@@ -28,11 +27,12 @@ class FirebaseEmulatorProvider : ContentProvider() {
                 .setProjectId(PROJECT)
                 .setApplicationId("1:1:android:demo")
                 .setApiKey("demo-key")
-                .setDatabaseUrl("https://$PROJECT-default-rtdb.firebaseio.com")
+                // useEmulator yerine doğrudan yerel adres: kitaplık useEmulator'dan sonra getInstance() çağrılınca
+                // yerel adresi unutup ikinci bir bağlantıyı internete açıyor.
+                .setDatabaseUrl("http://$host:9000?ns=$PROJECT-default-rtdb")
                 .build()
         )
         FirebaseAuth.getInstance().useEmulator(host, 9099)
-        FirebaseDatabase.getInstance().useEmulator(host, 9000)
         Log.i("FirebaseEmulator", "Yerel Firebase kullanılıyor: $host")
         return true
     }
