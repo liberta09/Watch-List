@@ -22,6 +22,7 @@ import com.kaan.watchlist.screens.friends.AddFriendScreen
 import com.kaan.watchlist.screens.friends.FriendProfileScreen
 import com.kaan.watchlist.screens.friends.FriendsScreen
 import com.kaan.watchlist.screens.AlarmHost
+import com.kaan.watchlist.screens.CalendarScreen
 import com.kaan.watchlist.screens.DetailScreen
 import com.kaan.watchlist.screens.GoalScreen
 import com.kaan.watchlist.screens.HomeScreen
@@ -168,6 +169,9 @@ fun SetupNavGraph(
         }
         composable(route = Screen.Goal.route) {
             GoalScreen(navController = navController, viewModel = sharedViewModel)
+        }
+        composable(route = Screen.Calendar.route) {
+            CalendarScreen(navController = navController, viewModel = sharedViewModel)
         }
         composable(
             route = Screen.YearSummary.route,

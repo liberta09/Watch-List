@@ -84,6 +84,7 @@ import com.kaan.watchlist.ui.theme.TextPrimary
 import com.kaan.watchlist.ui.theme.TextSecondary
 import com.kaan.watchlist.ui.theme.TextSoft
 import com.kaan.watchlist.ui.theme.WarmAccent
+import com.kaan.watchlist.util.UiText
 import com.kaan.watchlist.viewmodel.MediaViewModel
 import java.util.Calendar
 
@@ -169,7 +170,7 @@ private fun PosterGrid(progress: GoalProgress, wide: Boolean) {
                 for (index in row) {
                     val cell = Modifier.weight(1f).aspectRatio(2f / 3f)
                     val movie = progress.watched.getOrNull(index)
-                    if (movie == null) Box(cell.background(SurfaceColor, shape)) else Artwork(movie.posterUrl, movie.title, cell, shape)
+                    if (movie == null) Box(cell.background(SurfaceColor, shape)) else Artwork(UiText.thumb(movie.posterPath), movie.title, cell, shape, showTitle = false)
                 }
                 repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }

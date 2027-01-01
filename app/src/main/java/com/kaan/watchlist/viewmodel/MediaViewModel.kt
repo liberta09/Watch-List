@@ -243,6 +243,11 @@ class MediaViewModel(
     val goals = repository.goals
     fun setGoal(year: Int, count: Int?) = repository.setGoal(year, count)
 
+    // --- Takvim ---
+    val calendar = CalendarBoard(repository, viewModelScope) { playKeys(_playProgress.value) }
+
+    fun playKeys(items: List<com.kaan.watchlist.util.PlayProgressItem>): Set<MediaKey> = items.map { it.tmdbId to it.mediaType }.toSet()
+
     // --- Yedek ---
     private val _restore = MutableStateFlow<RestorePreview?>(null)
     /** Okunmuş ve onay bekleyen yedek. */
@@ -524,6 +529,7 @@ class MediaViewModel(
                 clearPreviousOwnerState()
                 // Öneriler yeni sahibin listesine göre hazırlansın; internet yoksa sonsuza dek beklenmez.
                 withTimeoutOrNull(5_000) { repository.isDataLoaded.first { it } }
+                calendar.loadToday()
                 loadHomeData()
                 repository.syncPlayWatched()
             }
@@ -542,6 +548,7 @@ class MediaViewModel(
         searchJob?.cancel()
         detailJob?.cancel()
         mediaCache.clear()
+        calendar.clear()
         _isDiscoverLoading.value = true
         _popularMovies.value = emptyList()
         _popularTvShows.value = emptyList()

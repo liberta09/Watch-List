@@ -22,6 +22,21 @@ object Days {
     }
 
     private fun Long.floorDiv(other: Long): Long = Math.floorDiv(this, other)
+
+    /** [parse] işleminin tersi. */
+    fun format(day: Long): String {
+        val z = day + 719_468
+        val era = z.floorDiv(146_097L)
+        val dayOfEra = z - era * 146_097
+        val yearOfEra = (dayOfEra - dayOfEra / 1_460 + dayOfEra / 36_524 - dayOfEra / 146_096) / 365
+        val dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
+        val m = (5 * dayOfYear + 2) / 153
+        val month = if (m < 10) m + 3 else m - 9
+        return String.format(java.util.Locale.US, "%04d-%02d-%02d", yearOfEra + era * 400 + if (month <= 2) 1 else 0, month, dayOfYear - (153 * m + 2) / 5 + 1)
+    }
+
+    /** 0: pazartesi, 6: pazar. */
+    fun weekday(day: Long): Int = Math.floorMod(day + 3, 7L).toInt()
 }
 
 /** TMDB'deki sezon kaydı; tarih henüz açıklanmadıysa null. */

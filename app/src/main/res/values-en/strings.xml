@@ -1065,4 +1065,24 @@
         <item quantity="one">%1$d badge</item>
         <item quantity="other">%1$d badges</item>
     </plurals>
+    <!-- Calendar -->
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_previous">Previous month</string>
+    <string name="calendar_next">Next month</string>
+    <string name="calendar_today">Today, %1$s</string>
+    <string name="calendar_movie">Movie</string>
+    <string name="calendar_alarm_on">Alarm is on</string>
+    <string name="calendar_two_episodes">Season %1$d, episodes %2$d and %3$d</string>
+    <string name="calendar_month_empty">Nothing this month.</string>
+    <string name="calendar_month_rest_empty">Nothing else this month. Tap an earlier day to look back.</string>
+    <string name="calendar_empty_title">Your calendar is empty for now</string>
+    <string name="calendar_empty_text">Start a show, set an alarm for a new title or add an upcoming movie to your list, and its days will appear here.</string>
+    <plurals name="calendar_season_episodes">
+        <item quantity="one">Season %2$d, %1$d episode at once</item>
+        <item quantity="other">Season %2$d, %1$d episodes at once</item>
+    </plurals>
+    <plurals name="calendar_episodes">
+        <item quantity="one">%1$d episode at once</item>
+        <item quantity="other">%1$d episodes at once</item>
+    </plurals>
 </resources>

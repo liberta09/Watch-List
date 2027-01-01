@@ -64,3 +64,5 @@ val RoundOnImage = Color(0x990B0D12)
 /** Rozet daireleri, [com.kaan.watchlist.domain.model.BadgeKind] sırasıyla; kazanılmayanın kesik çizgisi. */
 val BadgeColors = listOf(WarmAccent, Color(0xFFF2A9BE), Color(0xFFC7B5F5), Color(0xFF8EC5FF), Color(0xFF86D7B0), Color(0xFFD5E08C))
 val BadgeDash = Color(0xFF4A5263)
+/** Takvimde boş gün. */
+val CalendarCell = Color(0xFF12151D)

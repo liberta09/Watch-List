@@ -1050,4 +1050,24 @@
         <item quantity="one">%1$d rozet</item>
         <item quantity="other">%1$d rozet</item>
     </plurals>
+    <!-- Takvim -->
+    <string name="calendar_title">Takvim</string>
+    <string name="calendar_previous">Önceki ay</string>
+    <string name="calendar_next">Sonraki ay</string>
+    <string name="calendar_today">Bugün, %1$s</string>
+    <string name="calendar_movie">Film</string>
+    <string name="calendar_alarm_on">Alarm kurulu</string>
+    <string name="calendar_two_episodes">%1$d. sezon %2$d ve %3$d. bölüm</string>
+    <string name="calendar_month_empty">Bu ay kayıt yok.</string>
+    <string name="calendar_month_rest_empty">Bu ay başka kayıt yok. Geçmiş günlere basarak bakabilirsin.</string>
+    <string name="calendar_empty_title">Takvimin şimdilik boş</string>
+    <string name="calendar_empty_text">Bir diziye başlayınca, yeni bir yapıma alarm kurunca veya çıkacak bir filmi listene ekleyince günleri burada görünür.</string>
+    <plurals name="calendar_season_episodes">
+        <item quantity="one">%2$d. sezon, %1$d bölüm birden</item>
+        <item quantity="other">%2$d. sezon, %1$d bölüm birden</item>
+    </plurals>
+    <plurals name="calendar_episodes">
+        <item quantity="one">%1$d bölüm birden</item>
+        <item quantity="other">%1$d bölüm birden</item>
+    </plurals>
 </resources>

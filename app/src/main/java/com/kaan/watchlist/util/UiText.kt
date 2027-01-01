@@ -55,6 +55,9 @@ object UiText {
         return listOfNotNull(media.year.takeIf { it.isNotBlank() }, length, genreText).joinToString(", ")
     }
 
+    /** Küçük karelerde ve satırlarda yeten boydaki afiş. */
+    fun thumb(posterPath: String?): String = if (posterPath.isNullOrBlank()) "" else "https://image.tmdb.org/t/p/w185$posterPath"
+
     fun releaseDate(media: MediaItem): String? =
         if (media.type == MediaType.TV) media.nextEpisodeAirDate else media.releaseDate
 

@@ -12,6 +12,7 @@ sealed class Screen(val route: String) {
     }
     object Stats : Screen("stats_screen")
     object Goal : Screen("goal")
+    object Calendar : Screen("calendar")
     object Friends : Screen("friends")
     object AddFriend : Screen("add_friend?name={name}") {
         fun createRoute(name: String? = null) = if (name == null) "add_friend" else "add_friend?name=$name"
