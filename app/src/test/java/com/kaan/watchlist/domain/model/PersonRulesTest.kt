@@ -16,6 +16,14 @@ class PersonRulesTest {
     )
 
     @Test
+    fun `oyuncu satiri en cok 12 kisi, sira degismez, ayni kisi bir kez`() {
+        val people = List(15) { CastPerson(it + 1, "K$it", "", null) }
+        assertEquals((1..12).toList(), PersonRules.cast(people).map { it.id })
+        assertEquals(listOf(1, 2), PersonRules.cast(listOf(people[0], people[0].copy(role = "x"), people[1])).map { it.id })
+        assertTrue(PersonRules.cast(listOf(CastPerson(1, " ", "", null))).isEmpty())
+    }
+
+    @Test
     fun `yetiskin, haber, sohbet ve kendisi olarak katildiklari elenir`() {
         val credits = listOf(
             credit(1), credit(2, adult = true), credit(3, MediaType.TV, genres = listOf(18, 10763)), credit(4, MediaType.TV, genres = listOf(10767)),

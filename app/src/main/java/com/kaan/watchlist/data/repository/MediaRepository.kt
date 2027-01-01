@@ -28,12 +28,15 @@ import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.AlarmFetch
 import com.kaan.watchlist.domain.model.AlarmInfo
 import com.kaan.watchlist.domain.model.AlarmRules
+import com.kaan.watchlist.domain.model.CastPerson
 import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
+import com.kaan.watchlist.domain.model.MediaKey
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.OpenShareResult
 import com.kaan.watchlist.domain.model.PersonInfo
+import com.kaan.watchlist.domain.model.PersonRules
 import com.kaan.watchlist.domain.model.PickChoices
 import com.kaan.watchlist.domain.model.PickPage
 import com.kaan.watchlist.domain.model.RemovedRecord
@@ -172,6 +175,10 @@ class MediaRepository(val context: Context) {
     /** Yıl -> film hedefi. */
     val goals: StateFlow<Map<Int, Int>> = goalStore.goals
     fun setGoal(year: Int, count: Int?) = goalStore.set(year, count)
+
+    private val _casts = MutableStateFlow<Map<MediaKey, List<CastPerson>>>(emptyMap())
+    /** Ayrıntısı alınan yapımların oyuncuları; yalnızca bellekte durur. */
+    val casts: StateFlow<Map<MediaKey, List<CastPerson>>> = _casts.asStateFlow()
 
     /** Kişi TMDB'de yoksa null; bağlantı ve sunucu hatası fırlatılır. */
     suspend fun fetchPerson(personId: Int): PersonInfo? = withContext(Dispatchers.Default) {
@@ -1593,6 +1600,10 @@ class MediaRepository(val context: Context) {
             // Listeye yazma Main'de tek adımda yapılır; istek sürerken hesap değiştiyse listeye dokunulmaz.
             withContext(Dispatchers.Main.immediate) {
                 noteAlarmFetch(item.type, item.id, dto.alarmFetch(item.type))
+                dto.credits?.cast?.let { cast ->
+                    val people = PersonRules.cast(cast.mapNotNull { CastPerson(it.id ?: return@mapNotNull null, it.name.orEmpty(), it.character.orEmpty(), it.profilePath) })
+                    _casts.value = _casts.value + (item.mediaKey to people)
+                }
                 if (session != _ownerSession.value) return@withContext freshItem
                 val latest = _myList.value.findMedia(item.id, item.type)
                     ?: _favorites.value.findMedia(item.id, item.type)

@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +68,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -76,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,12 +92,14 @@ import com.kaan.watchlist.data.api.WatchProviderItemDto
 import com.kaan.watchlist.domain.model.AlarmInfo
 import com.kaan.watchlist.domain.model.AlarmOptions
 import com.kaan.watchlist.domain.model.AlarmRules
+import com.kaan.watchlist.domain.model.CastPerson
 import com.kaan.watchlist.domain.model.Days
 import com.kaan.watchlist.domain.model.MediaAlarm
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.NextEpisode
 import com.kaan.watchlist.domain.model.NextEpisodeRules
+import com.kaan.watchlist.domain.model.mediaKey
 import com.kaan.watchlist.navigation.Screen
 import com.kaan.watchlist.domain.friends.SocialKeys
 import com.kaan.watchlist.screens.friends.*
@@ -105,6 +110,7 @@ import com.kaan.watchlist.ui.components.MediaCard
 import com.kaan.watchlist.ui.components.MessageBar
 import com.kaan.watchlist.ui.components.MessagePane
 import com.kaan.watchlist.ui.components.OptionRow
+import com.kaan.watchlist.ui.components.PersonPhoto
 import com.kaan.watchlist.ui.components.PrimaryButton
 import com.kaan.watchlist.ui.components.ProgressLine
 import com.kaan.watchlist.ui.components.RequestTvFocus
@@ -330,8 +336,12 @@ private fun DetailContent(
         }
     }
 
+    val casts by viewModel.casts.collectAsState()
+    val cast = casts[media.mediaKey].orEmpty()
+    var openedPerson by rememberSaveable { mutableStateOf<Int?>(null) }
     val playFocus = remember { FocusRequester() }
-    RequestTvFocus(playFocus, media.id to media.type)
+    val personFocus = remember { FocusRequester() }
+    RequestTvFocus(if (cast.any { it.id == openedPerson }) personFocus else playFocus, media.id to media.type)
 
     val addedText = stringResource(R.string.msg_added_to_list, media.title)
     val window = rememberWindowSize()
@@ -407,9 +417,16 @@ private fun DetailContent(
     }
     val people: @Composable () -> Unit = {
         if (!media.director.isNullOrBlank()) InfoBlock(stringResource(R.string.director), media.director)
-        if (media.cast.isNotEmpty()) InfoBlock(stringResource(R.string.cast), media.cast.joinToString(", "))
+        // Fotoğraflı satır varken adlar bir daha yazılmaz.
+        if (media.cast.isNotEmpty() && cast.isEmpty()) InfoBlock(stringResource(R.string.cast), media.cast.joinToString(", "))
     }
-    val hasPeople = !media.director.isNullOrBlank() || media.cast.isNotEmpty()
+    val hasPeople = !media.director.isNullOrBlank() || (media.cast.isNotEmpty() && cast.isEmpty())
+    val castRow: @Composable (Dp) -> Unit = { side ->
+        CastRow(cast, side, openedPerson, personFocus) {
+            openedPerson = it
+            navController.navigate(Screen.Person.createRoute(it))
+        }
+    }
 
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().scrollWithDpad(listState), contentPadding = PaddingValues(bottom = 60.dp)) {
         if (window.isWide) {
@@ -417,6 +434,7 @@ private fun DetailContent(
                 WideHead(
                     media = media, window = window, onRate = { showRating = true }, playButton = playButton, hasPlay = hasMainButton, unreleased = unreleased, actions = actions,
                     friends = { TitleFriendsRow(titleFriends, media, Modifier.widthIn(max = 480.dp).padding(top = 14.dp), openFriend) },
+                    cast = { if (cast.isNotEmpty()) castRow(0.dp) },
                     panel = {
                         if (media.type == MediaType.TV) {
                             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp)) { episodes(PanelFrame) }
@@ -447,8 +465,12 @@ private fun DetailContent(
                     Spacer(Modifier.height(16.dp))
                     Overview(media)
                     TitleFriendsRow(titleFriends, media, Modifier.padding(top = 18.dp), openFriend)
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(if (cast.isEmpty()) 28.dp else 26.dp))
                 }
+            }
+            if (cast.isNotEmpty()) item(key = "cast") {
+                castRow(window.side)
+                Spacer(Modifier.height(28.dp))
             }
             if (media.type == MediaType.TV) episodes(PageFrame)
             item(key = "providers") { Centered { WatchProviders(watchProviders) } }
@@ -541,6 +563,7 @@ private fun WideHead(
     unreleased: AlarmInfo?,
     actions: @Composable (Modifier) -> Unit,
     friends: @Composable () -> Unit,
+    cast: @Composable () -> Unit,
     panel: @Composable () -> Unit
 ) {
     val roomy = window.width >= 1100.dp
@@ -579,11 +602,38 @@ private fun WideHead(
                     if (hasPlay) Spacer(Modifier.height(8.dp))
                     actions(Modifier.fillMaxWidth())
                 }
+                cast()
             }
             Box(
                 Modifier.width(if (roomy) 460.dp else 380.dp).height(inner)
                     .clip(RoundedCornerShape(24.dp)).background(DetailPanel).padding(horizontal = 24.dp)
             ) { panel() }
+        }
+    }
+}
+
+/** Fotoğraflı oyuncu satırı. [side]: satırın ekran kenarına uzanan boşluğu; geniş ekranda sütunun içinde durur. */
+@Composable
+private fun CastRow(cast: List<CastPerson>, side: Dp, opened: Int?, openedFocus: FocusRequester, onOpen: (Int) -> Unit) {
+    Column(Modifier.padding(top = if (side == 0.dp) 20.dp else 0.dp)) {
+        Text(
+            stringResource(R.string.cast), style = MaterialTheme.typography.titleLarge, color = TextPrimary,
+            modifier = Modifier.padding(start = side, end = side, bottom = 10.dp).semantics { heading() }
+        )
+        LazyRow(contentPadding = PaddingValues(horizontal = side), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(cast, key = { it.id }) { person ->
+                Column(
+                    Modifier.width(86.dp).tvFocusable(shape = Shapes.chip, focusRequester = openedFocus.takeIf { person.id == opened }, onClick = { onOpen(person.id) })
+                        .semantics(mergeDescendants = true) { role = Role.Button }.padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    PersonPhoto(UiText.thumb(person.photo), person.name, Modifier.size(78.dp).clip(CircleShape), 30.dp)
+                    Spacer(Modifier.height(8.dp))
+                    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
+                    Text(person.name, style = style.copy(fontWeight = FontWeight.Bold), color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (person.role.isNotBlank()) Text(person.role, style = style, color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                }
+            }
         }
     }
 }

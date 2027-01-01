@@ -1,5 +1,8 @@
 package com.kaan.watchlist.domain.model
 
+/** Detaydaki oyuncu satırında bir kişi. */
+data class CastPerson(val id: Int, val name: String, val role: String, val photo: String?)
+
 /** Kişinin TMDB'deki tek bir rol kaydı; aynı yapımda birden çok olabilir. */
 data class PersonCredit(
     val id: Int,
@@ -40,9 +43,12 @@ enum class PersonSort { KNOWN, NEWEST }
 
 /** Oyuncu sayfasının kuralları. */
 object PersonRules {
+    const val CAST_MAX = 12
     private const val NEWS = 10763
     private const val TALK = 10767
     private val SELF = Regex("""^(self|himself|herself|themselves|kendisi)(?=$|[\s(,:])""", RegexOption.IGNORE_CASE)
+
+    fun cast(people: List<CastPerson>): List<CastPerson> = people.filter { it.name.isNotBlank() }.distinctBy { it.id }.take(CAST_MAX)
 
     /** "Self - Host" veya "Himself / Narrator (voice)" gibi bir rolün ilk parçası kendisiyse kişi oynamamıştır. */
     fun isSelf(role: String): Boolean = SELF.containsMatchIn(role.trim())

@@ -249,6 +249,7 @@ class MediaViewModel(
     fun playKeys(items: List<com.kaan.watchlist.util.PlayProgressItem>): Set<MediaKey> = items.map { it.tmdbId to it.mediaType }.toSet()
 
     // --- Oyuncular ---
+    val casts = repository.casts
     val person = PersonBoard(repository, viewModelScope)
 
     // --- Ne izlesem? ---
