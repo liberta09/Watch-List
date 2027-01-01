@@ -96,6 +96,53 @@ fun feedText(activity: SocialActivity, own: MediaItem?, friendAt: EpisodeAt?): S
     return if (activity.favorite) stringResource(R.string.friends_also_favorite, text) else text
 }
 
+/** Kullanıcının kendi hareketi, puanı ve zamanıyla: "Filmi izledin, 9 verdin, 20 dk". */
+@Composable
+fun ownText(activity: SocialActivity, now: Long): String {
+    val kind = FeedRules.text(activity, null, null)
+    val text = when (kind) {
+        FeedText.MovieWatched -> stringResource(R.string.friends_you_movie_watched)
+        FeedText.ShowFinished -> stringResource(R.string.friends_you_show_finished)
+        FeedText.Started -> stringResource(R.string.friends_you_started)
+        FeedText.Favorite -> stringResource(R.string.friends_you_favorite)
+        FeedText.Rated -> stringResource(R.string.friends_you_rated, activity.rating ?: 0)
+        is FeedText.SeasonFinished -> stringResource(R.string.friends_you_season_finished, kind.season)
+        is FeedText.EpisodeCount -> pluralStringResource(R.plurals.friends_you_episodes_watched, kind.count, kind.count)
+        // Kendi hareketinde karşılaştırılacak kimse yoktur; kural bunu üretmez.
+        is FeedText.Ahead -> pluralStringResource(R.plurals.friends_you_episodes_watched, activity.episodes.size, activity.episodes.size)
+        is FeedText.Episodes -> {
+            val numbers = kind.numbers
+            if (numbers.size == 1) stringResource(R.string.friends_you_episode_one, kind.season, numbers[0])
+            else {
+                val list = if (numbers.size > 3) "${numbers.first()}-${numbers.last()}" else joinNames(numbers.map { it.toString() })
+                stringResource(R.string.friends_episode_list, pluralStringResource(R.plurals.friends_you_episodes_watched, kind.count, kind.count), kind.season, list)
+            }
+        }
+    }
+    val action = if (activity.favorite && kind != FeedText.Favorite) stringResource(R.string.friends_you_also_favorite, text) else text
+    val rating = activity.rating?.takeIf { kind != FeedText.Rated }?.let { stringResource(R.string.friends_you_gave, it) }
+    return listOfNotNull(action, rating, ownTime(activity.at, now)).joinToString(", ")
+}
+
+/** Bugün geçen süre, dün "dün", öncesinde gün ve ay. */
+@Composable
+private fun ownTime(at: Long, now: Long): String = when (localDay(now) - localDay(at)) {
+    0L -> timeText(at, now)
+    1L -> stringResource(R.string.friends_you_yesterday)
+    else -> SimpleDateFormat(if (isTurkish) "d MMMM" else "MMMM d", UiText.locale).format(Date(at))
+}
+
+/** "Elif", "Elif ve Mert", "Zeynep, Can ve Mert". */
+@Composable
+fun joinNames(names: List<String>): String =
+    if (names.size < 2) names.firstOrNull().orEmpty() else stringResource(R.string.friends_and, names.dropLast(1).joinToString(", "), names.last())
+
+/** "Elif beğendi", "Elif ve Mert beğendi", "Elif ve 2 kişi beğendi". */
+@Composable
+fun likeTitle(people: List<Person>): String =
+    if (people.size < 3) stringResource(R.string.friends_liked, joinNames(people.map { it.name }))
+    else pluralStringResource(R.plurals.friends_liked_more, people.size - 1, people.size - 1, people[0].name)
+
 @Composable
 fun lockText(lock: SpoilerLock): String = when (lock) {
     is SpoilerLock.UntilEpisode -> lock.season?.let { stringResource(R.string.friends_lock_season, it, lock.episode) } ?: stringResource(R.string.friends_lock_episode, lock.episode)

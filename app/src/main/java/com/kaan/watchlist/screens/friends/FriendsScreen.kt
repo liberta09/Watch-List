@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -169,6 +170,25 @@ private fun FriendsContent(navController: NavController, viewModel: MediaViewMod
     val headFocus = remember { FocusRequester() }
     RequestTvFocus(headFocus)
 
+    val liked = rememberLiked(viewModel)
+    val likeNews = remember(liked) { LikeRules.news(liked) }
+    // Pencere açıldığında yeni olan beğeniler; null: kapalı. Görüldükten sonra da pencere kapanana kadar "Yeni"de dururlar.
+    var openedLikes by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    val shownLikes = remember(openedLikes, liked.isEmpty()) { openedLikes?.let { LikeRules.withNew(liked, it.toSet()) }.orEmpty() }
+    val likesCard: @Composable (LikeNews, Modifier) -> Unit = { news, modifier ->
+        LikesCard(news, colors, modifier) {
+            val unseen = LikeRules.unseen(liked)
+            openedLikes = ArrayList(unseen)
+            viewModel.friends.markLikesSeen(unseen)
+        }
+    }
+    if (shownLikes.isNotEmpty()) {
+        LikesWindow(shownLikes, color, now, onClose = { openedLikes = null }) {
+            openedLikes = null
+            openTitle(it.key, it.title, it.poster)
+        }
+    }
+
     PullToRefreshBox(isRefreshing = load.loading, onRefresh = { viewModel.friends.refresh(force = true) }, modifier = Modifier.fillMaxSize()) {
         if (window.isWide && !window.isShort) {
             Column(Modifier.fillMaxSize()) {
@@ -187,6 +207,7 @@ private fun FriendsContent(navController: NavController, viewModel: MediaViewMod
                         wideFeed(days, row)
                     }
                     LazyColumn(Modifier.width(if (window.width < 1100.dp) 260.dp else 320.dp).fillMaxHeight(), contentPadding = PaddingValues(top = if (window.height < 620.dp) 12.dp else 32.dp, bottom = 40.dp)) {
+                        if (likeNews != null) item { likesCard(likeNews, Modifier.padding(bottom = 26.dp)) }
                         item { Heading(androidx.compose.ui.res.pluralStringResource(R.plurals.friends_count, data.people.size, data.people.size)) }
                         items(data.people, key = { it.uid }) { friend -> FriendRow(friend, data.watching[friend.uid], color(friend.uid)) { openProfile(friend.uid) } }
                     }
@@ -221,6 +242,7 @@ private fun FriendsContent(navController: NavController, viewModel: MediaViewMod
                         }
                     }
                 }
+                if (likeNews != null) item(key = "likes") { likesCard(likeNews, Modifier.padding(start = window.side, end = window.side, top = 22.dp)) }
                 item(key = "feed") { Heading(stringResource(R.string.friends_feed), Modifier.padding(start = window.side, end = window.side, top = 26.dp)) }
                 if (days.isEmpty()) item { FeedEmpty(Modifier.padding(horizontal = window.side)) }
                 days.forEach { day ->

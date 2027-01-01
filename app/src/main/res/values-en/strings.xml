@@ -911,6 +911,21 @@
     <string name="friends_name_changed">Your username is now @%1$s</string>
     <string name="friends_login_needed">Log in to use Friends</string>
     <string name="delete_err_friends_unknown">Your shared codes were deleted. We could not confirm that your friends data was deleted; your list and account are still here. Try again.</string>
+    <string name="friends_liked">%1$s liked this</string>
+    <string name="friends_liked_new">new</string>
+    <string name="friends_liked_title">Your liked activity</string>
+    <string name="friends_liked_recent">New</string>
+    <string name="friends_liked_before">Earlier</string>
+    <string name="friends_you_movie_watched">You watched the movie</string>
+    <string name="friends_you_show_finished">You finished the show</string>
+    <string name="friends_you_season_finished">You finished season %1$d</string>
+    <string name="friends_you_started">You just started</string>
+    <string name="friends_you_favorite">You added it to favorites</string>
+    <string name="friends_you_also_favorite">%1$s, added it to favorites</string>
+    <string name="friends_you_rated">You rated it %1$d</string>
+    <string name="friends_you_gave">rated it %1$d</string>
+    <string name="friends_you_episode_one">You watched season %1$d episode %2$d</string>
+    <string name="friends_you_yesterday">yesterday</string>
     <plurals name="friends_ahead">
         <item quantity="one">%2$s is %1$d episode ahead</item>
         <item quantity="other">%2$s is %1$d episodes ahead</item>
@@ -978,5 +993,13 @@
     <plurals name="friends_change_wait">
         <item quantity="one">You can change your name again in %1$d day.</item>
         <item quantity="other">You can change your name again in %1$d days.</item>
+    </plurals>
+    <plurals name="friends_liked_more">
+        <item quantity="one">%2$s and %1$d other liked this</item>
+        <item quantity="other">%2$s and %1$d others liked this</item>
+    </plurals>
+    <plurals name="friends_you_episodes_watched">
+        <item quantity="one">You watched %1$d episode</item>
+        <item quantity="other">You watched %1$d episodes</item>
     </plurals>
 </resources>

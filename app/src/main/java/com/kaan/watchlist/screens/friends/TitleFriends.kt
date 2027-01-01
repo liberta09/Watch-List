@@ -2,6 +2,7 @@ package com.kaan.watchlist.screens.friends
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -101,7 +102,7 @@ internal fun EpisodeFriends(friends: List<TitleFriend>, season: Int, episode: In
 
 /**
  * Keşfet'teki arkadaş satırı. Birlikte izlenen dizi varsa kimin nerede olduğu, yoksa bugünkü en yeni hareket yazar.
- * Arkadaş veya haber yoksa hiç çizilmez.
+ * Görülmemiş beğeni varsa haber odur. Arkadaş veya haber yoksa hiç çizilmez.
  */
 @Composable
 internal fun friendsNews(viewModel: MediaViewModel): FriendsNews? {
@@ -109,9 +110,11 @@ internal fun friendsNews(viewModel: MediaViewModel): FriendsNews? {
     val data by viewModel.friends.data.collectAsState()
     val counts by viewModel.friends.counts.collectAsState()
     val myList by viewModel.myList.collectAsState()
+    val liked = rememberLiked(viewModel)
     LaunchedEffect(account.status) { viewModel.friends.refresh() }
     if (!account.isOn || data.people.isEmpty()) return null
-    return remember(account.muted, data, counts, myList) {
+    return remember(account.muted, data, counts, myList, liked) {
+        LikeRules.news(liked)?.takeIf { it.isNew }?.let { return@remember FriendsNews(null, null, emptyList(), emptyList(), data.people, it) }
         val now = System.currentTimeMillis()
         val show = TogetherRules.shows(myList, data.watching.filterKeys { it !in account.muted }, counts, now).firstOrNull()
         val today = FeedRules.feed(data.activity, account.muted).filter { localDay(it.activity.at) == localDay(now) }
@@ -122,28 +125,51 @@ internal fun friendsNews(viewModel: MediaViewModel): FriendsNews? {
     }
 }
 
-internal class FriendsNews(val note: PlaceNote?, val show: String?, val today: List<FeedEntry>, val faces: List<Person>, val people: List<Person>)
+internal class FriendsNews(val note: PlaceNote?, val show: String?, val today: List<FeedEntry>, val faces: List<Person>, val people: List<Person>, val likes: LikeNews? = null)
 
 @Composable
 internal fun FriendsNewsCard(news: FriendsNews, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = rememberFriendColors(news.people)
+    if (news.likes != null) return LikesCard(news.likes, colors, modifier, showNew = false, onClick = onClick)
     fun name(uid: String) = news.people.find { it.uid == uid }?.name.orEmpty()
     val latest = news.today.firstOrNull()
     val title = news.note?.let { rowNoteText(it, name(it.uid)) } ?: latest?.let { "${name(it.uid)}, ${it.activity.title}" }.orEmpty()
     val subtitle = if (news.today.isNotEmpty()) pluralStringResource(R.plurals.friends_row_news, news.today.size, news.today.size) else news.show.orEmpty()
+    NewsCard(news.faces, colors, title, modifier, onClick) {
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Arkadaş haberlerinin ortak kartı. [description] verilirse ekran okuyucu onu okur. */
+@Composable
+internal fun NewsCard(
+    faces: List<Person>,
+    colors: Map<String, Color>,
+    title: String,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    description: String? = null,
+    dot: Boolean = false,
+    subtitle: @Composable () -> Unit
+) {
     val shape = RoundedCornerShape(18.dp)
     Row(
-        modifier.fillMaxWidth().tvFocusable(shape = shape, scaleOnFocus = 1.01f, onClick = onClick).semantics(mergeDescendants = true) { role = Role.Button }
+        modifier.fillMaxWidth().tvFocusable(shape = shape, scaleOnFocus = 1.01f, onClick = onClick)
+            .semantics(mergeDescendants = true) { role = Role.Button; if (description != null) contentDescription = description }
             .clip(shape).background(SurfaceColor).heightIn(min = 64.dp).padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AvatarStack(news.faces.map { it.letter to (colors[it.uid] ?: FriendColors[0]) }, 38.dp, 12.dp, SurfaceColor)
+        AvatarStack(faces.map { it.letter to (colors[it.uid] ?: FriendColors[0]) }, 38.dp, 12.dp, SurfaceColor)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            subtitle()
         }
         Spacer(Modifier.width(8.dp))
+        if (dot) {
+            Box(Modifier.size(9.dp).background(WarmAccent, CircleShape))
+            Spacer(Modifier.width(12.dp))
+        }
         WlIcon(R.drawable.ic_wl_chevron_right, tint = TextMuted, size = 18.dp)
     }
 }

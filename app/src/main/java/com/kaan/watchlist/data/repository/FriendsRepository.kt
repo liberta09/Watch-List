@@ -133,6 +133,13 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
     /** Paylaşılan kopyanın buluttaki güncel hali; canlı dinlenir, böylece başka cihazın yazdığı yeniden yazılmaz. */
     private val cloudCopy = MutableStateFlow<SocialCopy?>(null)
     private val cloudActivity = MutableStateFlow<Map<String, SocialActivity>>(emptyMap())
+    /** Kullanıcının kendi hareketleri. */
+    val ownActivity: StateFlow<Map<String, SocialActivity>> = cloudActivity.asStateFlow()
+    private val _likesSeen = MutableStateFlow<Set<String>>(emptySet())
+    /** Bu cihazda görülmüş beğeniler ([LikeRules.seenKey]). */
+    val likesSeen: StateFlow<Set<String>> = _likesSeen.asStateFlow()
+    /** Kullanıcının beğenileri son okumada alınabildi. */
+    private var ownLikesRead = false
     private val writing = Mutex()
     private val changes = MutableStateFlow<List<ManualChange>>(emptyList())
     private val newChange = MutableStateFlow(0)
@@ -186,6 +193,7 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
         val current = newUid
         _account.value = FriendsAccount(FriendsStatus.LOADING, settings = cachedSettings(current))
         changes.value = readChanges(current)
+        _likesSeen.value = prefs.getStringSet(AccountKeys.friendLikesSeen(current), null).orEmpty().toSet()
         val job = SupervisorJob(scope.coroutineContext[Job])
         session = job
         val sessionScope = CoroutineScope(job + Dispatchers.Main.immediate)
@@ -220,6 +228,7 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
         ownLoaded = false
         ownProfile = null
         changes.value = emptyList()
+        _likesSeen.value = emptySet()
         connected.value = false
         localChange = false
         _account.value = FriendsAccount()
@@ -237,6 +246,7 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
         refreshJob?.cancel()
         cloudCopy.value = null
         cloudActivity.value = emptyMap()
+        ownLikesRead = false
         dropped.clear()
         refused.clear()
         profileTimes.clear()
@@ -250,7 +260,7 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
     }
 
     private fun forgetLocal(oldUid: String) {
-        prefs.edit().remove(AccountKeys.friendSettings(oldUid)).remove(AccountKeys.friendChanges(oldUid)).apply()
+        prefs.edit().remove(AccountKeys.friendSettings(oldUid)).remove(AccountKeys.friendChanges(oldUid)).remove(AccountKeys.friendLikesSeen(oldUid)).apply()
     }
 
     private fun listen(path: String, onDenied: () -> Unit = {}, onData: (DataSnapshot) -> Unit): ValueEventListener {
@@ -648,7 +658,7 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
         if (withTimeoutOrNull(5_000) { connected.first { it } } == null) return@coroutineScope FriendsError.NETWORK
         val list = FriendsRemote.read("friends/$current")
         list.error?.let { return@coroutineScope it }
-        val ownLikes = async { likes(FriendsRemote.read("likes/$current").value) }
+        val ownLikes = async { FriendsRemote.read("likes/$current") }
         val reads = list.map.entries.map { (key, since) ->
             async {
                 val friend = key.toString()
@@ -671,15 +681,37 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
         if (gone.isNotEmpty()) FriendsRemote.write(gone.flatMap { listOf("friends/$current/$it" to null, "friends/$it/$current" to null) }.toMap())
         if (uid != current) return@coroutineScope null
         val colored = people.associateBy { it.person!!.uid }
+        // Okunamayan beğeniler "beğeni yok" sayılmaz; son bilinen hal kalır.
+        val likesRead = ownLikes.await()
+        if (uid != current) return@coroutineScope null
+        ownLikesRead = likesRead.ok
+        val myLikes = if (likesRead.ok) likes(likesRead.value) else _data.value.likes[current].orEmpty()
         _data.value = FriendsData(
             people = people.sortedByDescending { read -> maxOf(read.activity.values.maxOfOrNull { it.at } ?: 0L, read.watching.values.maxOfOrNull { it.at } ?: 0L) }.map { it.person!! },
             watching = colored.mapValues { it.value.watching },
             activity = colored.mapValues { it.value.activity },
-            likes = colored.mapValues { it.value.likes } + (current to ownLikes.await()),
+            likes = colored.mapValues { it.value.likes } + (current to myLikes),
             loaded = true
         )
+        pruneLikesSeen(current)
         launch { cleanSent(current) }
         null
+    }
+
+    /** Ekranda gösterilen beğeniler bir daha "yeni" sayılmaz. */
+    fun markLikesSeen(keys: Set<String>) {
+        val current = uid ?: return
+        saveLikesSeen(current, _likesSeen.value + keys)
+    }
+
+    /** Artık var olmayan beğenilerin kaydını siler; yalnızca beğeniler ve hareketler gerçekten okunduysa. */
+    private fun pruneLikesSeen(current: String) =
+        saveLikesSeen(current, LikeRules.prune(_likesSeen.value, _data.value.likes[current].takeIf { ownLikesRead }, cloudActivity.value.takeIf { cloudCopy.value != null }))
+
+    private fun saveLikesSeen(current: String, seen: Set<String>) {
+        if (seen == _likesSeen.value) return
+        prefs.edit().putStringSet(AccountKeys.friendLikesSeen(current), seen).apply()
+        _likesSeen.value = seen
     }
 
     private fun likes(raw: Any?): Map<String, Set<String>> = (raw as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to keys(it.value) }
@@ -791,6 +823,7 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
                 if (uid != current || !_account.value.isOn) return@launch
                 cloudActivity.value = activity
                 cloudCopy.value = copy
+                pruneLikesSeen(current)
             }
         }
         combine(

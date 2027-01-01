@@ -896,6 +896,21 @@
     <string name="friends_name_changed">Kullanıcı adın @%1$s oldu</string>
     <string name="friends_login_needed">Arkadaşlar için giriş yapmalısın</string>
     <string name="delete_err_friends_unknown">Paylaştığın kodlar silindi. Arkadaşlar verinin silindiği doğrulanamadı, listen ve hesabın duruyor. Yeniden dene.</string>
+    <string name="friends_liked">%1$s beğendi</string>
+    <string name="friends_liked_new">yeni</string>
+    <string name="friends_liked_title">Beğenilen hareketlerin</string>
+    <string name="friends_liked_recent">Yeni</string>
+    <string name="friends_liked_before">Daha önce</string>
+    <string name="friends_you_movie_watched">Filmi izledin</string>
+    <string name="friends_you_show_finished">Diziyi bitirdin</string>
+    <string name="friends_you_season_finished">%1$d. sezonu bitirdin</string>
+    <string name="friends_you_started">Yeni başladın</string>
+    <string name="friends_you_favorite">Favorilerine ekledin</string>
+    <string name="friends_you_also_favorite">%1$s, favorilerine ekledin</string>
+    <string name="friends_you_rated">%1$d puan verdin</string>
+    <string name="friends_you_gave">%1$d verdin</string>
+    <string name="friends_you_episode_one">%1$d. sezon %2$d. bölümü izledin</string>
+    <string name="friends_you_yesterday">dün</string>
     <plurals name="friends_ahead">
         <item quantity="one">%2$s %1$d bölüm önde</item>
         <item quantity="other">%2$s %1$d bölüm önde</item>
@@ -963,5 +978,13 @@
     <plurals name="friends_change_wait">
         <item quantity="one">Adını %1$d gün sonra yeniden değiştirebilirsin.</item>
         <item quantity="other">Adını %1$d gün sonra yeniden değiştirebilirsin.</item>
+    </plurals>
+    <plurals name="friends_liked_more">
+        <item quantity="one">%2$s ve %1$d kişi beğendi</item>
+        <item quantity="other">%2$s ve %1$d kişi beğendi</item>
+    </plurals>
+    <plurals name="friends_you_episodes_watched">
+        <item quantity="one">%1$d bölüm izledin</item>
+        <item quantity="other">%1$d bölüm izledin</item>
     </plurals>
 </resources>
