@@ -48,9 +48,10 @@ class WatchListWidget : GlanceAppWidget() {
     companion object {
         private val SMALL_SQUARE = DpSize(180.dp, 110.dp)
         private val LARGE_SQUARE = DpSize(250.dp, 220.dp)
+        private val TALL = DpSize(250.dp, 290.dp)
     }
 
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL_SQUARE, LARGE_SQUARE))
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL_SQUARE, LARGE_SQUARE, TALL))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = WidgetData.loadWidgetData(context)
@@ -58,6 +59,8 @@ class WatchListWidget : GlanceAppWidget() {
         provideContent {
             val size = LocalSize.current
             val isSmall = size.height < 180.dp
+            val (weekRows, continueRows) = if (isSmall) 2 to 0
+            else widgetRows(size.height.value, LocalContext.current.resources.configuration.fontScale, state.thisWeek.size, state.continueWatching.size)
 
             Column(
                 modifier = GlanceModifier
@@ -91,7 +94,7 @@ class WatchListWidget : GlanceAppWidget() {
                 if (state.thisWeek.isEmpty()) {
                     EmptyText(context.getString(R.string.widget_empty_upcoming))
                 } else {
-                    state.thisWeek.take(if (isSmall) 2 else 3).forEach { row ->
+                    state.thisWeek.take(weekRows).forEach { row ->
                         MediaRow(row)
                     }
                 }
@@ -103,7 +106,7 @@ class WatchListWidget : GlanceAppWidget() {
                     if (state.continueWatching.isEmpty()) {
                         EmptyText(context.getString(R.string.widget_empty_continue))
                     } else {
-                        state.continueWatching.take(2).forEach { row ->
+                        state.continueWatching.take(continueRows).forEach { row ->
                             MediaRow(row)
                         }
                     }
