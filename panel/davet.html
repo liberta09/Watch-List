@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title>Watch List daveti</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; background: #0B0D12; color: #C5CAD4; font: 17px/1.5 Figtree, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  main { width: 100%; max-width: 420px; margin: 0 auto; padding: 32px 20px; }
+  .brand { color: #9AA1AF; font-weight: 600; margin: 0 0 20px; }
+  h1 { color: #F4F5F7; font-size: 32px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 12px; overflow-wrap: anywhere; }
+  p { margin: 0 0 24px; }
+  a.button { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 12px 20px; margin-bottom: 12px; border-radius: 16px; background: #2C3240; color: #F4F5F7; font-weight: 700; text-decoration: none; }
+  a.button.main { background: #F4F5F7; color: #0B0D12; }
+  a.button:focus-visible { outline: 3px solid #4C9AFF; outline-offset: 3px; }
+  small { display: block; margin-top: 12px; color: #9AA1AF; font-size: 15px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">Watch List</div>
+  <h1 id="title">Watch List daveti</h1>
+  <p id="text">Bu davet bağlantısı eksik veya hatalı. Arkadaşından bağlantıyı yeniden göndermesini iste.</p>
+  <a class="button main" id="open" hidden>Uygulamada aç</a>
+  <a class="button" id="download" href="https://github.com/liberta09/Watch-List/releases/latest">Uygulamayı indir</a>
+  <small id="hint" hidden></small>
+</main>
+<script>
+// Ad yalnızca uygulamadaki biçime tam uyuyorsa kullanılır ve sayfaya düz metin olarak (textContent) yazılır.
+(function () {
+  var tr = !/^en/i.test(navigator.language || 'tr');
+  var name = (new URLSearchParams(location.search).get('u') || '').replace(/^@/, '').toLowerCase();
+  var valid = /^[a-z][a-z0-9_]{2,19}$/.test(name);
+  var put = function (id, text) { document.getElementById(id).textContent = text; };
+  if (!tr) {
+    document.documentElement.lang = 'en';
+    document.title = 'Watch List invitation';
+    put('title', 'Watch List invitation');
+    put('text', 'This invitation link is incomplete or wrong. Ask your friend to send it again.');
+    put('open', 'Open in the app');
+    put('download', 'Download the app');
+  }
+  if (!valid) return;
+  put('title', tr ? '@' + name + " seni Watch List'e çağırıyor" : '@' + name + ' invites you to Watch List');
+  put('text', tr ? 'Aynı dizide kim nerede, kim ne kadar beğendi, tek bakışta görün.' : 'See who is where in a show and how much everyone liked it.');
+  put('hint', tr ? 'Bağlantı açılmazsa uygulamada Arkadaşlar, Arkadaş ekle bölümünde @' + name + ' adını ara.'
+                 : 'If the link does not open, search for @' + name + ' in the app under Friends, Add friend.');
+  var open = document.getElementById('open');
+  open.href = 'watchlist://davet/' + name;
+  open.hidden = false;
+  document.getElementById('hint').hidden = false;
+})();
+</script>
+</body>
+</html>
