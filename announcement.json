@@ -1,10 +1,10 @@
 {
   "enabled": true,
-  "id": "announcement_014",
-  "title": "Arkadaşlar geldi",
-  "message": "Aynı dizide kim kaçıncı bölümde, tek bakışta gör. Keşfet'in sağ üstündeki kişi simgesine bas, kullanıcı adını seç ve arkadaşlarını çağır. Açmadan hiçbir bilgin paylaşılmaz, notların hiç görünmez.",
+  "id": "announcement_015",
+  "title": "Kim beğendi, gör",
+  "message": "Arkadaşların bir hareketini beğenince artık Keşfet'te ve Arkadaşlar'da görürsün. Karta bas, hangisini kimin beğendiği açılsın. Eksik kalan film ve dizi açıklamaları düzeldi, logomuz da yenilendi.",
   "buttonText": "Harika!",
-  "titleEn": "Friends are here",
-  "messageEn": "See who is on which episode at a glance. Tap the people icon at the top right of Discover, pick a username and invite your friends. Nothing is shared until you turn it on, and your notes are never visible.",
+  "titleEn": "See who liked it",
+  "messageEn": "When friends like your activity, you now see it in Discover and Friends. Tap the card to see who liked what. Missing movie and show descriptions are fixed, and we have a new logo.",
   "buttonTextEn": "Great!"
 }
