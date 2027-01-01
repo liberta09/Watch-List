@@ -58,6 +58,9 @@ object UiText {
     /** Küçük karelerde ve satırlarda yeten boydaki afiş. */
     fun thumb(posterPath: String?): String = if (posterPath.isNullOrBlank()) "" else "https://image.tmdb.org/t/p/w185$posterPath"
 
+    /** Izgaradaki afiş; en büyük boydakinden hafiftir. */
+    fun posterUrl(posterPath: String?): String = if (posterPath.isNullOrBlank()) "" else "https://image.tmdb.org/t/p/w342$posterPath"
+
     fun releaseDate(media: MediaItem): String? =
         if (media.type == MediaType.TV) media.nextEpisodeAirDate else media.releaseDate
 

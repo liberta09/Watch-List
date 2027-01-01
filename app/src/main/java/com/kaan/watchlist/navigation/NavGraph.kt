@@ -28,6 +28,7 @@ import com.kaan.watchlist.screens.GoalScreen
 import com.kaan.watchlist.screens.HomeScreen
 import com.kaan.watchlist.screens.InfoScreen
 import com.kaan.watchlist.screens.LoginScreen
+import com.kaan.watchlist.screens.PersonScreen
 import com.kaan.watchlist.screens.PickResultScreen
 import com.kaan.watchlist.screens.PickScreen
 import com.kaan.watchlist.screens.RegisterScreen
@@ -150,6 +151,9 @@ fun SetupNavGraph(
             val mediaId = entry.arguments?.getInt("mediaId") ?: 0
             val mediaType = if (entry.arguments?.getString("type") == MediaType.TV.name) MediaType.TV else MediaType.MOVIE
             DetailScreen(navController = navController, viewModel = sharedViewModel, mediaId = mediaId, mediaType = mediaType)
+        }
+        composable(route = Screen.Person.route, arguments = listOf(navArgument("personId") { type = NavType.IntType })) { entry ->
+            PersonScreen(navController = navController, viewModel = sharedViewModel, personId = entry.arguments?.getInt("personId") ?: 0)
         }
         composable(route = Screen.Friends.route) {
             FriendsScreen(navController = navController, viewModel = sharedViewModel)

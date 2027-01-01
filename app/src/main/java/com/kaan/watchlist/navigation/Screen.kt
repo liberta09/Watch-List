@@ -10,6 +10,9 @@ sealed class Screen(val route: String) {
     object Detail : Screen("detail_screen/{type}/{mediaId}") {
         fun createRoute(type: MediaType, mediaId: Int) = "detail_screen/${type.name}/$mediaId"
     }
+    object Person : Screen("person/{personId}") {
+        fun createRoute(personId: Int) = "person/$personId"
+    }
     object Stats : Screen("stats_screen")
     object Goal : Screen("goal")
     object Calendar : Screen("calendar")

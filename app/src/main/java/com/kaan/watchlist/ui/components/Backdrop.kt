@@ -11,6 +11,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -37,6 +38,13 @@ fun Backdrop(url: String?, height: Dp, vararg scrims: Brush, modifier: Modifier 
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(AppBackground))
         }
     }
+}
+
+/** Izgaranın yan boşluğunu aşıp ekranın kenarına kadar uzar. */
+fun Modifier.layoutBleed(side: Dp): Modifier = layout { measurable, constraints ->
+    val extra = side.roundToPx() * 2
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
 /** Ayarlar görselinin kararması; ad ve sayılar açık renkli sahnede de okunur. */

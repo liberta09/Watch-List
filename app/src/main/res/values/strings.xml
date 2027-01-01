@@ -1151,4 +1151,24 @@
         <item quantity="one">%1$d film</item>
         <item quantity="other">%1$d film</item>
     </plurals>
+
+    <!-- Oyuncular -->
+    <string name="person_actor">Oyuncu</string>
+    <plurals name="person_age">
+        <item quantity="one">Oyuncu, %1$d yaşında</item>
+        <item quantity="other">Oyuncu, %1$d yaşında</item>
+    </plurals>
+    <string name="person_years">Oyuncu, %1$s</string>
+    <plurals name="person_watched">
+        <item quantity="one">yapımını izledin, toplam %1$d</item>
+        <item quantity="other">yapımını izledin, toplam %1$d</item>
+    </plurals>
+    <string name="person_titles">Filmleri ve dizileri</string>
+    <string name="person_sort_known">En bilinen</string>
+    <string name="person_sort_newest">En yeni</string>
+    <string name="person_soon">Yakında</string>
+    <string name="person_no_titles">Bu oyuncunun gösterilecek filmi veya dizisi yok.</string>
+    <string name="person_not_found">Bu oyuncu bulunamadı.</string>
+    <string name="person_offline">Oyuncunun yapımlarını görmek için internet gerekiyor.</string>
+    <string name="person_failed">Oyuncunun bilgileri alınamadı.</string>
 </resources>

@@ -4,7 +4,11 @@ import com.google.gson.annotations.SerializedName
 import com.kaan.watchlist.domain.model.AlarmFetch
 import com.kaan.watchlist.domain.model.AlarmInfo
 import com.kaan.watchlist.domain.model.AlarmRules
+import com.kaan.watchlist.domain.model.Days
 import com.kaan.watchlist.domain.model.MediaType
+import com.kaan.watchlist.domain.model.PersonCredit
+import com.kaan.watchlist.domain.model.PersonInfo
+import com.kaan.watchlist.domain.model.PersonRules
 import com.kaan.watchlist.domain.model.SeasonDate
 import retrofit2.http.GET
 import retrofit2.http.Path
@@ -154,6 +158,14 @@ interface TmdbApi {
         @Query("api_key") apiKey: String,
         @Query("language") language: String = "tr-TR"
     ): TvSeasonResponseDto
+
+    @GET("3/person/{person_id}")
+    suspend fun getPerson(
+        @Path("person_id") personId: Int,
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String,
+        @Query("append_to_response") append: String = "combined_credits"
+    ): PersonDto
 }
 
 data class TmdbResponse(
@@ -284,3 +296,53 @@ data class EpisodeDto(
     @SerializedName("runtime") val runtime: Int?,
     @SerializedName("still_path") val stillPath: String?
 )
+
+data class PersonDto(
+    @SerializedName("id") val id: Int,
+    @SerializedName("name") val name: String?,
+    @SerializedName("profile_path") val profilePath: String?,
+    @SerializedName("birthday") val birthday: String?,
+    @SerializedName("deathday") val deathday: String?,
+    @SerializedName("combined_credits") val credits: PersonCreditsDto?
+)
+
+data class PersonCreditsDto(@SerializedName("cast") val cast: List<PersonCreditDto>?)
+
+data class PersonCreditDto(
+    @SerializedName("id") val id: Int?,
+    @SerializedName("media_type") val mediaType: String?,
+    @SerializedName("title") val title: String?,
+    @SerializedName("name") val name: String?,
+    @SerializedName("character") val character: String?,
+    @SerializedName("poster_path") val posterPath: String?,
+    @SerializedName("backdrop_path") val backdropPath: String?,
+    @SerializedName("release_date") val releaseDate: String?,
+    @SerializedName("first_air_date") val firstAirDate: String?,
+    @SerializedName("overview") val overview: String?,
+    @SerializedName("vote_average") val voteAverage: Double?,
+    @SerializedName("vote_count") val voteCount: Int?,
+    @SerializedName("popularity") val popularity: Double?,
+    @SerializedName("adult") val adult: Boolean?,
+    @SerializedName("genre_ids") val genreIds: List<Int>?
+)
+
+/** Yapımları elenmiş ve tekilleştirilmiş kişi. Yapım listesi gelmediyse null. */
+fun PersonDto.toInfo(): PersonInfo? {
+    val cast = credits?.cast ?: return null
+    return PersonInfo(
+        id, name.orEmpty(), profilePath, birthday?.ifBlank { null }, deathday?.ifBlank { null },
+        PersonRules.titles(cast.mapNotNull { dto ->
+            val type = when (dto.mediaType) {
+                "movie" -> MediaType.MOVIE
+                "tv" -> MediaType.TV
+                else -> return@mapNotNull null
+            }
+            PersonCredit(
+                id = dto.id ?: return@mapNotNull null, type = type, title = (dto.title ?: dto.name).orEmpty(), role = dto.character.orEmpty(),
+                posterPath = dto.posterPath, backdropPath = dto.backdropPath, date = (if (type == MediaType.MOVIE) dto.releaseDate else dto.firstAirDate)?.takeIf { Days.parse(it) != null },
+                overview = dto.overview.orEmpty(), voteAverage = dto.voteAverage, votes = dto.voteCount ?: 0, popularity = dto.popularity ?: 0.0,
+                adult = dto.adult == true, genreIds = dto.genreIds.orEmpty()
+            )
+        })
+    )
+}

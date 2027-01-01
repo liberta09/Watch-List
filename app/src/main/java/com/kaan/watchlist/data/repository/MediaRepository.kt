@@ -22,6 +22,7 @@ import com.kaan.watchlist.data.api.WatchProviderCountryDto
 import com.kaan.watchlist.data.api.WatchProviderResponseDto
 import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.data.api.alarmFetch
+import com.kaan.watchlist.data.api.toInfo
 import com.kaan.watchlist.domain.friends.BeforeChange
 import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.domain.model.AlarmFetch
@@ -32,6 +33,7 @@ import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.OpenShareResult
+import com.kaan.watchlist.domain.model.PersonInfo
 import com.kaan.watchlist.domain.model.PickChoices
 import com.kaan.watchlist.domain.model.PickPage
 import com.kaan.watchlist.domain.model.RemovedRecord
@@ -170,6 +172,15 @@ class MediaRepository(val context: Context) {
     /** Yıl -> film hedefi. */
     val goals: StateFlow<Map<Int, Int>> = goalStore.goals
     fun setGoal(year: Int, count: Int?) = goalStore.set(year, count)
+
+    /** Kişi TMDB'de yoksa null; bağlantı ve sunucu hatası fırlatılır. */
+    suspend fun fetchPerson(personId: Int): PersonInfo? = withContext(Dispatchers.Default) {
+        try {
+            tmdbApi.getPerson(personId, apiKey, currentLanguage).toInfo() ?: throw java.io.IOException("Yapım listesi gelmedi")
+        } catch (e: retrofit2.HttpException) {
+            if (e.code() == 404) null else throw e
+        }
+    }
 
     private val _guestMergePrompt = MutableStateFlow(false)
     val guestMergePrompt: StateFlow<Boolean> = _guestMergePrompt.asStateFlow()

@@ -1166,4 +1166,24 @@
         <item quantity="one">%1$d movie</item>
         <item quantity="other">%1$d movies</item>
     </plurals>
+
+    <!-- Actors -->
+    <string name="person_actor">Actor</string>
+    <plurals name="person_age">
+        <item quantity="one">Actor, %1$d year old</item>
+        <item quantity="other">Actor, %1$d years old</item>
+    </plurals>
+    <string name="person_years">Actor, %1$s</string>
+    <plurals name="person_watched">
+        <item quantity="one">title watched, %1$d in total</item>
+        <item quantity="other">titles watched, %1$d in total</item>
+    </plurals>
+    <string name="person_titles">Movies and shows</string>
+    <string name="person_sort_known">Best known</string>
+    <string name="person_sort_newest">Newest</string>
+    <string name="person_soon">Coming soon</string>
+    <string name="person_no_titles">There are no movies or shows to display for this actor.</string>
+    <string name="person_not_found">This actor could not be found.</string>
+    <string name="person_offline">You need an internet connection to see this actor\'s titles.</string>
+    <string name="person_failed">Could not load this actor\'s details.</string>
 </resources>
