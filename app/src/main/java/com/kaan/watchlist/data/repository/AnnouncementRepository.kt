@@ -3,6 +3,7 @@ package com.kaan.watchlist.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import com.kaan.watchlist.data.api.AnnouncementApi
+import com.kaan.watchlist.data.api.AnnouncementDto
 import com.kaan.watchlist.domain.model.Announcement
 import com.kaan.watchlist.util.UpdateConfig
 import com.kaan.watchlist.R
@@ -41,42 +42,44 @@ class AnnouncementRepository(private val context: Context) {
         val url = "https://raw.githubusercontent.com/${UpdateConfig.GITHUB_OWNER}/${UpdateConfig.GITHUB_REPO}/master/announcement.json"
         val lastDismissedId = getDismissedAnnouncementId()
 
-        return try {
-            val dto = announcementApi.getAnnouncement(url)
-            val id = dto.id ?: "announcement_001"
-            val enabled = dto.enabled ?: true
-            
-            val isEnglish = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().let {
-                if (it.isEmpty) Locale.getDefault().language == "en" else it.get(0)?.language == "en"
-            }
-            
-            val finalTitle = if (isEnglish && !dto.titleEn.isNullOrBlank()) dto.titleEn else dto.title
-            val finalMessage = if (isEnglish && !dto.messageEn.isNullOrBlank()) dto.messageEn else dto.message
-            val finalButton = if (isEnglish && !dto.buttonTextEn.isNullOrBlank()) dto.buttonTextEn else dto.buttonText
-
-            if (enabled && id != lastDismissedId) {
-                Announcement(
-                    id = id,
-                    title = finalTitle ?: context.getString(R.string.announcement_fallback_title),
-                    message = finalMessage ?: context.getString(R.string.announcement_fallback_message),
-                    buttonText = finalButton ?: context.getString(R.string.announcement_fallback_btn)
-                )
-            } else {
-                null
-            }
-        } catch (e: Exception) {
-            // Fallback: If network fails on first launch and announcement_001 was never dismissed
-            val fallbackId = "announcement_001"
-            if (fallbackId != lastDismissedId) {
-                Announcement(
-                    id = fallbackId,
-                    title = context.getString(R.string.announcement_fallback_title),
-                    message = context.getString(R.string.announcement_fallback_message),
-                    buttonText = context.getString(R.string.announcement_fallback_btn)
-                )
-            } else {
-                null
-            }
-        }
+        return loadAnnouncement(
+            lastDismissedId,
+            isEnglish = {
+                androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().let {
+                    if (it.isEmpty) Locale.getDefault().language == "en" else it.get(0)?.language == "en"
+                }
+            },
+            text = { context.getString(it) }
+        ) { announcementApi.getAnnouncement(url) }
     }
+}
+
+/** Sunucudaki duyuru; kapalıysa, daha önce kapatıldıysa veya alınamadıysa null. */
+internal suspend fun loadAnnouncement(
+    lastDismissedId: String?,
+    isEnglish: () -> Boolean,
+    text: (Int) -> String,
+    fetch: suspend () -> AnnouncementDto
+): Announcement? = try {
+    val dto = fetch()
+    val id = dto.id ?: "announcement_001"
+    val enabled = dto.enabled ?: true
+    val english = isEnglish()
+
+    val finalTitle = if (english && !dto.titleEn.isNullOrBlank()) dto.titleEn else dto.title
+    val finalMessage = if (english && !dto.messageEn.isNullOrBlank()) dto.messageEn else dto.message
+    val finalButton = if (english && !dto.buttonTextEn.isNullOrBlank()) dto.buttonTextEn else dto.buttonText
+
+    if (enabled && id != lastDismissedId) {
+        Announcement(
+            id = id,
+            title = finalTitle ?: text(R.string.announcement_fallback_title),
+            message = finalMessage ?: text(R.string.announcement_fallback_message),
+            buttonText = finalButton ?: text(R.string.announcement_fallback_btn)
+        )
+    } else {
+        null
+    }
+} catch (e: Exception) {
+    null
 }
