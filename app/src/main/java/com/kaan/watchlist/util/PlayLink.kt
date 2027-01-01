@@ -31,6 +31,13 @@ object PlayLink {
         }
     }
 
+    fun isInstalled(context: Context): Boolean = try {
+        context.packageManager.getPackageInfo(PlayBridgeClient.PLAY_PACKAGE, 0)
+        true
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+        false
+    }
+
     fun open(context: Context, url: String?) {
         if (url.isNullOrBlank()) return
         val playIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {

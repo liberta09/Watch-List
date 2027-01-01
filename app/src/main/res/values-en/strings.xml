@@ -1085,4 +1085,71 @@
         <item quantity="one">%1$d episode at once</item>
         <item quantity="other">%1$d episodes at once</item>
     </plurals>
+    <!-- What to watch? -->
+    <string name="pick_title">What to watch?</string>
+    <string name="pick_time">How much time do you have?</string>
+    <string name="pick_one_hour">1 hour</string>
+    <string name="pick_two_hours">2 hours</string>
+    <string name="pick_any">Any</string>
+    <string name="pick_kind">Movie or show?</string>
+    <string name="pick_movie">Movie</string>
+    <string name="pick_show">Show</string>
+    <string name="pick_both">Both</string>
+    <string name="pick_where">Where will you watch?</string>
+    <string name="pick_from">Where should I pick from?</string>
+    <string name="pick_from_list">My watchlist</string>
+    <string name="pick_from_new">Something new</string>
+    <string name="pick_go">Pick for me</string>
+    <string name="platform_netflix">Netflix</string>
+    <string name="platform_prime">Prime Video</string>
+    <string name="platform_disney">Disney+</string>
+    <string name="platform_hbo">HBO Max</string>
+    <string name="platform_play">Play</string>
+    <string name="pick_on_netflix">on Netflix</string>
+    <string name="pick_on_prime">on Prime Video</string>
+    <string name="pick_on_disney">on Disney+</string>
+    <string name="pick_on_hbo">on HBO Max</string>
+    <string name="pick_loading">Picking something for you</string>
+    <string name="pick_tonight">Watch this tonight</string>
+    <string name="pick_another">Another</string>
+    <string name="pick_details">See details</string>
+    <string name="pick_change">Change choices</string>
+    <string name="pick_restart">Start over</string>
+    <string name="pick_fits">%1$s, fits your time</string>
+    <string name="pick_fits_episode">%1$s per episode, fits your time</string>
+    <string name="pick_seen_title">You have seen them all</string>
+    <string name="pick_seen_text">I have shown every title that matches these choices. You can start over or change your choices.</string>
+    <string name="pick_offline_title">I could not reach the internet</string>
+    <string name="pick_offline_list">The info needed for this time or platform is not on your device. Choose Any and I can pick from your list offline.</string>
+    <string name="pick_offline_new">Finding something new needs the internet. Try again when you are back online.</string>
+    <string name="pick_none_title">Nothing matched</string>
+    <string name="pick_none_list">There is nothing unwatched in your watchlist. Add something or choose “Something new”.</string>
+    <string name="pick_none_movie">There are no unwatched movies in your watchlist. Try “Show” or “Both”.</string>
+    <string name="pick_none_show">There are no unwatched shows in your watchlist. Try “Movie” or “Both”.</string>
+    <string name="pick_none_release">Nothing in your list has an aired episode or a released movie to watch right now.</string>
+    <string name="pick_none_time">“%1$s” is narrowing it down: nothing in your list fits that time.</string>
+    <string name="pick_none_time_new">“%1$s” is narrowing it down: I found nothing new that fits that time.</string>
+    <string name="pick_none_platform">Your platform choice is narrowing it down: nothing suitable in your list is on: %1$s.</string>
+    <string name="pick_none_platform_new">Your platform choice is narrowing it down: I found nothing new on: %1$s.</string>
+    <string name="pick_none_new">I found nothing new for these choices.</string>
+    <plurals name="pick_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="pick_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="pick_waiting_weeks">
+        <item quantity="one">Waiting in your watchlist for %1$d week</item>
+        <item quantity="other">Waiting in your watchlist for %1$d weeks</item>
+    </plurals>
+    <plurals name="pick_waiting_months">
+        <item quantity="one">Waiting in your watchlist for %1$d month</item>
+        <item quantity="other">Waiting in your watchlist for %1$d months</item>
+    </plurals>
+    <plurals name="pick_waiting_years">
+        <item quantity="one">Waiting in your watchlist for %1$d year</item>
+        <item quantity="other">Waiting in your watchlist for %1$d years</item>
+    </plurals>
 </resources>

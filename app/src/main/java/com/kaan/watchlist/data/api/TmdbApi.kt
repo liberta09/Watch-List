@@ -53,6 +53,44 @@ interface TmdbApi {
         @Query("region") region: String = "TR"
     ): TmdbResponse
 
+    @GET("3/discover/movie")
+    suspend fun discoverMovies(
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String,
+        @Query("page") page: Int,
+        @Query("primary_release_date.lte") until: String,
+        @Query("with_runtime.lte") maxMinutes: Int?,
+        /** Süresi bilinmeyenler (0) elensin. */
+        @Query("with_runtime.gte") minMinutes: Int?,
+        /** "8|119": bunlardan herhangi biri. */
+        @Query("with_watch_providers") providers: String?,
+        @Query("with_watch_monetization_types") monetization: String?,
+        @Query("without_genres") withoutGenres: String?,
+        @Query("vote_count.gte") minVotes: Int,
+        @Query("watch_region") watchRegion: String = "TR",
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("include_adult") includeAdult: Boolean = false
+    ): TmdbResponse
+
+    @GET("3/discover/tv")
+    suspend fun discoverTvShows(
+        @Query("api_key") apiKey: String,
+        @Query("language") language: String,
+        @Query("page") page: Int,
+        @Query("first_air_date.lte") until: String,
+        @Query("with_runtime.lte") maxMinutes: Int?,
+        /** Süresi bilinmeyenler (0) elensin. */
+        @Query("with_runtime.gte") minMinutes: Int?,
+        /** "8|119": bunlardan herhangi biri. */
+        @Query("with_watch_providers") providers: String?,
+        @Query("with_watch_monetization_types") monetization: String?,
+        @Query("without_genres") withoutGenres: String?,
+        @Query("vote_count.gte") minVotes: Int,
+        @Query("watch_region") watchRegion: String = "TR",
+        @Query("sort_by") sortBy: String = "popularity.desc",
+        @Query("include_adult") includeAdult: Boolean = false
+    ): TmdbResponse
+
     @GET("3/movie/{movie_id}/recommendations")
     suspend fun getMovieRecommendations(
         @Path("movie_id") movieId: Int,
@@ -119,7 +157,8 @@ interface TmdbApi {
 }
 
 data class TmdbResponse(
-    @SerializedName("results") val results: List<MediaDto>
+    @SerializedName("results") val results: List<MediaDto>,
+    @SerializedName("total_pages") val totalPages: Int? = null
 )
 
 data class MediaDto(

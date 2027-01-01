@@ -1070,4 +1070,71 @@
         <item quantity="one">%1$d bölüm birden</item>
         <item quantity="other">%1$d bölüm birden</item>
     </plurals>
+    <!-- Ne izlesem? -->
+    <string name="pick_title">Ne izlesem?</string>
+    <string name="pick_time">Ne kadar vaktin var?</string>
+    <string name="pick_one_hour">1 saat</string>
+    <string name="pick_two_hours">2 saat</string>
+    <string name="pick_any">Fark etmez</string>
+    <string name="pick_kind">Film mi, dizi mi?</string>
+    <string name="pick_movie">Film</string>
+    <string name="pick_show">Dizi</string>
+    <string name="pick_both">İkisi de</string>
+    <string name="pick_where">Nerede izleyeceksin?</string>
+    <string name="pick_from">Nereden seçeyim?</string>
+    <string name="pick_from_list">İzlenecek listem</string>
+    <string name="pick_from_new">Yeni bir şey</string>
+    <string name="pick_go">Benim için seç</string>
+    <string name="platform_netflix">Netflix</string>
+    <string name="platform_prime">Prime Video</string>
+    <string name="platform_disney">Disney+</string>
+    <string name="platform_hbo">HBO Max</string>
+    <string name="platform_play">Play</string>
+    <string name="pick_on_netflix">Netflix\'te var</string>
+    <string name="pick_on_prime">Prime Video\'da var</string>
+    <string name="pick_on_disney">Disney+\'ta var</string>
+    <string name="pick_on_hbo">HBO Max\'te var</string>
+    <string name="pick_loading">Sana bir şey seçiyorum</string>
+    <string name="pick_tonight">Bu akşam bunu izle</string>
+    <string name="pick_another">Başka</string>
+    <string name="pick_details">Ayrıntılarına bak</string>
+    <string name="pick_change">Seçimleri değiştir</string>
+    <string name="pick_restart">Baştan başla</string>
+    <string name="pick_fits">%1$s, vaktine sığıyor</string>
+    <string name="pick_fits_episode">Bölümü %1$s, vaktine sığıyor</string>
+    <string name="pick_seen_title">Hepsini gördün</string>
+    <string name="pick_seen_text">Bu seçimlere uyan yapımların hepsini gösterdim. Baştan başlayabilir veya seçimlerini değiştirebilirsin.</string>
+    <string name="pick_offline_title">İnternete ulaşamadım</string>
+    <string name="pick_offline_list">Seçtiğin süre veya platform için gereken bilgi cihazda yok. Fark etmez dersen listendeki yapımlardan internetsiz de seçebilirim.</string>
+    <string name="pick_offline_new">Yeni bir şey bulmak için internet gerekiyor. Bağlantın gelince yeniden dene.</string>
+    <string name="pick_none_title">Uygun yapım çıkmadı</string>
+    <string name="pick_none_list">İzlenecek listende izlenmemiş yapım yok. Listene bir şey ekleyebilir veya “Yeni bir şey” seçebilirsin.</string>
+    <string name="pick_none_movie">İzlenecek listende izlenmemiş film yok. “Dizi” veya “İkisi de” seçmeyi dene.</string>
+    <string name="pick_none_show">İzlenecek listende izlenmemiş dizi yok. “Film” veya “İkisi de” seçmeyi dene.</string>
+    <string name="pick_none_release">Listendekilerin hiçbirinin şu an izlenebilecek yayınlanmış bölümü veya gösterimi yok.</string>
+    <string name="pick_none_time">“%1$s” seçimi daraltıyor: listende bu süreye sığan yapım yok.</string>
+    <string name="pick_none_time_new">“%1$s” seçimi daraltıyor: bu süreye sığan yeni yapım bulamadım.</string>
+    <string name="pick_none_platform">Platform seçimi daraltıyor: listende şurada izlenebilen uygun yapım yok: %1$s.</string>
+    <string name="pick_none_platform_new">Platform seçimi daraltıyor: şurada izlenebilen uygun yeni yapım bulamadım: %1$s.</string>
+    <string name="pick_none_new">Bu seçimlere uyan yeni yapım bulamadım.</string>
+    <plurals name="pick_hours">
+        <item quantity="one">%1$d saat</item>
+        <item quantity="other">%1$d saat</item>
+    </plurals>
+    <plurals name="pick_minutes">
+        <item quantity="one">%1$d dakika</item>
+        <item quantity="other">%1$d dakika</item>
+    </plurals>
+    <plurals name="pick_waiting_weeks">
+        <item quantity="one">%1$d haftadır izlenecek listende bekliyor</item>
+        <item quantity="other">%1$d haftadır izlenecek listende bekliyor</item>
+    </plurals>
+    <plurals name="pick_waiting_months">
+        <item quantity="one">%1$d aydır izlenecek listende bekliyor</item>
+        <item quantity="other">%1$d aydır izlenecek listende bekliyor</item>
+    </plurals>
+    <plurals name="pick_waiting_years">
+        <item quantity="one">%1$d yıldır izlenecek listende bekliyor</item>
+        <item quantity="other">%1$d yıldır izlenecek listende bekliyor</item>
+    </plurals>
 </resources>

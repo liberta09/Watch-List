@@ -19,6 +19,7 @@ import com.kaan.watchlist.data.api.MediaDto
 import com.kaan.watchlist.data.api.TvSeasonResponseDto
 import com.kaan.watchlist.data.api.VideoDto
 import com.kaan.watchlist.data.api.WatchProviderCountryDto
+import com.kaan.watchlist.data.api.WatchProviderResponseDto
 import com.kaan.watchlist.data.api.TmdbApi
 import com.kaan.watchlist.data.api.alarmFetch
 import com.kaan.watchlist.domain.friends.BeforeChange
@@ -31,6 +32,8 @@ import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.MediaListRules
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.OpenShareResult
+import com.kaan.watchlist.domain.model.PickChoices
+import com.kaan.watchlist.domain.model.PickPage
 import com.kaan.watchlist.domain.model.RemovedRecord
 import com.kaan.watchlist.domain.model.ShareError
 import com.kaan.watchlist.domain.model.ShareFilter
@@ -922,6 +925,23 @@ class MediaRepository(val context: Context) {
         } catch (e: Exception) { emptyList() }
     }
 
+    /** "Ne izlesem?" için yeni yapımlar: Türkiye'de seçilen platformlarda, çıkmış ve yeterince oy almış. Ağ hatasında null. */
+    suspend fun discover(type: MediaType, choices: PickChoices, page: Int): PickPage? = try {
+        val providers = choices.providerIds.takeIf { it.isNotEmpty() }?.joinToString("|")
+        val monetization = providers?.let { "flatrate" }
+        val max = choices.time.maxMinutes
+        val response = if (type == MediaType.MOVIE) {
+            tmdbApi.discoverMovies(apiKey, currentLanguage, page, AlarmTime.today(), max, PICK_MIN_FILM_MINUTES, providers, monetization, null, PICK_MIN_VOTES)
+        } else {
+            tmdbApi.discoverTvShows(apiKey, currentLanguage, page, AlarmTime.today(), max, max?.let { 1 }, providers, monetization, PICK_WITHOUT_GENRES, PICK_MIN_VOTES)
+        }
+        PickPage(response.results.map { mapDtoToMediaItem(it, type) }, response.totalPages ?: 1)
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        Log.e("MediaRepository", "Error discovering: ${e.message}")
+        null
+    }
+
     suspend fun getRecommendations(mediaId: Int, type: MediaType): List<MediaItem> {
         if (apiKey.isBlank() || apiKey == "BURAYA_KULLANICININ_TMDB_API_KEY_DEGERI_GELECEK") return emptyList()
         return try {
@@ -1460,15 +1480,20 @@ class MediaRepository(val context: Context) {
         null
     }
 
-    suspend fun getWatchProviders(mediaId: Int, type: MediaType): WatchProviderCountryDto? {
+    suspend fun getWatchProviders(mediaId: Int, type: MediaType): WatchProviderCountryDto? = fetchWatchProviders(mediaId, type)?.results?.get("TR")
+
+    /** Türkiye'de üyelikle izlenebildiği platformların TMDB numaraları; hiçbirinde yoksa boş, bilgi alınamadıysa null. */
+    suspend fun getFlatrateProviders(mediaId: Int, type: MediaType): Set<Int>? =
+        fetchWatchProviders(mediaId, type)?.let { response -> response.results?.get("TR")?.flatrate.orEmpty().mapNotNull { it.providerId }.toSet() }
+
+    private suspend fun fetchWatchProviders(mediaId: Int, type: MediaType): WatchProviderResponseDto? {
         if (apiKey.isBlank() || apiKey == "BURAYA_KULLANICININ_TMDB_API_KEY_DEGERI_GELECEK") return null
         return try {
-            val response = if (type == MediaType.MOVIE) {
+            if (type == MediaType.MOVIE) {
                 tmdbApi.getMovieWatchProviders(mediaId, apiKey)
             } else {
                 tmdbApi.getTvWatchProviders(mediaId, apiKey)
             }
-            response.results?.get("TR")
         } catch (e: Exception) {
             Log.e("MediaRepository", "Error fetching watch providers: ${e.message}")
             null
@@ -2042,5 +2067,11 @@ class MediaRepository(val context: Context) {
         private val ownerLock = Any()
         private const val KEY_GUEST_MERGED = "guest_merged_keys"
         private const val SHARE_TIMEOUT_MS = 15_000L
+        /** Çok az kişinin oyladığı, kalitesi belirsiz yapımlar önerilmesin. */
+        private const val PICK_MIN_VOTES = 200
+        /** "Yeni bir şey" film ararken birkaç dakikalık kısa filmler çıkmasın. */
+        private const val PICK_MIN_FILM_MINUTES = 40
+        /** Haber ve sohbet programları. */
+        private const val PICK_WITHOUT_GENRES = "10763,10767"
     }
 }

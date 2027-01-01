@@ -248,6 +248,9 @@ class MediaViewModel(
 
     fun playKeys(items: List<com.kaan.watchlist.util.PlayProgressItem>): Set<MediaKey> = items.map { it.tmdbId to it.mediaType }.toSet()
 
+    // --- Ne izlesem? ---
+    val pick = PickSession(repository, viewModelScope) { id, season -> seasonDetails(id, season) }
+
     // --- Yedek ---
     private val _restore = MutableStateFlow<RestorePreview?>(null)
     /** Okunmuş ve onay bekleyen yedek. */
@@ -549,6 +552,7 @@ class MediaViewModel(
         detailJob?.cancel()
         mediaCache.clear()
         calendar.clear()
+        pick.clear()
         _isDiscoverLoading.value = true
         _popularMovies.value = emptyList()
         _popularTvShows.value = emptyList()
@@ -956,6 +960,7 @@ class MediaViewModel(
         _popularTvShows.value = emptyList()
         _discoverError.value = null
         tvSeasonsCache.clear()
+        pick.clear()
         _nextEpisodes.value = emptyMap()
         languageVersion.value++
         loadHomeData()

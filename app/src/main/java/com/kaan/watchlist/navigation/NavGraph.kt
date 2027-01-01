@@ -28,6 +28,8 @@ import com.kaan.watchlist.screens.GoalScreen
 import com.kaan.watchlist.screens.HomeScreen
 import com.kaan.watchlist.screens.InfoScreen
 import com.kaan.watchlist.screens.LoginScreen
+import com.kaan.watchlist.screens.PickResultScreen
+import com.kaan.watchlist.screens.PickScreen
 import com.kaan.watchlist.screens.RegisterScreen
 import com.kaan.watchlist.screens.StatsScreen
 import com.kaan.watchlist.screens.TelegramWebScreen
@@ -172,6 +174,12 @@ fun SetupNavGraph(
         }
         composable(route = Screen.Calendar.route) {
             CalendarScreen(navController = navController, viewModel = sharedViewModel)
+        }
+        composable(route = Screen.Pick.route) {
+            PickScreen(navController = navController, viewModel = sharedViewModel)
+        }
+        composable(route = Screen.PickResult.route) {
+            PickResultScreen(navController = navController, viewModel = sharedViewModel)
         }
         composable(
             route = Screen.YearSummary.route,
