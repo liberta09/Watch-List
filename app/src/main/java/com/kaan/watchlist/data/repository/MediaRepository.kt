@@ -39,6 +39,7 @@ import com.kaan.watchlist.domain.model.SharedList
 import com.kaan.watchlist.domain.model.SharedListInfo
 import com.kaan.watchlist.domain.model.SharedMediaItem
 import com.kaan.watchlist.domain.model.UndoRules
+import com.kaan.watchlist.domain.model.fillBlanks
 import com.kaan.watchlist.domain.model.findMedia
 import com.kaan.watchlist.domain.model.hasMedia
 import com.kaan.watchlist.domain.model.indexOfMedia
@@ -1484,7 +1485,7 @@ class MediaRepository(val context: Context) {
             lastAiredEpisode = fresh.lastAiredEpisode,
             lastAiredDate = fresh.lastAiredDate,
             releaseDate = fresh.releaseDate
-        )
+        ).fillBlanks(fresh.overview, fresh.backdropPath, fresh.posterPath, fresh.year)
     }
 
     suspend fun fetchMediaDetails(item: MediaItem, persist: Boolean = true): MediaItem {
@@ -1536,6 +1537,9 @@ class MediaRepository(val context: Context) {
                 lastAiredEpisode = dto.lastEpisodeToAir?.episodeNumber,
                 lastAiredDate = dto.lastEpisodeToAir?.airDate,
                 releaseDate = if (item.type == MediaType.MOVIE) dto.releaseDate else item.releaseDate
+            ).fillBlanks(
+                dto.overview, dto.backdropPath, dto.posterPath,
+                (if (item.type == MediaType.MOVIE) dto.releaseDate else dto.firstAirDate)?.takeIf { it.length >= 4 }?.take(4)
             )
             
             // Listeye yazma Main'de tek adımda yapılır; istek sürerken hesap değiştiyse listeye dokunulmaz.

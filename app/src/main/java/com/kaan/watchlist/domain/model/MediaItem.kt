@@ -89,6 +89,14 @@ fun MediaItem.sanitized(): MediaItem {
     )
 }
 
+/** Tanıtım bilgilerinden yalnızca boş olanları doldurur; dolu alan ve kullanıcının kaydı değişmez. */
+fun MediaItem.fillBlanks(overview: String?, backdropPath: String?, posterPath: String?, year: String?): MediaItem = copy(
+    overview = this.overview.ifBlank { overview.orEmpty() },
+    backdropPath = if (this.backdropPath.isNullOrBlank()) backdropPath else this.backdropPath,
+    posterPath = if (this.posterPath.isNullOrBlank()) posterPath else this.posterPath,
+    year = this.year.ifBlank { year.orEmpty() }
+)
+
 enum class MediaType {
     MOVIE, TV
 }
