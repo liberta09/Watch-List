@@ -111,6 +111,9 @@
     font-size: 13px;
   }
   .history-row:last-child { border-bottom: none; }
+  .report-row { padding: 12px 0; border-bottom: 1px solid var(--card-border); font-size: 14px; }
+  .report-row:last-child { border-bottom: none; }
+  .report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .ev-login { color: var(--green); }
   .ev-logout { color: var(--text-dim); }
 
@@ -178,6 +181,11 @@
   <div class="card">
     <h2>📋 Giriş / Çıkış Geçmişi</h2>
     <div id="historyList"><div class="empty">Kayıt yok.</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Şikâyetler <span class="badge" id="reportCount">0</span></h2>
+    <div id="reportList"><div class="empty">Şikâyet yok.</div></div>
   </div>
   </div>
 </div>
@@ -253,7 +261,13 @@ function startListeners() {
   const historyRef = db.ref('history').limitToLast(50);
   historyRef.on('value', renderHistory, onDenied);
 
-  activeRefs = [devicesRef, historyRef];
+  // Yeni kurallar yayında değilse bu bölüm yalnızca boş kalır, panel çalışmaya devam eder.
+  const reportsRef = db.ref('reports');
+  reportsRef.on('value', (snap) => { reports = snap.val() || {}; renderReports(); }, onReportsDenied);
+  const bansRef = db.ref('bans');
+  bansRef.on('value', (snap) => { bans = snap.val() || {}; renderReports(); }, onReportsDenied);
+
+  activeRefs = [devicesRef, historyRef, reportsRef, bansRef];
 }
 
 function stopListeners() {
@@ -292,6 +306,9 @@ auth.onAuthStateChanged((user) => {
   } else {
     stopListeners();
     currentUsers = {};
+    reports = {};
+    bans = {};
+    renderReports();
   }
 });
 
@@ -357,6 +374,55 @@ function renderHistory(snap) {
     </div>`;
   }).join('');
 }
+
+// Arkadaşlar: şikâyetler reports/{şikâyet edilen}/{şikâyet eden}, yasaklar bans/{uid}
+let reports = {};
+let bans = {};
+const REPORT_REASONS = { spam: 'İstenmeyen istekler', name: 'Uygunsuz ad', abuse: 'Rahatsız ediyor', other: 'Başka bir neden' };
+
+function onReportsDenied(err) {
+  console.error(err);
+  document.getElementById('reportList').innerHTML = '<div class="empty">Şikâyetler okunamadı. Yeni veritabanı kuralları yayında olmayabilir.</div>';
+}
+
+function renderReports() {
+  const rows = [];
+  Object.keys(reports).forEach(target => {
+    Object.keys(reports[target] || {}).forEach(reporter => rows.push({ target, reporter, ...reports[target][reporter] }));
+  });
+  rows.sort((a, b) => (b.at || 0) - (a.at || 0));
+  // Şikâyeti kapatılmış yasaklılar da görünür kalır, yoksa yasakları kaldırılamazdı.
+  const bannedOnly = Object.keys(bans).filter(uid => !reports[uid]);
+  document.getElementById('reportCount').textContent = rows.length + ' şikâyet / ' + Object.keys(bans).length + ' yasaklı';
+
+  const banButton = uid => bans[uid]
+    ? `<button data-action="unban" data-target="${esc(uid)}">Kaldır</button>`
+    : `<button class="danger" data-action="ban" data-target="${esc(uid)}">Yasakla</button>`;
+
+  document.getElementById('reportList').innerHTML = rows.map(r => `<div class="report-row">
+      <div>@${esc(r.by || '-')} şikâyet etti: <b>@${esc(r.username || '-')}</b>${bans[r.target] ? ' <span class="badge">Yasaklı</span>' : ''}</div>
+      <div>${esc(Object.hasOwn(REPORT_REASONS, r.reason) ? REPORT_REASONS[r.reason] : r.reason)} <span class="time">${esc(timeAgo(r.at))}</span></div>
+      <div class="device-id">${esc(r.target)}</div>
+      <div class="report-actions">${banButton(r.target)}
+        <button data-action="close" data-target="${esc(r.target)}" data-reporter="${esc(r.reporter)}">Kapat</button></div>
+    </div>`).join('') + bannedOnly.map(uid => `<div class="report-row">
+      <div>Açık şikâyeti yok <span class="badge">Yasaklı</span> <span class="time">${esc(timeAgo(bans[uid]))}</span></div>
+      <div class="device-id">${esc(uid)}</div>
+      <div class="report-actions">${banButton(uid)}</div>
+    </div>`).join('') || '<div class="empty">Şikâyet yok.</div>';
+}
+
+document.getElementById('reportList').addEventListener('click', (e) => {
+  const button = e.target.closest('button[data-action]');
+  if (!button) return;
+  const { action, target, reporter } = button.dataset;
+  if (action === 'ban' && !confirm('Bu hesap yasaklansın mı? Yeni istek gönderemez ve kabul edemez.')) return;
+  const work = action === 'ban' ? db.ref('bans/' + target).set(firebase.database.ServerValue.TIMESTAMP)
+    : action === 'unban' ? db.ref('bans/' + target).remove()
+    : db.ref('reports/' + target + '/' + reporter).remove();
+  work.then(() => showToast(action === 'ban' ? 'Yasaklandı' : action === 'unban' ? 'Yasak kaldırıldı' : 'Şikâyet kapatıldı'))
+    .catch(err => showToast('Hata: ' + err.message));
+});
 
 function sendCommand(action) {
   const deviceId = document.getElementById('targetDevice').value;
