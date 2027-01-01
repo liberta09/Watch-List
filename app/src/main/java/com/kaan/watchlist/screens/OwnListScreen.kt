@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -136,6 +137,8 @@ private fun ListContent(navController: NavController, viewModel: MediaViewModel,
                 )
             }
         }
+        // Üstteki düğmeler görselin üzerinde durur; kumandada aşağı tuşu onlardan listenin düğmesine iner.
+        val toAdd = Modifier.focusProperties { down = if (grid.firstVisibleItemIndex == 0) addFocus else FocusRequester.Default }
         val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 500 } }
         StatusBarShade(scrolled)
         Row(
@@ -143,8 +146,8 @@ private fun ListContent(navController: NavController, viewModel: MediaViewModel,
                 .padding(start = if (window.isPhone) 12.dp else window.side - 2.dp, end = if (window.isPhone) 12.dp else window.side - 2.dp, top = if (window.isPhone || window.isShort) 6.dp else 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.general_back), { navController.popBackStack() }, background = RoundOnImage)
-            RoundIconButton(R.drawable.ic_wl_more, stringResource(R.string.friends_more), { showMenu = true }, background = RoundOnImage)
+            RoundIconButton(R.drawable.ic_wl_back, stringResource(R.string.general_back), { navController.popBackStack() }, toAdd, background = RoundOnImage)
+            RoundIconButton(R.drawable.ic_wl_more, stringResource(R.string.friends_more), { showMenu = true }, toAdd, background = RoundOnImage)
         }
     }
 
