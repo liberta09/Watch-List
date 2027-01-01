@@ -30,7 +30,7 @@ class UsernamesTest {
         assertEquals("cagri_sisik", Usernames.suggest("Çağrı Şışık"))
         assertEquals("isil_guney", Usernames.suggest("  IŞIL   Güney "))
         assertEquals("ilker", Usernames.suggest("İlker"))
-        assertEquals("kaan", Usernames.suggest("kaan@example.com"))
+        assertEquals("", Usernames.suggest("kaan@example.com"))
         assertEquals("al1", Usernames.suggest("Al"))
         assertEquals("can", Usernames.suggest("42 Can"))
         assertEquals("", Usernames.suggest("李雷"))
@@ -38,7 +38,7 @@ class UsernamesTest {
     }
 
     @Test fun `gorunen ada e-posta girmez`() {
-        assertEquals("kaan", Usernames.displayName("kaan@example.com", "x"))
+        assertEquals("x", Usernames.displayName("kaan@example.com", "x"))
         assertEquals("elif", Usernames.displayName("@", "elif"))
         assertEquals("elif", Usernames.displayName(null, "elif"))
         assertEquals(40, Usernames.displayName("a".repeat(90), "x").length)

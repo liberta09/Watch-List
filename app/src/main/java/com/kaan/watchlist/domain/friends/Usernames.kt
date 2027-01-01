@@ -19,15 +19,16 @@ object Usernames {
         .filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }
         .joinToString("").take(MAX)
 
-    /** Görünen addan öneri; uygun bir şey çıkmazsa boş. */
+    /** Görünen addan öneri; uygun bir şey çıkmazsa veya ad yerine e-posta varsa boş. */
     fun suggest(displayName: String): String {
-        val name = clean(displayName.substringBefore('@').trim()).replace(Regex("_+"), "_").trimStart { it !in 'a'..'z' }.trimEnd('_')
+        if ('@' in displayName) return ""
+        val name = clean(displayName.trim()).replace(Regex("_+"), "_").trimStart { it !in 'a'..'z' }.trimEnd('_')
         return if (name.isEmpty()) "" else name.padEnd(MIN, '1')
     }
 
-    /** Arkadaşların gördüğü ad: e-posta hiçbir durumda yazılmaz. */
+    /** Arkadaşların gördüğü ad: e-posta hiçbir durumda yazılmaz, yerine kullanıcı adı geçer. */
     fun displayName(name: String?, username: String): String =
-        name.orEmpty().substringBefore('@').trim().take(40).trim().ifEmpty { username }
+        name.orEmpty().takeIf { '@' !in it }.orEmpty().trim().take(40).trim().ifEmpty { username }
 
     /** Davet bağlantısındaki ad; biçimi bozuksa null. */
     fun fromInvite(link: String?): String? = link?.let { INVITE.matchEntire(it)?.groupValues?.get(1) }
