@@ -542,7 +542,7 @@
     <!-- 1.2.2 -->
     <string name="delete_account">Hesabımı sil</string>
     <string name="delete_account_title">Hesabını sil</string>
-    <string name="delete_account_what">Listen, favorilerin, puanların, notların, alarmların, izleme geçmişin, paylaştığın kodlar ve hesabın silinir.</string>
+    <string name="delete_account_what">Listen, favorilerin, puanların, notların, alarmların, izleme geçmişin, paylaştığın kodlar, arkadaşların ve hesabın silinir.</string>
     <string name="delete_account_irreversible">Bu işlem geri alınamaz.</string>
     <string name="delete_account_password">Şifren</string>
     <string name="delete_account_running">Siliniyor</string>
@@ -578,16 +578,24 @@
         <item>Watch List, izlediğin ve izleyeceğin film ve dizilerin listesini tutar. Bu metin uygulamanın hangi verileri nerede tuttuğunu anlatır.</item>
         <item>Uygulamada reklam ve üçüncü taraf analiz aracı yoktur. Verilerin satılmaz.</item>
         <item>Geliştirici: Liberta Softworks. İletişim: liberta.softworks@gmail.com</item>
-        <item>Son güncelleme: 31 Aralık 2026</item>
+        <item>Son güncelleme: 1 Ocak 2027</item>
         <item># Hesabın</item>
         <item>Kayıt olurken verdiğin e-posta adresi ve kullanıcı adı, Google\'ın Firebase Authentication hizmetinde tutulur. Şifren doğrulanmak üzere Firebase\'e gönderilir; uygulama şifreni cihazda saklamaz.</item>
         <item>Doğrulama ve şifre yenileme e-postalarını Firebase gönderir. Google, kötüye kullanımı önlemek için giriş ve kayıt sırasında IP adresini ve tarayıcı veya cihaz bilgisini işler.</item>
         <item># Listen</item>
         <item>Hesabınla girdiğinde listen, favorilerin, puanların, notların, alarmların, izlediğin bölümler ile ekleme ve izleme zamanları Google\'ın Firebase Realtime Database hizmetinde, hesabına bağlı olarak tutulur. Yapımların adı, afiş yolu, türü ve oyuncuları gibi TMDB bilgileri de kaydın içindedir. Etkin paylaşım kodların da burada durur.</item>
-        <item>Bu kayıtları veritabanı kuralları gereği yalnızca senin hesabın okuyabilir. Veritabanını yöneten geliştirici de teknik olarak erişebilir. Veritabanı sunucuları ABD\'dedir.</item>
+        <item>Bu kayıtları veritabanı kuralları gereği yalnızca senin hesabın okuyabilir; arkadaşların da okuyamaz. Veritabanını yöneten geliştirici de teknik olarak erişebilir. Veritabanı sunucuları ABD\'dedir.</item>
         <item># Paylaştığın listeler</item>
         <item>Bir liste paylaştığında 8 haneli bir kod oluşur. Bu kodu bilen herkes, giriş yapmadan da, listenin adını, seçtiğin yapımları, verdiğin puanları, izlenme durumunu ve kullanıcı adını görebilir. Kayıtta hesabının teknik kimliği ile oluşturma zamanı da bulunur. Notların ve e-posta adresin paylaşılmaz.</item>
         <item>Paylaşım, sen kapatana veya hesabını silene kadar açık kalır.</item>
+        <item># Arkadaşlar</item>
+        <item>Arkadaşlar özelliği kapalı gelir. Sen kullanıcı adını seçip açmadıkça bu özellik için hiçbir şey yazılmaz ve kimse seni bulamaz.</item>
+        <item>Açtığında kullanıcı adın, görünen adın ve listenden üretilen ayrı bir kopya Firebase Realtime Database\'e yazılır. Bu kopyada, açık bıraktığın seçeneklere göre, izlediğin yapımlar ve kaldığın bölüm, puanların, favorilerin, izleme sayıların ve son 30 günde elle yaptığın izleme, puan ve favori işlemleri bulunur.</item>
+        <item>Bu kopyayı yalnızca o an arkadaşın olanlar görür. Arkadaşlık, sen isteği kabul edince veya senin isteğin kabul edilince başlar. Arkadaşlıktan çıkardığın veya engellediğin kişi kopyayı o andan sonra okuyamaz.</item>
+        <item>Kullanıcı adını tam bilen ve özelliği açmış herkes seni bulup istek gönderebilir. İstek gönderdiğin kişi ve sana istek gönderen kişi, arkadaş olmadan da kullanıcı adını ve görünen adını görür. Beğendiğin bir hareketin sahibi ve sahibinin arkadaşları beğenini görebilir.</item>
+        <item>E-posta adresin ve notların arkadaşlarına hiçbir durumda gösterilmez ve kopyaya yazılmaz.</item>
+        <item>İzlediklerim, Puanlarım veya Favorilerim seçeneğini kapatırsan o bilgiler sunucudaki kopyadan da silinir. Arkadaşlardan gizlediğin yapım kopyadan ve hareketlerden silinir. Arkadaşları kapatırsan kullanıcı adın, kopyan, arkadaşlıkların, isteklerin ve beğenilerin silinir; listen, engellediklerin ve gizlediğin yapımlar hesabında kalır.</item>
+        <item>Kimi engellediğin veya akışında kimi gizlediğin o kişiye söylenmez. Birini şikâyet edersen ikinizin kullanıcı adı ve teknik kimliği, seçtiğin neden ve zamanı kaydedilir; bunu yalnızca geliştirici görür ve hesabı istek göndermekten yasaklayabilir.</item>
         <item># Cihaz kaydı ve uzaktan komutlar</item>
         <item>Uygulama açıldığında, giriş yapmamış olsan bile, cihazının Android kimliği (ANDROID_ID) ile şu kayıtlar Firebase\'e yazılır: cihazın çevrimiçi olup olmadığı, son görülme zamanı ve uygulamanın her açılış ve kapanış zamanı. Bu kayıtlarda adın, e-postan, hesabın veya listen yer almaz. Geliştirici bunları yönetim panelinde görür.</item>
         <item>Geliştirici aynı kimlik üzerinden cihazına kısa bir mesaj gösterme veya uygulamayı yeniden başlatma komutu gönderebilir. Son komut ve çalıştırılıp çalıştırılmadığı veritabanında durur.</item>
@@ -601,10 +609,10 @@
         <item>- Trakt: yalnızca hesabını bağlarsan. Trakt\'taki izleme geçmişin, listen ve puanların okunur; otomatik gönderimi açarsan izlediklerin, puanların ve listene eklediklerin Trakt\'a yazılır.</item>
         <item>- GitHub: yeni sürüm, duyuru ve güncelleme dosyası için.</item>
         <item>- Telegram: yalnızca Telegram kanalını açtığında.</item>
-        <item>- Google Firebase: hesap, eşitleme, paylaşım ve cihaz kaydı için.</item>
+        <item>- Google Firebase: hesap, eşitleme, paylaşım, arkadaşlar ve cihaz kaydı için.</item>
         <item># Bu cihazda duranlar</item>
-        <item>Listenin bir kopyası, bekleyen değişiklikler, alarmların, ayarların, son aramaların, gösterilmiş bildirimlerin kaydı ve bağladıysan Trakt erişim anahtarı uygulamanın kendi alanında durur. Çıkış yaptığında son aramaların silinir; listenin kopyası, aynı hesapla yeniden girince kullanılmak üzere cihazda kalır. Uygulamayı kaldırınca veya uygulama verisini silince hepsi silinir.</item>
-        <item>Aldığın yedek dosyası ve paylaştığın görseller senin seçtiğin yere gider. Yedekte listen, puanların, bölümlerin, notların ve alarmların bulunur; e-posta adresin ve hesap bilgin bulunmaz.</item>
+        <item>Listenin bir kopyası, bekleyen değişiklikler, alarmların, ayarların, son aramaların, gösterilmiş bildirimlerin kaydı ve bağladıysan Trakt erişim anahtarı uygulamanın kendi alanında durur. Arkadaşların verisi cihaza kaydedilmez. Çıkış yaptığında son aramaların ve arkadaş ayarlarının cihazdaki kopyası silinir; listenin kopyası, aynı hesapla yeniden girince kullanılmak üzere cihazda kalır. Uygulamayı kaldırınca veya uygulama verisini silince hepsi silinir.</item>
+        <item>Aldığın yedek dosyası ve paylaştığın görseller senin seçtiğin yere gider. Yedekte listen, puanların, bölümlerin, notların ve alarmların bulunur; e-posta adresin, hesap bilgin ve arkadaş verisi bulunmaz.</item>
         <item># Play uygulaması</item>
         <item>Aynı cihazda geliştiricinin Play uygulaması yüklüyse iki uygulama birbirinden veri okur. Watch List, Play\'de izlediklerini, yarım bıraktıklarını ve favorilerini okur; izlediklerini ve favorilerini listene ekler. Play ise Watch List\'teki izlenmemiş yapımların adını, numarasını, afişini ve eklenme zamanını okuyabilir. Bu alışveriş cihazın içinde olur.</item>
         <item># Bildirimler</item>
@@ -612,11 +620,12 @@
         <item># Android yedeklemesi</item>
         <item>Cihazında Google yedeklemesi açıksa Android, uygulamanın cihazdaki verilerini (listenin kopyası ve ayarlar dahil) kendi Google hesabına yedekleyebilir. Bu yedeği Google saklar; cihazının ayarlarından kapatabilir veya silebilirsin.</item>
         <item># Ne kadar tutulur</item>
-        <item>Hesabın, listen ve paylaşımların sen silene kadar tutulur. Cihaz kaydı, açılış ve kapanış geçmişi ve anonim oturumlar kendiliğinden silinmez; geliştirici temizleyene kadar kalır. Google, Firebase giriş kayıtlarındaki IP adreslerini birkaç hafta, silinen hesapların kalıntılarını kendi yedeklerinde en fazla 180 gün tuttuğunu belirtir.</item>
+        <item>Hesabın, listen ve paylaşımların sen silene kadar tutulur. Arkadaşlara görünen hareketler 30 gün sonra silinir; uygulamayı bu süre içinde açmazsan bir sonraki açılışta silinir. Cihaz kaydı, açılış ve kapanış geçmişi ve anonim oturumlar kendiliğinden silinmez; geliştirici temizleyene kadar kalır. Google, Firebase giriş kayıtlarındaki IP adreslerini birkaç hafta, silinen hesapların kalıntılarını kendi yedeklerinde en fazla 180 gün tuttuğunu belirtir.</item>
         <item># Hesabını silince</item>
-        <item>Ayarlar, Hesap, Hesabımı sil yolundan şifreni yazarak hesabını silebilirsin. Hesabın, listen, favorilerin, puanların, notların, alarmların, izlediğin bölümler ve paylaşım kodların sunucudan; bu hesaba ait liste ve alarm kopyası, bekleyen değişiklikler, son aramalar ve Trakt bağlantısı bu cihazdan silinir.</item>
+        <item>Ayarlar, Hesap, Hesabımı sil yolundan şifreni yazarak hesabını silebilirsin. Hesabın, listen, favorilerin, puanların, notların, alarmların, izlediğin bölümler, paylaşım kodların, kullanıcı adın, arkadaşların gördüğü kopya, arkadaşlıkların, isteklerin ve beğenilerin sunucudan; bu hesaba ait liste ve alarm kopyası, bekleyen değişiklikler, son aramalar ve Trakt bağlantısı bu cihazdan silinir.</item>
         <item>Şunlar kalabilir:</item>
         <item>- Cihaz kaydı ile açılış ve kapanış geçmişi, çünkü hesabına bağlı değildir.</item>
+        <item>- Senin hakkında yapılmış şikâyetler, varsa hesabına konmuş yasak ve seni engelleyenlerin kendi engelleme listesindeki kullanıcı adın.</item>
         <item>- Misafir listesi ve bu cihazda kullanılmış başka hesapların kopyaları.</item>
         <item>- Aynı hesapla girdiğin başka cihazlardaki kopya. Orada uygulama açılınca oturum kapanır; kopya, uygulama verisi silinince gider.</item>
         <item>- Trakt\'a gönderilmiş kayıtlar, aldığın yedek dosyaları ve Android\'in Google hesabındaki yedeği.</item>

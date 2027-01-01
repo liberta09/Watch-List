@@ -549,7 +549,7 @@
     <!-- 1.2.2 -->
     <string name="delete_account">Delete my account</string>
     <string name="delete_account_title">Delete your account</string>
-    <string name="delete_account_what">Your list, favorites, ratings, notes, alarms, watch history, shared codes and account will be deleted.</string>
+    <string name="delete_account_what">Your list, favorites, ratings, notes, alarms, watch history, shared codes, friends and account will be deleted.</string>
     <string name="delete_account_irreversible">This cannot be undone.</string>
     <string name="delete_account_password">Your password</string>
     <string name="delete_account_running">Deleting</string>
@@ -584,16 +584,24 @@
         <item>Watch List keeps a list of the movies and shows you have watched and want to watch. This text explains which data the app keeps and where.</item>
         <item>The app has no ads and no third-party analytics tools. Your data is not sold.</item>
         <item>Developer: Liberta Softworks. Contact: liberta.softworks@gmail.com</item>
-        <item>Last updated: December 31, 2026</item>
+        <item>Last updated: January 1, 2027</item>
         <item># Your account</item>
         <item>The email address and username you give when signing up are kept in Google\'s Firebase Authentication service. Your password is sent to Firebase to be verified; the app does not store it on the device.</item>
         <item>Firebase sends the verification and password reset emails. To prevent abuse, Google processes your IP address and browser or device information when you sign in or sign up.</item>
         <item># Your list</item>
         <item>When you are signed in, your list, favorites, ratings, notes, alarms, watched episodes, and the times you added and watched things are kept in Google\'s Firebase Realtime Database, linked to your account. TMDB details such as titles, poster paths, genres and cast are part of these records. Your active share codes are kept there too.</item>
-        <item>Database rules allow only your account to read these records. The developer, who manages the database, also has technical access. The database servers are in the United States.</item>
+        <item>Database rules allow only your account to read these records; your friends cannot read them either. The developer, who manages the database, also has technical access. The database servers are in the United States.</item>
         <item># Lists you share</item>
         <item>Sharing a list creates an 8-character code. Anyone who knows the code can see the list name, the titles you selected, your ratings, whether you watched them, and your username, even without signing in. The record also contains your account\'s technical ID and the time it was created. Your notes and email address are not shared.</item>
         <item>A shared list stays available until you stop sharing it or delete your account.</item>
+        <item># Friends</item>
+        <item>The Friends feature is off at first. Until you choose a username and turn it on, nothing is written for it and nobody can find you.</item>
+        <item>When you turn it on, your username, your display name and a separate copy made from your list are written to Firebase Realtime Database. Depending on the options you leave on, this copy contains the titles you watched and the episode you are on, your ratings, your favorites, your watch counts, and what you watched, rated or added to favorites by hand in the last 30 days.</item>
+        <item>Only people who are your friends at that moment can see this copy. A friendship starts when you accept a request or your request is accepted. Someone you remove or block can no longer read the copy from that moment on.</item>
+        <item>Anyone who has turned the feature on and knows your exact username can find you and send a request. A person you send a request to, and a person who sends you one, can see your username and display name before you become friends. When you like an activity, its owner and the owner\'s friends can see your like.</item>
+        <item>Your email address and your notes are never shown to friends and are never written to the copy.</item>
+        <item>If you turn off What I watch, My ratings or My favorites, that information is also deleted from the copy on the server. A title you hide from friends is deleted from the copy and from your activity. If you turn Friends off, your username, copy, friendships, requests and likes are deleted; your list, the people you blocked and the titles you hid stay in your account.</item>
+        <item>People are not told when you block them or hide them from your feed. If you report someone, both usernames and technical IDs, the reason you chose and the time are recorded; only the developer sees this and can ban the account from sending requests.</item>
         <item># Device record and remote commands</item>
         <item>When the app opens, even if you are not signed in, it writes these records to Firebase under your device\'s Android ID (ANDROID_ID): whether the device is online, when it was last seen, and the time of every app open and close. These records do not contain your name, email, account or list. The developer sees them in an admin panel.</item>
         <item>Using the same ID, the developer can send your device a command to show a short message or restart the app. The latest command and whether it was carried out stay in the database.</item>
@@ -607,10 +615,10 @@
         <item>- Trakt: only if you connect your account. Your Trakt watch history, watchlist and ratings are read; if you turn on automatic sending, what you watch, rate and add to your list is written to Trakt.</item>
         <item>- GitHub: for new versions, announcements and the update file.</item>
         <item>- Telegram: only when you open the Telegram channel.</item>
-        <item>- Google Firebase: for your account, sync, sharing and the device record.</item>
+        <item>- Google Firebase: for your account, sync, sharing, friends and the device record.</item>
         <item># What stays on this device</item>
-        <item>A copy of your list, your alarms, pending changes, your settings, recent searches, a record of notifications already shown and, if you connected it, your Trakt access key are kept in the app\'s own storage. Signing out deletes your recent searches; the copy of your list stays on the device so it can be used when you sign in with the same account again. Uninstalling the app or clearing its data deletes all of it.</item>
-        <item>Backup files and images you share go wherever you choose. A backup contains your list, ratings, episodes, notes and alarms; it does not contain your email address or account details.</item>
+        <item>A copy of your list, your alarms, pending changes, your settings, recent searches, a record of notifications already shown and, if you connected it, your Trakt access key are kept in the app\'s own storage. Your friends\' data is not saved on the device. Signing out deletes your recent searches and the device copy of your Friends settings; the copy of your list stays on the device so it can be used when you sign in with the same account again. Uninstalling the app or clearing its data deletes all of it.</item>
+        <item>Backup files and images you share go wherever you choose. A backup contains your list, ratings, episodes, notes and alarms; it does not contain your email address, account details or friends data.</item>
         <item># The Play app</item>
         <item>If the developer\'s Play app is installed on the same device, the two apps read data from each other. Watch List reads what you watched, left unfinished and marked as favorite in Play, and adds what you watched and your favorites to your list. Play can read the title, ID, poster and date added of unwatched items in Watch List. This exchange happens on the device.</item>
         <item># Notifications</item>
@@ -618,11 +626,12 @@
         <item># Android backup</item>
         <item>If Google backup is on, Android may back up the app\'s data on the device, including the copy of your list and your settings, to your own Google account. Google stores that backup; you can turn it off or delete it in your device settings.</item>
         <item># How long data is kept</item>
-        <item>Your account, list and shared lists are kept until you delete them. The device record, the open and close history and anonymous sessions are not deleted automatically; they remain until the developer clears them. Google states that it keeps IP addresses in Firebase sign-in logs for a few weeks and removes what remains of deleted accounts from its backups within 180 days.</item>
+        <item>Your account, list and shared lists are kept until you delete them. Activity shown to friends is deleted after 30 days; if you do not open the app in that time, it is deleted the next time you open it. The device record, the open and close history and anonymous sessions are not deleted automatically; they remain until the developer clears them. Google states that it keeps IP addresses in Firebase sign-in logs for a few weeks and removes what remains of deleted accounts from its backups within 180 days.</item>
         <item># When you delete your account</item>
-        <item>You can delete your account under Settings, Account, Delete my account by entering your password. Your account, list, favorites, ratings, notes, alarms, watched episodes and share codes are deleted from the server; this account\'s list and alarm copy, pending changes, recent searches and Trakt connection are deleted from this device.</item>
+        <item>You can delete your account under Settings, Account, Delete my account by entering your password. Your account, list, favorites, ratings, notes, alarms, watched episodes, share codes, username, the copy your friends see, friendships, requests and likes are deleted from the server; this account\'s list and alarm copy, pending changes, recent searches and Trakt connection are deleted from this device.</item>
         <item>These may remain:</item>
         <item>- The device record and the open and close history, because they are not linked to your account.</item>
+        <item>- Reports made about you, a ban placed on your account if there is one, and your username in the block lists of people who blocked you.</item>
         <item>- The guest list and copies belonging to other accounts used on this device.</item>
         <item>- The copy on other devices where you signed in with the same account. The session ends when the app is opened there; the copy goes away when the app\'s data is cleared.</item>
         <item>- Records already sent to Trakt, backup files you saved and Android\'s backup in your Google account.</item>
