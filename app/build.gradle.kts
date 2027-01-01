@@ -54,6 +54,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Denemeler için yerel Firebase: -PfirebaseEmulator=10.0.2.2 (src/debug, FirebaseEmulatorProvider).
+            val emulatorHost = providers.gradleProperty("firebaseEmulator").getOrElse("")
+            buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$emulatorHost\"")
+        }
         release {
             if (hasReleaseKey) {
                 signingConfig = signingConfigs.getByName("release")

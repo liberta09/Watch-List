@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Yerel Firebase şifresiz bağlantı kullanır; izin yalnızca bilgisayarın emülatörden görünen adresinedir. -->
+    <application android:networkSecurityConfig="@xml/debug_network_security">
+        <!-- FirebaseInitProvider'dan (100) hemen sonra çalışır. -->
+        <provider
+            android:name=".dev.FirebaseEmulatorProvider"
+            android:authorities="${applicationId}.firebase-emulator"
+            android:exported="false"
+            android:initOrder="99" />
+    </application>
+
+</manifest>
