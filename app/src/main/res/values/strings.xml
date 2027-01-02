@@ -1254,6 +1254,51 @@
     <string name="lists_pick_offline">Bu listedeki yapımların bilgisi cihazda yok. Bağlantın gelince yeniden dene.</string>
     <string name="lists_pick_back">Listeye dön</string>
 
+    <!-- Arkadaşınla seç -->
+    <string name="together_title">Arkadaşınla seç</string>
+    <string name="together_with">%1$s ile seç</string>
+    <string name="together_wants">%1$s seninle seçmek istiyor</string>
+    <string name="together_want">%1$s seninle seçmek istiyor</string>
+    <string name="together_who">Kiminle seçeceksin?</string>
+    <string name="together_step_invited">Seni bekliyor</string>
+    <string name="together_step_waiting">Sen bitirdin, cevapları bekleniyor</string>
+    <string name="together_step_finished">Tur bitti, sonuçlara bak</string>
+    <string name="together_building">İkiniz için bir deste hazırlıyorum</string>
+    <string name="together_count">%1$d. yapım, toplam %2$d</string>
+    <string name="together_episode">bölümü %1$s</string>
+    <string name="together_no">Olmaz</string>
+    <string name="together_yes">Olur</string>
+    <plurals name="together_seen">
+        <item quantity="one">%1$s %2$d yapıma baktı. Cevapları, ikiniz de \"Olur\" deyince görünür.</item>
+        <item quantity="other">%1$s %2$d yapıma baktı. Cevapları, ikiniz de \"Olur\" deyince görünür.</item>
+    </plurals>
+    <string name="together_not_started">%1$s henüz bakmadı. Cevaplar, ikiniz de \"Olur\" deyince görünür.</string>
+    <string name="together_finished">%1$s hepsine baktı. Cevapları, ikiniz de \"Olur\" deyince görünür.</string>
+    <string name="together_queued">İnternet yok. Cevapların bağlantı gelince gönderilecek.</string>
+    <string name="together_match">İkiniz de istediniz</string>
+    <string name="together_details">Ayrıntıya git</string>
+    <string name="together_continue">Devam et</string>
+    <plurals name="together_more">
+        <item quantity="one">Bu tur %1$d eşleşmeniz daha var: %2$s</item>
+        <item quantity="other">Bu tur %1$d eşleşmeniz daha var: %2$s</item>
+    </plurals>
+    <plurals name="together_matches">
+        <item quantity="one">%1$d eşleşmeniz var</item>
+        <item quantity="other">%1$d eşleşmeniz var</item>
+    </plurals>
+    <string name="together_done">Hepsine baktın</string>
+    <string name="together_waiting">%1$s henüz bitirmedi. Yeni eşleşmeler burada görünecek.</string>
+    <string name="together_both_done">İkiniz de desteyi bitirdiniz.</string>
+    <string name="together_none">Bu sefer ortak bir şey çıkmadı</string>
+    <string name="together_none_text">Yeni bir turda başka yapımlara bakabilirsiniz. Önce süreyi veya platformu değiştirmek de işe yarayabilir.</string>
+    <string name="together_new">Yeni tur</string>
+    <string name="together_new_ask">Yeni tur başlasın mı?</string>
+    <string name="together_new_text">Süren tur bitmedi. Yeni tur onun yerine geçer; bu turdaki cevaplar ve eşleşmeler ikinizden de silinir.</string>
+    <string name="together_few_title">Yeterli yapım bulamadım</string>
+    <string name="together_few_text">Bir tur için en az 6 yapım gerekiyor. Süre, tür veya platform seçimini genişletip yeniden dene.</string>
+    <string name="together_offline">Birlikte seçmek için internet gerekiyor. Bağlantın gelince yeniden dene.</string>
+    <string name="together_gone_title">Bu tur artık yok</string>
+    <string name="together_gone_text">Tur silinmiş. Arkadaş listeni kontrol edip yeniden başlayabilirsin.</string>
     <string name="feature_unavailable">Şu anda açılamıyor</string>
     <string name="feature_unavailable_text">Bu özellik şu an kullanılamıyor. Biraz sonra yeniden dene.</string>
 

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.kaan.watchlist.R
+import com.kaan.watchlist.data.repository.FriendsStatus
 import com.kaan.watchlist.domain.friends.SpoilerRules
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.PickBlock
@@ -84,6 +85,7 @@ import com.kaan.watchlist.ui.components.wideTitle
 import com.kaan.watchlist.ui.theme.AppBackground
 import com.kaan.watchlist.ui.theme.ButtonDark
 import com.kaan.watchlist.ui.theme.ButtonLight
+import com.kaan.watchlist.ui.theme.Hairline
 import com.kaan.watchlist.ui.theme.OnButtonLight
 import com.kaan.watchlist.ui.theme.OnWarmAccent
 import com.kaan.watchlist.ui.theme.Shapes
@@ -117,6 +119,9 @@ fun PickScreen(navController: NavController, viewModel: MediaViewModel) {
     val mainFocus = remember { FocusRequester() }
     RequestTvFocus(mainFocus)
     val choose: (PickChoices) -> Unit = { viewModel.pick.choose(it) }
+    val account by viewModel.friends.account.collectAsState()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val openFriends: () -> Unit = { navController.navigate(Screen.Friends.route) { launchSingleTop = true } }
 
     Box(Modifier.fillMaxSize().background(AppBackground)) {
         if (window.isWide && !window.isShort) {
@@ -144,17 +149,38 @@ fun PickScreen(navController: NavController, viewModel: MediaViewModel) {
                     PickChip(stringResource(R.string.pick_from_new), choices.source == PickSource.NEW) { choose(choices.copy(source = PickSource.NEW)) }
                 }
                 Spacer(Modifier.height(4.dp))
-                SecondaryButton(
-                    stringResource(R.string.pick_go),
-                    onClick = {
-                        viewModel.pick.start(playInstalled)
-                        navController.navigate(Screen.PickResult.route) { launchSingleTop = true }
-                    },
-                    modifier = if (window.isPhone) Modifier.fillMaxWidth() else Modifier.widthIn(min = 300.dp),
-                    icon = R.drawable.ic_wl_dice, minHeight = 56.dp, background = WarmAccent, contentColor = OnWarmAccent, focusRequester = mainFocus
-                )
+                val go: @Composable (Modifier) -> Unit = { modifier ->
+                    SecondaryButton(
+                        stringResource(R.string.pick_go),
+                        onClick = {
+                            viewModel.pick.start(playInstalled)
+                            navController.navigate(Screen.PickResult.route) { launchSingleTop = true }
+                        },
+                        modifier = modifier,
+                        icon = R.drawable.ic_wl_dice, minHeight = 56.dp, background = WarmAccent, contentColor = OnWarmAccent, focusRequester = mainFocus
+                    )
+                }
+                val together: @Composable (Modifier) -> Unit = { modifier -> TogetherRow(viewModel, modifier, openFriends) { choosing = true } }
+                if (window.isPhone) {
+                    go(Modifier.fillMaxWidth())
+                    if (account.status != FriendsStatus.GUEST) {
+                        Spacer(Modifier.height(12.dp))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    together(Modifier.fillMaxWidth())
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        go(Modifier.width(if (window.isWide) 300.dp else 250.dp))
+                        together(Modifier.weight(1f))
+                    }
+                }
             }
         }
+    }
+    if (choosing) TogetherPicker(viewModel, onDismiss = { choosing = false }, onFriends = { choosing = false; openFriends() }) { uid ->
+        choosing = false
+        navController.navigate(Screen.Together.createRoute(uid)) { launchSingleTop = true }
     }
 }
 
@@ -349,7 +375,7 @@ private fun Reason(text: String, icon: @Composable () -> Unit) {
 }
 
 @Composable
-private fun duration(minutes: Int): String {
+internal fun duration(minutes: Int): String {
     val hours = pluralStringResource(R.plurals.pick_hours, minutes / 60, minutes / 60)
     val rest = pluralStringResource(R.plurals.pick_minutes, minutes % 60, minutes % 60)
     return if (minutes < 60) rest else if (minutes % 60 == 0) hours else "$hours $rest"

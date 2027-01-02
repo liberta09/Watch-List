@@ -48,6 +48,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.flow.first
+import com.kaan.watchlist.screens.TogetherScreen
 
 @Composable
 fun SetupNavGraph(
@@ -201,6 +202,9 @@ fun SetupNavGraph(
         }
         composable(route = Screen.PickResult.route) {
             PickResultScreen(navController = navController, viewModel = sharedViewModel)
+        }
+        composable(route = Screen.Together.route, arguments = listOf(navArgument("uid") { type = NavType.StringType })) { entry ->
+            TogetherScreen(navController = navController, viewModel = sharedViewModel, uid = entry.arguments?.getString("uid").orEmpty())
         }
         composable(
             route = Screen.YearSummary.route,

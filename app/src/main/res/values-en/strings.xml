@@ -1269,6 +1269,51 @@
     <string name="lists_pick_offline">Details for the titles in this list are not on this device. Try again when you are back online.</string>
     <string name="lists_pick_back">Back to the list</string>
 
+    <!-- Choose together -->
+    <string name="together_title">Choose with a friend</string>
+    <string name="together_with">Choose with %1$s</string>
+    <string name="together_wants">%1$s wants to choose with you</string>
+    <string name="together_want">%1$s want to choose with you</string>
+    <string name="together_who">Who are you choosing with?</string>
+    <string name="together_step_invited">Waiting for you</string>
+    <string name="together_step_waiting">You are done, waiting for their answers</string>
+    <string name="together_step_finished">Round finished, see the results</string>
+    <string name="together_building">Putting a deck together for you two</string>
+    <string name="together_count">Title %1$d of %2$d</string>
+    <string name="together_episode">%1$s per episode</string>
+    <string name="together_no">No</string>
+    <string name="together_yes">Yes</string>
+    <plurals name="together_seen">
+        <item quantity="one">%1$s has looked at %2$d title. Answers appear only when you both say \"Yes\".</item>
+        <item quantity="other">%1$s has looked at %2$d titles. Answers appear only when you both say \"Yes\".</item>
+    </plurals>
+    <string name="together_not_started">%1$s has not started yet. Answers appear only when you both say \"Yes\".</string>
+    <string name="together_finished">%1$s has looked at all of them. Answers appear only when you both say \"Yes\".</string>
+    <string name="together_queued">No internet. Your answers will be sent when you are back online.</string>
+    <string name="together_match">You both want this</string>
+    <string name="together_details">Go to details</string>
+    <string name="together_continue">Continue</string>
+    <plurals name="together_more">
+        <item quantity="one">You have %1$d more match in this round: %2$s</item>
+        <item quantity="other">You have %1$d more matches in this round: %2$s</item>
+    </plurals>
+    <plurals name="together_matches">
+        <item quantity="one">You have %1$d match</item>
+        <item quantity="other">You have %1$d matches</item>
+    </plurals>
+    <string name="together_done">You have seen them all</string>
+    <string name="together_waiting">%1$s has not finished yet. New matches will appear here.</string>
+    <string name="together_both_done">You have both finished the deck.</string>
+    <string name="together_none">Nothing in common this time</string>
+    <string name="together_none_text">You can look at other titles in a new round. Changing the time or the platform first may also help.</string>
+    <string name="together_new">New round</string>
+    <string name="together_new_ask">Start a new round?</string>
+    <string name="together_new_text">The current round is not finished. The new round replaces it, and its answers and matches are deleted for both of you.</string>
+    <string name="together_few_title">I could not find enough titles</string>
+    <string name="together_few_text">A round needs at least 6 titles. Widen your time, type or platform choice and try again.</string>
+    <string name="together_offline">You need an internet connection to choose together. Try again when you are back online.</string>
+    <string name="together_gone_title">This round is gone</string>
+    <string name="together_gone_text">The round was deleted. Check your friends list and start again.</string>
     <string name="feature_unavailable">Not available right now</string>
     <string name="feature_unavailable_text">This feature cannot be used at the moment. Try again in a little while.</string>
 

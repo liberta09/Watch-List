@@ -13,6 +13,9 @@ import com.kaan.watchlist.data.repository.ActionResult
 import com.kaan.watchlist.data.repository.DeletionResult
 import com.kaan.watchlist.data.repository.GroupListBlock
 import com.kaan.watchlist.data.repository.GroupListRepository
+import com.kaan.watchlist.data.repository.RoundRepository
+import com.kaan.watchlist.domain.friends.DeckCard
+import com.kaan.watchlist.domain.friends.SocialKeys
 import com.kaan.watchlist.domain.model.GroupListRules
 import com.kaan.watchlist.domain.model.OwnList
 import com.kaan.watchlist.data.repository.MediaRepository
@@ -352,6 +355,24 @@ class MediaViewModel(
     // --- Ne izlesem? ---
     val pick = PickSession(repository, viewModelScope, { ownLists.value }) { id, season -> seasonDetails(id, season) }
 
+    // --- Arkadaşınla seç ---
+    val rounds = RoundRepository(repository.context, repository, friends, pick.source)
+    private val _cardDetails = MutableStateFlow<Map<String, MediaItem>>(emptyMap())
+    /** Destedeki yapımların ayrıntısı; tür, açıklama ve sahne görseli herkesin kendi cihazında TMDB'den okunur. */
+    val cardDetails: StateFlow<Map<String, MediaItem>> = _cardDetails.asStateFlow()
+
+    fun cardOf(card: DeckCard): MediaItem? = SocialKeys.parse(card.key)?.let { (id, type) ->
+        PickSession.mediaOf(OwnListItem(id, type, card.title, card.poster), myList.value, favorites.value)
+            ?: MediaItem(id = id, title = card.title, posterPath = card.poster, backdropPath = null, year = card.year?.toString().orEmpty(), overview = "", type = type)
+    }
+
+    suspend fun loadCard(card: DeckCard) {
+        if (card.key in _cardDetails.value) return
+        val item = cardOf(card) ?: return
+        val found = repository.fetchMediaDetails(item, persist = false).takeIf { it !== item } ?: return
+        _cardDetails.value = _cardDetails.value + (card.key to found)
+    }
+
     // --- Yedek ---
     private val _restore = MutableStateFlow<RestorePreview?>(null)
     /** Okunmuş ve onay bekleyen yedek. */
@@ -642,6 +663,7 @@ class MediaViewModel(
 
     override fun onCleared() {
         // Önce bu kapanır: liste deposunun kapanması hesap değişimi sanılmasın.
+        rounds.shutdown()
         groups.close()
         friends.close()
         repository.close()
@@ -655,6 +677,7 @@ class MediaViewModel(
         mediaCache.clear()
         calendar.clear()
         pick.clear()
+        _cardDetails.value = emptyMap()
         _isDiscoverLoading.value = true
         _popularMovies.value = emptyList()
         _popularTvShows.value = emptyList()
@@ -1064,6 +1087,7 @@ class MediaViewModel(
         tvSeasonsCache.clear()
         person.clear()
         pick.clear()
+        _cardDetails.value = emptyMap()
         _nextEpisodes.value = emptyMap()
         languageVersion.value++
         loadHomeData()
