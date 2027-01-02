@@ -182,6 +182,150 @@
       }
     },
 
+    // Arkadaşınla seç: iki kişiye tek düğüm, küçük uid önce. Üst düzeyden okuma izni yoktur; verilseydi cevaplar da okunurdu.
+    // Cevap, sayaç ve eşleşme yolunda turun numarası durur: eski turda kalmış cihazın yazdığı yeni tura karışamaz.
+    "together": {
+      "$a": {
+        "$b": {
+          // Yeni tur bütün düğümün yerine geçer ve gördüğü eski turu söyler (prev); cevap, sayaç ve eşleşme taşıyamaz. İki taraf da silebilir.
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && (!newData.exists() || (auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && root.child('friends').child($a).child($b).exists() && root.child('friends').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists() && !root.child('bans').child($a).exists() && !root.child('bans').child($b).exists() && root.child('users').child($a).child('friends/settings/on').val() === true && root.child('users').child($b).child('friends/settings/on').val() === true && $a < $b && newData.child('round/by').val() === auth.uid && newData.child('round/at').val() === now && newData.child('round/id').val() !== data.child('round/id').val() && newData.child('round/prev').val() === data.child('round/id').val() && !newData.child('votes').exists() && !newData.child('seen').exists() && !newData.child('matches').exists()))",
+          ".validate": "newData.hasChildren(['round', 'deck'])",
+          "round": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && root.child('friends').child($a).child($b).exists() && root.child('friends').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists() && !root.child('bans').child($a).exists() && !root.child('bans').child($b).exists() && root.child('users').child($a).child('friends/settings/on').val() === true && root.child('users').child($b).child('friends/settings/on').val() === true",
+            ".validate": "newData.hasChildren(['id', 'by', 'at', 'size'])",
+            "id": { ".validate": "newData.isString() && newData.val().matches(/^r[0-9a-f]{20}$/)" },
+            "prev": { ".validate": "newData.isString() && newData.val().length <= 21" },
+            "by": { ".validate": "newData.val() === auth.uid" },
+            "at": { ".validate": "newData.isNumber() && newData.val() === now" },
+            "size": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 18" },
+            "$other": { ".validate": false }
+          },
+          "deck": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && root.child('friends').child($a).child($b).exists() && root.child('friends').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists() && !root.child('bans').child($a).exists() && !root.child('bans').child($b).exists() && root.child('users').child($a).child('friends/settings/on').val() === true && root.child('users').child($b).child('friends/settings/on').val() === true",
+            ".validate": "newData.hasChildren()",
+            "$key": {
+              ".validate": "$key.matches(/^(TV|MOVIE)_[0-9]{1,9}$/) && newData.hasChildren(['title', 'order']) && !root.child('users').child(auth.uid).child('friends/hidden').child($key).exists()",
+              "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+              "poster": { ".validate": "newData.isString() && newData.val().matches(/^\\/[A-Za-z0-9._-]{1,100}$/)" },
+              "year": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1870 && newData.val() <= 2200" },
+              "minutes": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 2000" },
+              "order": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 17" },
+              "$other": { ".validate": false }
+            }
+          },
+          // Cevabı yalnız sahibi okur. Bir kez yazılır: değiştirerek karşıdakinin cevabı yoklanamaz.
+          "votes": {
+            "$round": {
+              "$uid": {
+                ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && root.child('friends').child($a).child($b).exists() && root.child('friends').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists() && !root.child('bans').child($a).exists() && !root.child('bans').child($b).exists() && root.child('users').child($a).child('friends/settings/on').val() === true && root.child('users').child($b).child('friends/settings/on').val() === true && auth.uid === $uid",
+                "$key": {
+                  ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && root.child('friends').child($a).child($b).exists() && root.child('friends').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists() && !root.child('bans').child($a).exists() && !root.child('bans').child($b).exists() && root.child('users').child($a).child('friends/settings/on').val() === true && root.child('users').child($b).child('friends/settings/on').val() === true && auth.uid === $uid && !data.exists() && newData.exists() && root.child('together').child($a).child($b).child('round/id').val() === $round && root.child('together').child($a).child($b).child('deck').child($key).exists()",
+                  ".validate": "newData.isBoolean()"
+                }
+              }
+            }
+          },
+          "seen": {
+            "$round": {
+              ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && root.child('friends').child($a).child($b).exists() && root.child('friends').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists() && !root.child('bans').child($a).exists() && !root.child('bans').child($b).exists() && root.child('users').child($a).child('friends/settings/on').val() === true && root.child('users').child($b).child('friends/settings/on').val() === true",
+              "$uid": {
+                ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && root.child('friends').child($a).child($b).exists() && root.child('friends').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists() && !root.child('bans').child($a).exists() && !root.child('bans').child($b).exists() && root.child('users').child($a).child('friends/settings/on').val() === true && root.child('users').child($b).child('friends/settings/on').val() === true && auth.uid === $uid && newData.exists() && root.child('together').child($a).child($b).child('round/id').val() === $round",
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 18"
+              }
+            }
+          },
+          // İki cevabın da önceden kabul edilmiş olması gerekir (root): cevapla aynı yazmada denenip reddedilerek bilgi alınamaz.
+          "matches": {
+            "$round": {
+              ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && root.child('friends').child($a).child($b).exists() && root.child('friends').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists() && !root.child('bans').child($a).exists() && !root.child('bans').child($b).exists() && root.child('users').child($a).child('friends/settings/on').val() === true && root.child('users').child($b).child('friends/settings/on').val() === true",
+              "$key": {
+                ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (auth.uid === $a || auth.uid === $b) && root.child('friends').child($a).child($b).exists() && root.child('friends').child($b).child($a).exists() && !root.child('blocks').child($a).child($b).exists() && !root.child('blocks').child($b).child($a).exists() && !root.child('bans').child($a).exists() && !root.child('bans').child($b).exists() && root.child('users').child($a).child('friends/settings/on').val() === true && root.child('users').child($b).child('friends/settings/on').val() === true && !data.exists() && newData.exists() && root.child('together').child($a).child($b).child('round/id').val() === $round && root.child('together').child($a).child($b).child('votes').child($round).child($a).child($key).val() === true && root.child('together').child($a).child($b).child('votes').child($round).child($b).child($key).val() === true",
+                ".validate": "newData.isNumber() && newData.val() === now"
+              }
+            }
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    // Ortak liste. Yalnız sahibi ve sahibiyle hâlâ arkadaş olan üyeler okur. owner ve createdAt için ayrı yazma izni yoktur, değişmezler.
+    "sharedLists": {
+      "$id": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (data.child('owner').val() === auth.uid || (data.child('members').child(auth.uid).exists() && root.child('friends').child(data.child('owner').val()).child(auth.uid).exists() && root.child('friends').child(auth.uid).child(data.child('owner').val()).exists()))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (data.exists() ? !newData.exists() && data.child('owner').val() === auth.uid : newData.exists() && !root.child('bans').child(auth.uid).exists() && root.child('users').child(auth.uid).child('friends/settings/on').val() === true && newData.child('owner').val() === auth.uid && newData.child('members').child(auth.uid).exists())",
+        ".validate": "$id.matches(/^l[0-9a-f]{19}$/) && newData.hasChildren(['name', 'owner', 'createdAt', 'updatedAt', 'rev', 'members'])",
+        "name": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && !root.child('bans').child(auth.uid).exists() && root.child('users').child(auth.uid).child('friends/settings/on').val() === true && (root.child('sharedLists').child($id).child('owner').val() === auth.uid || (root.child('sharedLists').child($id).child('members').child(auth.uid).exists() && root.child('friends').child(root.child('sharedLists').child($id).child('owner').val()).child(auth.uid).exists() && root.child('friends').child(auth.uid).child(root.child('sharedLists').child($id).child('owner').val()).exists())) && root.child('sharedLists').child($id).child('owner').val() === auth.uid && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+        },
+        "owner": { ".validate": "newData.val() === auth.uid" },
+        "createdAt": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 600000" },
+        "updatedAt": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && !root.child('bans').child(auth.uid).exists() && root.child('users').child(auth.uid).child('friends/settings/on').val() === true && (root.child('sharedLists').child($id).child('owner').val() === auth.uid || (root.child('sharedLists').child($id).child('members').child(auth.uid).exists() && root.child('friends').child(root.child('sharedLists').child($id).child('owner').val()).child(auth.uid).exists() && root.child('friends').child(auth.uid).child(root.child('sharedLists').child($id).child('owner').val()).exists())) && newData.exists()",
+          ".validate": "newData.isNumber() && newData.val() === now"
+        },
+        // Yapımların her değişikliğinde değişir; listLocks bununla paylaşımı bitirirken son eklenenin kaybolmasını önler.
+        "rev": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && !root.child('bans').child(auth.uid).exists() && root.child('users').child(auth.uid).child('friends/settings/on').val() === true && (root.child('sharedLists').child($id).child('owner').val() === auth.uid || (root.child('sharedLists').child($id).child('members').child(auth.uid).exists() && root.child('friends').child(root.child('sharedLists').child($id).child('owner').val()).child(auth.uid).exists() && root.child('friends').child(auth.uid).child(root.child('sharedLists').child($id).child('owner').val()).exists())) && newData.exists()",
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{16}$/)"
+        },
+        // Üyeliği yalnız daveti olan kişi kendisi için, daveti aynı anda silerek yazar. Sahibi yalnız çıkarır, kendisi ayrılamaz.
+        "members": {
+          "$uid": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
+            ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && $uid !== root.child('sharedLists').child($id).child('owner').val() && (newData.exists() ? auth.uid === $uid && !data.exists() && !root.child('bans').child(auth.uid).exists() && root.child('users').child(auth.uid).child('friends/settings/on').val() === true && root.child('sharedLists').child($id).exists() && root.child('listInvites').child($uid).child($id).child('from').val() === root.child('sharedLists').child($id).child('owner').val() && root.child('friends').child(root.child('sharedLists').child($id).child('owner').val()).child($uid).exists() && root.child('friends').child($uid).child(root.child('sharedLists').child($id).child('owner').val()).exists() && !newData.parent().parent().parent().parent().child('listInvites').child($uid).child($id).exists() : !data.exists() || auth.uid === $uid || root.child('sharedLists').child($id).child('owner').val() === auth.uid)",
+            ".validate": "$uid === auth.uid && newData.hasChildren(['name', 'at'])",
+            "name": { ".validate": "newData.val() === root.child('profiles').child($uid).child('name').val()" },
+            "at": { ".validate": "newData.isNumber() && newData.val() === now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "items": {
+          "$key": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && !root.child('bans').child(auth.uid).exists() && root.child('users').child(auth.uid).child('friends/settings/on').val() === true && (root.child('sharedLists').child($id).child('owner').val() === auth.uid || (root.child('sharedLists').child($id).child('members').child(auth.uid).exists() && root.child('friends').child(root.child('sharedLists').child($id).child('owner').val()).child(auth.uid).exists() && root.child('friends').child(auth.uid).child(root.child('sharedLists').child($id).child('owner').val()).exists())) && (newData.exists() ? !data.exists() : !data.exists() || data.child('by').val() === auth.uid || root.child('sharedLists').child($id).child('owner').val() === auth.uid) && newData.parent().parent().child('rev').val() !== root.child('sharedLists').child($id).child('rev').val()",
+            ".validate": "$key.matches(/^(TV|MOVIE)_[0-9]{1,9}$/) && newData.hasChildren(['title', 'at'])",
+            "title": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "poster": { ".validate": "newData.isString() && newData.val().matches(/^\\/[A-Za-z0-9._-]{1,100}$/)" },
+            // Ayrılan üyenin kimliği, üyeliğiyle birlikte silinir; üyeliği duran kimsenin adı yapımdan kaldırılamaz.
+            "by": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && !newData.exists() && (!data.exists() || ((data.val() === auth.uid || (root.child('sharedLists').child($id).child('owner').val() === auth.uid || (root.child('sharedLists').child($id).child('members').child(auth.uid).exists() && root.child('friends').child(root.child('sharedLists').child($id).child('owner').val()).child(auth.uid).exists() && root.child('friends').child(auth.uid).child(root.child('sharedLists').child($id).child('owner').val()).exists()))) && !newData.parent().parent().parent().child('members').child(data.val()).exists()))",
+              ".validate": "newData.val() === auth.uid"
+            },
+            "at": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 600000" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    // Burada veri durmaz. Paylaşımı bitiren yazma listLocks/{sahip}/{liste}/{rev} = null da gönderir; liste o arada değiştiyse yazmanın tamamı reddedilir.
+    "listLocks": {
+      "$uid": {
+        "$id": {
+          "$rev": { ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid && !newData.exists() && root.child('sharedLists').child($id).child('rev').val() === $rev" }
+        }
+      }
+    },
+
+    // Liste daveti: listInvites/{çağrılan}/{liste}. Yalnız listenin sahibi, karşılıklı ve engelsiz arkadaşına yazar.
+    "listInvites": {
+      "$uid": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
+        "$id": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('sharedLists').child($id).child('owner').val() === auth.uid",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (newData.exists() ? $uid !== auth.uid && (!data.exists() || data.child('from').val() === auth.uid) && !root.child('bans').child(auth.uid).exists() && root.child('users').child(auth.uid).child('friends/settings/on').val() === true && root.child('users').child($uid).child('friends/settings/on').val() === true && root.child('friends').child(auth.uid).child($uid).exists() && root.child('friends').child($uid).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($uid).exists() && !root.child('blocks').child($uid).child(auth.uid).exists() && newData.parent().parent().parent().child('sharedLists').child($id).child('owner').val() === auth.uid && !newData.parent().parent().parent().child('sharedLists').child($id).child('members').child($uid).exists() : !data.exists() || auth.uid === $uid || data.child('from').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['from', 'fromName', 'listName', 'at'])",
+          "from": { ".validate": "newData.val() === auth.uid" },
+          "fromName": { ".validate": "newData.val() === root.child('profiles').child(auth.uid).child('name').val()" },
+          "listName": { ".validate": "newData.val() === newData.parent().parent().parent().parent().child('sharedLists').child($id).child('name').val()" },
+          "at": { ".validate": "newData.isNumber() && newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
     // Şikâyet: reports/{edilen}/{eden}. Yazan okuyamaz, yalnız yönetici okur ve kapatır.
     "reports": {
       ".read": "auth != null && auth.uid === '85lwGSAWPRXay3oSu4AQAfw2hM73'",

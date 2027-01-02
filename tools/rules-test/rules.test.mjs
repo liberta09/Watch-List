@@ -457,3 +457,328 @@ describe('1.2.3 davranışı bozulmadı', () => {
     await ok(remove(at('ali', 'shared/KOD12345')));
   });
 });
+
+// --- Arkadaşınla seç ---
+
+const R1 = 'r' + '1'.repeat(20);
+const R2 = 'r' + '2'.repeat(20);
+const PAIR = 'together/ali/bora';
+const card = (order, o = {}) => ({ title: `Yapım ${order}`, poster: '/a.jpg', year: 2020, minutes: 100, order, ...o });
+const deck = () => ({ TV_1396: card(0), MOVIE_550: card(1), MOVIE_551: card(2) });
+const round = (by, o = {}, d = deck()) => ({ round: { id: R1, by, at: NOW, size: 3, ...o }, deck: d });
+const running = (o = {}) => seed((put) => put(PAIR, { round: { id: R1, by: 'ali', at: 1000, size: 3 }, deck: deck(), ...o }));
+const voted = (ali = {}, bora = {}) => running({ votes: { [R1]: { ali, bora } }, seen: { [R1]: { ali: 1, bora: 1 } } });
+const sql = (path) => `${PAIR}/${path}`;
+
+describe('birlikte: okuma', () => {
+  beforeEach(() => running({ votes: { [R1]: { ali: { TV_1396: true }, bora: { TV_1396: true, MOVIE_550: false } } }, seen: { [R1]: { ali: 1, bora: 2 } }, matches: { [R1]: { TV_1396: 1 } } }));
+  for (const path of ['round', 'round/id', 'deck', 'deck/TV_1396', `seen/${R1}`, `matches/${R1}`]) {
+    for (const [role, uid] of Object.entries(everyone)) {
+      const can = uid === 'ali' || uid === 'bora';
+      test(`${path}: ${role} ${can ? 'okur' : 'okuyamaz'}`, () => (can ? ok : no)(get(at(uid, sql(path)))));
+    }
+  }
+  for (const [path, why] of [['', 'düğümün tamamı'], ['votes', 'bütün cevaplar'], [`votes/${R1}`, 'turun cevapları'], [`votes/${R1}/bora`, 'karşının cevapları'],
+    [`votes/${R1}/bora/TV_1396`, 'karşının tek cevabı'], [`votes/${R1}/bora/MOVIE_550`, 'karşının "Olmaz" cevabı'], [`votes/${R1}/bora/MOVIE_551`, 'karşının vermediği cevap'],
+    ['seen', 'bütün sayaçlar'], ['matches', 'bütün eşleşmeler']]) {
+    for (const uid of ['ali', 'cem', 'fuat', 'anon', null, ADMIN]) test(`${why} okunamaz: ${uid}`, () => no(get(at(uid, path ? sql(path) : PAIR))));
+  }
+  test('sorguyla da karşının cevabı okunamaz', async () => {
+    for (const path of ['', `/votes`, `/votes/${R1}`, `/votes/${R1}/bora`]) await no(get(query(at('ali', PAIR + path), orderByKey(), limitToFirst(1))));
+  });
+  test('kendi cevapları okunur', async () => { await ok(get(at('ali', sql(`votes/${R1}/ali`)))); await ok(get(at('bora', sql(`votes/${R1}/bora`)))); });
+  test('üst düzeyler listelenemez', async () => { for (const uid of ['ali', 'bora', ADMIN, 'anon']) { await no(get(at(uid, 'together'))); await no(get(at(uid, 'together/ali'))); } });
+  for (const [why, path, value] of [['tek yönlü arkadaşlık', 'friends/bora/ali', null], ['öbür tek yönlü arkadaşlık', 'friends/ali/bora', null], ['ali engelledi', 'blocks/ali/bora', 1], ['bora engelledi', 'blocks/bora/ali', 1],
+    ['ali yasaklı', 'bans/ali', 1], ['bora yasaklı', 'bans/bora', 1], ['ali özelliği kapattı', 'users/ali/friends/settings/on', false], ['bora özelliği kapattı', 'users/bora/friends/settings/on', false]]) {
+    test(`${why}: iki taraf da okuyamaz ve yazamaz`, async () => {
+      await seed((put) => put(path, value));
+      for (const uid of ['ali', 'bora']) {
+        for (const node of ['round', 'deck', `seen/${R1}`, `matches/${R1}`, `votes/${R1}/${uid}`]) await no(get(at(uid, sql(node))));
+        await no(set(at(uid, sql(`votes/${R1}/${uid}/MOVIE_551`)), true));
+        await no(set(at(uid, sql(`seen/${R1}/${uid}`)), 3));
+        await no(set(at(uid, PAIR), round(uid, { id: R2, prev: R1 })));
+      }
+    });
+  }
+});
+
+describe('birlikte: tur kurma', () => {
+  test('iki taraf da kurar', async () => { await ok(set(at('ali', PAIR), round('ali'))); await ok(set(at('bora', PAIR), round('bora', { id: R2, prev: R1 }))); });
+  for (const [role, uid] of Object.entries(everyone)) if (uid !== 'ali' && uid !== 'bora') test(`${role} kuramaz`, () => no(set(at(uid, PAIR), round(uid ?? 'ali'))));
+  test('arkadaş olmayanla kurulamaz', () => no(set(at('ali', 'together/ali/cem'), round('ali'))));
+  test('engellediği kişiyle kurulamaz', () => no(set(at('ali', 'together/ali/ece'), round('ali'))));
+  test('yasaklı arkadaşla kurulamaz', () => no(set(at('ali', 'together/ali/fuat'), round('ali'))));
+  test('uid sırası ters düğüm kurulamaz', () => no(set(at('ali', 'together/bora/ali'), round('ali'))));
+  test('başkasının adına kurulamaz', () => no(set(at('ali', PAIR), round('bora'))));
+  test('zaman sunucudan gelir', () => no(set(at('ali', PAIR), round('ali', { at: 5 }))));
+  test('destesiz veya boş desteyle kurulamaz', async () => { await no(set(at('ali', PAIR), { round: { id: R1, by: 'ali', at: NOW, size: 3 } })); await no(set(at('ali', PAIR), round('ali', {}, {}))); });
+  test('hazır cevap, sayaç veya eşleşmeyle kurulamaz', async () => {
+    for (const extra of [{ votes: { [R1]: { ali: { TV_1396: true } } } }, { votes: { [R1]: { bora: { TV_1396: true } } } }, { seen: { [R1]: { bora: 3 } } }, { matches: { [R1]: { TV_1396: NOW } } }]) await no(set(at('ali', PAIR), { ...round('ali'), ...extra }));
+  });
+  test('başlatanın gizlediği yapım desteye giremez', async () => {
+    await seed((put) => put('users/ali/friends/hidden/MOVIE_550', { title: 'X' }));
+    await no(set(at('ali', PAIR), round('ali')));
+    await ok(set(at('ali', PAIR), round('ali', {}, { TV_1396: card(0) })));
+  });
+  for (const [why, d] of [['bilinmeyen alan', { TV_1: card(0, { source: 'list' }) }], ['geçersiz anahtar', { X_1: card(0) }], ['uzun anahtar', { TV_1234567890: card(0) }], ['adsız', { TV_1: { order: 0 } }], ['uzun ad', { TV_1: card(0, { title: 'a'.repeat(201) }) }],
+    ['sırasız', { TV_1: { title: 'X' } }], ['sıra 18', { TV_1: card(18) }], ['kesirli sıra', { TV_1: card(1.5) }], ['adres olan afiş', { TV_1: card(0, { poster: 'https://x/a.jpg' }) }], ['yazı süre', { TV_1: card(0, { minutes: '100' }) }], ['uzun süre', { TV_1: card(0, { minutes: 2001 }) }], ['yıl', { TV_1: card(0, { year: 12 }) }]])
+    test(`geçersiz deste: ${why}`, () => no(set(at('ali', PAIR), round('ali', {}, d))));
+  test('bilinmeyen alan reddedilir', async () => { await no(set(at('ali', PAIR), { ...round('ali'), note: 'x' })); await no(set(at('ali', PAIR), round('ali', { note: 'x' }))); });
+  test('geçersiz deste boyu', async () => { for (const size of [0, 19, 2.5, '3', null]) await no(set(at('ali', PAIR), round('ali', { size }))); });
+  test('geçersiz tur numarası', async () => { for (const id of ['x', 'r1', 5, 'R' + '1'.repeat(20)]) await no(set(at('ali', PAIR), round('ali', { id }))); });
+  test('yeni tur eski cevapları ve eşleşmeleri siler', async () => {
+    await running({ votes: { [R1]: { ali: { TV_1396: true }, bora: { TV_1396: true } } }, seen: { [R1]: { ali: 1, bora: 1 } }, matches: { [R1]: { TV_1396: 1 } } });
+    await ok(set(at('bora', PAIR), round('bora', { id: R2, prev: R1 })));
+    const node = await peek(PAIR);
+    if (node.votes || node.seen || node.matches || node.round.id !== R2) throw new Error(JSON.stringify(node));
+  });
+  test('eski cevaplar dururken tur değiştirilemez', async () => {
+    await voted({ TV_1396: true }, { TV_1396: true });
+    await no(update(at('ali', PAIR), { round: { id: R2, prev: R1, by: 'ali', at: NOW, size: 3 }, deck: deck() }));
+  });
+  test('görülmeyen tur ezilemez (ikisi aynı anda başlatınca)', async () => {
+    await ok(set(at('ali', PAIR), round('ali')));
+    await no(set(at('bora', PAIR), round('bora', { id: R2 })));
+    await no(set(at('bora', PAIR), round('bora', { id: R2, prev: 'r' + '9'.repeat(20) })));
+  });
+  test('aynı numarayla yeniden kurulamaz', async () => { await running(); await no(set(at('ali', PAIR), round('ali', { prev: R1 }))); });
+  test('deste ve tur bilgisi sonradan değişmez', async () => {
+    await running();
+    for (const [path, value] of [['deck/TV_1396/title', 'Y'], ['deck/TV_9', card(5)], ['deck/TV_1396', null], ['deck', null], ['deck', deck()], ['round/by', 'ali'], ['round/at', NOW], ['round', null], ['round/id', R2]]) await no(set(at('ali', sql(path)), value));
+  });
+  test('iki taraf da siler, başkası silemez', async () => {
+    await running(); await no(remove(at('cem', PAIR))); await no(remove(at('anon', PAIR))); await ok(remove(at('bora', PAIR)));
+    await running(); await ok(remove(at('ali', PAIR))); await ok(remove(at('ali', PAIR)));
+  });
+  test('arkadaşlık bitince aynı yazmada silinir, sonra da silinebilir', async () => {
+    await running(); await ok(update(at('ali', '/'), { 'friends/ali/bora': null, 'friends/bora/ali': null, [PAIR]: null }));
+    await running(); await ok(remove(at('ali', PAIR)));
+  });
+  test('yasaklı da kendi turunu silebilir', async () => { await running(); await seed((put) => put('bans/ali', 1)); await ok(remove(at('ali', PAIR))); });
+});
+
+describe('birlikte: cevap', () => {
+  beforeEach(() => running());
+  const vote = (uid, key, value, who = uid, r = R1) => set(at(uid, sql(`votes/${r}/${who}/${key}`)), value);
+  test('kendi cevabını yazar', async () => { await ok(vote('ali', 'TV_1396', true)); await ok(vote('bora', 'TV_1396', false)); });
+  test('cevap ve sayaç birlikte yazılır', () => ok(update(at('ali', '/'), { [sql(`votes/${R1}/ali/TV_1396`)]: true, [sql(`seen/${R1}/ali`)]: 1 })));
+  test('karşının adına cevap yazılamaz', () => no(vote('ali', 'TV_1396', true, 'bora')));
+  for (const first of [true, false]) test(`verilmiş ${first} cevabı değiştirilemez ve silinemez`, async () => {
+    await ok(vote('ali', 'TV_1396', first));
+    for (const value of [!first, first, null]) await no(vote('ali', 'TV_1396', value));
+    await no(remove(at('ali', sql(`votes/${R1}/ali`)))); await no(remove(at('ali', sql(`votes/${R1}`)))); await no(remove(at('ali', sql('votes'))));
+    await no(update(at('ali', '/'), { [sql(`votes/${R1}/ali`)]: { TV_1396: !first } }));
+  });
+  test('karşının cevabı silinemez', async () => { await ok(vote('bora', 'TV_1396', true)); await no(vote('ali', 'TV_1396', null, 'bora')); await no(remove(at('ali', sql(`votes/${R1}/bora`)))); });
+  test('destede olmayan yapıma cevap verilemez', () => no(vote('ali', 'TV_777', true)));
+  for (const value of ['true', 1, { a: 1 }]) test(`cevap yalnız doğru/yanlış: ${JSON.stringify(value)}`, () => no(vote('ali', 'TV_1396', value)));
+  for (const [role, uid] of Object.entries(everyone)) if (uid && uid !== 'ali' && uid !== 'bora') test(`${role} cevap yazamaz`, () => no(vote(uid, 'TV_1396', true)));
+  test('eski turun cevabı, sayacı ve eşleşmesi yeni tura yazılamaz', async () => {
+    await ok(set(at('ali', PAIR), round('ali', { id: R2, prev: R1 })));
+    await no(vote('bora', 'TV_1396', true));
+    await no(set(at('bora', sql(`seen/${R1}/bora`)), 1));
+    await no(set(at('bora', sql(`matches/${R1}/TV_1396`)), NOW));
+    await ok(vote('bora', 'TV_1396', true, 'bora', R2));
+  });
+  test('sayaç: kendisininki, 1-18 arası tam sayı', async () => {
+    await ok(set(at('ali', sql(`seen/${R1}/ali`)), 18));
+    for (const value of [0, 19, 1.5, '3', true, null]) await no(set(at('ali', sql(`seen/${R1}/ali`)), value));
+    await no(set(at('ali', sql(`seen/${R1}/bora`)), 3));
+  });
+});
+
+describe('birlikte: eşleşme', () => {
+  const match = (uid, key = 'TV_1396') => set(at(uid, sql(`matches/${R1}/${key}`)), NOW);
+  test('ikisi de "Olur" dediyse iki taraf da yazar', async () => { await voted({ TV_1396: true }, { TV_1396: true }); await ok(match('ali')); await voted({ TV_1396: true }, { TV_1396: true }); await ok(match('bora')); });
+  for (const [why, ali, bora] of [['yalnız ali', { TV_1396: true }, {}], ['yalnız bora', {}, { TV_1396: true }], ['bora olmaz', { TV_1396: true }, { TV_1396: false }], ['ali olmaz', { TV_1396: false }, { TV_1396: true }], ['hiçbiri', {}, {}], ['başka yapım', { TV_1396: true }, { MOVIE_550: true }]])
+    test(`reddedilir: ${why}`, async () => { await voted(ali, bora); await no(match('ali')); await no(match('bora')); });
+  test('cevapla aynı yazmada denenemez: cevap verilmeden bilgi alınamaz', async () => {
+    await voted({}, { TV_1396: true });
+    await no(update(at('ali', '/'), { [sql(`votes/${R1}/ali/TV_1396`)]: true, [sql(`matches/${R1}/TV_1396`)]: NOW }));
+    if ((await peek(sql(`votes/${R1}/ali`))) !== null) throw new Error('cevap yazılmış');
+  });
+  test('değiştirilemez, silinemez, zamanı uydurulamaz', async () => {
+    await voted({ TV_1396: true, MOVIE_550: true }, { TV_1396: true, MOVIE_550: true });
+    await no(set(at('ali', sql(`matches/${R1}/TV_1396`)), 5));
+    await ok(match('ali')); await no(match('bora')); await no(remove(at('ali', sql(`matches/${R1}/TV_1396`)))); await no(remove(at('ali', sql('matches'))));
+  });
+  test('başkaları yazamaz', async () => { await voted({ TV_1396: true }, { TV_1396: true }); for (const uid of ['cem', 'fuat', 'anon', 'gul']) await no(match(uid)); });
+  test('ikisi aynı anda "Olur" derse eşleşme kaybolmaz (20 kez)', async () => {
+    const keys = Array.from({ length: 18 }, (_, i) => `MOVIE_${600 + i}`);
+    for (let turn = 0; turn < 20; turn++) {
+      const key = keys[turn % 18];
+      await seed((put) => put(PAIR, { round: { id: R1, by: 'ali', at: 1 }, deck: Object.fromEntries(keys.map((k, i) => [k, card(i)])) }));
+      const say = async (uid) => { await set(at(uid, sql(`votes/${R1}/${uid}/${key}`)), true); return set(at(uid, sql(`matches/${R1}/${key}`)), NOW).then(() => 1, () => 0); };
+      const wrote = (await Promise.all([say('ali'), say('bora')])).reduce((a, b) => a + b);
+      if (wrote !== 1 || !(await peek(sql(`matches/${R1}/${key}`)))) throw new Error(`tur ${turn}: ${wrote}`);
+    }
+  });
+});
+
+// --- Ortak listeler ---
+
+const LIST = 'l' + 'a'.repeat(19);
+const LIST2 = 'l' + 'b'.repeat(19);
+const rev = (n) => String(n).padStart(16, '0');
+const entry = (by, o = {}) => ({ title: 'Yapım', poster: '/a.jpg', by, at: 1000, ...o });
+const fresh = (o = {}) => ({ name: 'Korku gecesi', owner: 'ali', createdAt: 1000, updatedAt: NOW, rev: rev(0), members: { ali: { name: 'ALI', at: NOW } }, items: { TV_1: entry('ali') }, ...o });
+const invite = (o = {}) => ({ from: 'ali', fromName: 'ALI', listName: 'Korku gecesi', at: NOW, ...o });
+const listPath = (path = '') => `sharedLists/${LIST}${path ? '/' + path : ''}`;
+const invitePath = (uid, id = LIST) => `listInvites/${uid}/${id}`;
+/** ali sahip, bora ve hale üye; hale ile bora arkadaş değil. ivan ali'nin arkadaşı ama üye değil. */
+const shared = () => seed(async (put) => {
+  for (const uid of ['hale', 'ivan']) {
+    await put(`users/${uid}/friends/settings`, settings());
+    await put(`profiles/${uid}`, { username: uid, name: uid.toUpperCase() });
+    await put(`friends/ali/${uid}`, 1); await put(`friends/${uid}/ali`, 1);
+  }
+  await put(listPath(), fresh({ updatedAt: 1000, members: { ali: { name: 'ALI', at: 1 }, bora: { name: 'BORA', at: 1 }, hale: { name: 'HALE', at: 1 } }, items: { TV_1: entry('ali'), TV_2: entry('bora'), TV_3: entry('hale') } }));
+});
+let counter = 1;
+const edit = (uid, items, o = {}) => update(at(uid, '/'), { ...Object.fromEntries(Object.entries(items).map(([k, v]) => [listPath(`items/${k}`), v])), [listPath('updatedAt')]: NOW, [listPath('rev')]: rev(counter++), ...o });
+const invited = (uid = 'ivan') => seed((put) => put(invitePath(uid), invite({ at: 1 })));
+const join = (uid, o = {}) => update(at(uid, '/'), { [listPath(`members/${uid}`)]: { name: uid.toUpperCase(), at: NOW }, [invitePath(uid)]: null, [`users/${uid}/sharedLists/${LIST}`]: NOW, ...o });
+
+describe('ortak liste: okuma', () => {
+  beforeEach(async () => { await shared(); await invited(); });
+  for (const path of ['', 'name', 'members', 'members/hale', 'items', 'items/TV_1', 'owner']) {
+    for (const [role, uid] of [...Object.entries(everyone), ['üye', 'hale'], ['davetli ama kabul etmemiş', 'ivan'], ['yönetici', ADMIN]]) {
+      const can = ['ali', 'bora', 'hale'].includes(uid);
+      test(`${path || 'liste'}: ${role} ${can ? 'okur' : 'okuyamaz'}`, () => (can ? ok : no)(get(at(uid, listPath(path)))));
+    }
+  }
+  test('üst düzeyler listelenemez', async () => { for (const uid of ['ali', 'bora', ADMIN, 'anon']) for (const node of ['sharedLists', 'listInvites', 'listLocks']) { await no(get(at(uid, node))); await no(get(query(at(uid, node), orderByKey(), limitToFirst(1)))); } });
+  test('herkes yalnız kendi üyelik kaydına bakabilir', async () => { await ok(get(at('ivan', listPath('members/ivan')))); await no(get(at('ivan', listPath('members/bora')))); await no(get(at('anon', listPath('members/anon')))); });
+  test('sahibiyle arkadaşlığı biten üye okuyamaz ve yazamaz', async () => {
+    await seed((put) => put('friends/ali/bora', null));
+    await no(get(at('bora', listPath()))); await no(edit('bora', { TV_9: entry('bora') }));
+  });
+  test('çıkarılan üye okuyamaz', async () => { await ok(remove(at('ali', listPath('members/bora')))); await no(get(at('bora', listPath()))); });
+  test('davetler: alan okur, sahibi tek tek bakar, başkası okuyamaz', async () => {
+    await ok(get(at('ivan', 'listInvites/ivan'))); await ok(get(at('ali', invitePath('ivan')))); await ok(get(at('ali', invitePath('cem'))));
+    for (const uid of ['ali', 'bora', 'cem', 'anon', null]) await no(get(at(uid, 'listInvites/ivan')));
+    for (const uid of ['bora', 'cem', 'anon']) await no(get(at(uid, invitePath('ivan'))));
+  });
+});
+
+describe('ortak liste: kurma ve bitirme', () => {
+  const convert = (uid, list = fresh(), extra = {}) => update(at(uid, '/'), { [listPath()]: list, [`users/${uid}/lists/${LIST}`]: { updatedAt: 5 }, [`users/${uid}/sharedLists/${LIST}`]: NOW, ...extra });
+  test('kendi listesi tek yazmada ortak olur ve davet gider', () => ok(convert('ali', fresh(), { [invitePath('bora')]: invite() })));
+  test('ikinci kez kurulamaz: liste ikiye bölünmez', async () => { await ok(convert('ali')); await no(convert('ali')); });
+  test('davet reddedilirse listenin kendisi de ortak olmaz', async () => {
+    await no(convert('ali', fresh(), { [invitePath('cem')]: invite() }));
+    if (await peek(listPath()) || await peek(`users/ali/lists/${LIST}`)) throw new Error('yarım yazma');
+  });
+  for (const [why, uid, list] of [['başkasının adına', 'ali', fresh({ owner: 'bora' })], ['hazır üyeyle', 'ali', fresh({ members: { ali: { name: 'ALI', at: NOW }, bora: { name: 'BORA', at: NOW } } })], ['kendisi üye olmadan', 'ali', fresh({ members: { bora: { name: 'BORA', at: NOW } } })],
+    ['adsız', 'ali', fresh({ name: '' })], ['41 harfli adla', 'ali', fresh({ name: 'a'.repeat(41) })], ['başkasının eklediği yapımla', 'ali', fresh({ items: { TV_1: entry('bora') } })], ['bilinmeyen alanla', 'ali', fresh({ note: 'x' })],
+    ['izlendi bilgisiyle', 'ali', fresh({ items: { TV_1: entry('ali', { watched: true }) } })], ['geçersiz yapım anahtarıyla', 'ali', fresh({ items: { X_1: entry('ali') } })], ['uydurma adla', 'ali', fresh({ members: { ali: { name: 'Sahte', at: NOW } } })],
+    ['yasaklıyken', 'fuat', fresh({ owner: 'fuat', members: { fuat: { name: 'FUAT', at: NOW } }, items: null })], ['anonim', 'anon', fresh({ owner: 'anon', members: { anon: { name: 'X', at: NOW } }, items: null })], ['özellik kapalıyken', 'gul', fresh({ owner: 'gul', members: { gul: { name: 'GUL', at: NOW } }, items: null })]])
+    test(`kurulamaz: ${why}`, () => no(convert(uid, list)));
+  test('geçersiz numarayla kurulamaz', () => no(set(at('ali', 'sharedLists/abc'), fresh())));
+  const end = (uid, r, o = {}) => update(at(uid, '/'), { [listPath()]: null, [`listLocks/${uid}/${LIST}/${r}`]: null, [`users/${uid}/sharedLists/${LIST}`]: null, [`users/${uid}/lists/${LIST2}`]: { name: 'Korku gecesi', createdAt: 1, updatedAt: 2 }, ...o });
+  test('sahibi tek yazmada kendi listesine çevirir', async () => { await shared(); await ok(end('ali', rev(0))); if (await peek('listLocks')) throw new Error('kilit izi kaldı'); });
+  test('o arada yapım eklendiyse bitirme reddedilir, liste olduğu gibi kalır', async () => {
+    await shared(); await ok(edit('bora', { TV_9: entry('bora') })); await no(end('ali', rev(0)));
+    if (!(await peek(listPath('items/TV_9'))) || await peek(`users/ali/lists/${LIST2}`)) throw new Error('yarım yazma');
+  });
+  test('üye ve yabancı bitiremez, kilide veri yazılamaz', async () => {
+    await shared(); for (const uid of ['bora', 'hale', 'cem', 'anon']) await no(remove(at(uid, listPath())));
+    await no(end('bora', rev(0))); await no(set(at('ali', `listLocks/ali/${LIST}/${rev(0)}`), true)); await no(remove(at('bora', `listLocks/ali/${LIST}/${rev(0)}`)));
+  });
+  test('özelliği kapalı veya yasaklı sahip de bitirebilir', async () => { await shared(); await seed(async (put) => { await put('bans/ali', 1); await put('users/ali/friends', null); }); await ok(end('ali', rev(0))); });
+  test('owner ve createdAt değişmez', async () => {
+    await shared();
+    for (const [path, value] of [['owner', 'bora'], ['owner', 'ali'], ['owner', null], ['createdAt', 5], ['createdAt', null], ['members', null], ['items', null], ['rev', null], ['updatedAt', null], ['note', 'x']]) await no(set(at('ali', listPath(path)), value));
+    await no(set(at('bora', listPath('owner')), 'bora')); await no(set(at('ali', listPath()), fresh({ owner: 'ali' })));
+  });
+  test('adı yalnız sahibi değiştirir', async () => {
+    await shared(); await ok(set(at('ali', listPath('name')), 'Yeni')); for (const uid of ['bora', 'hale', 'cem', 'anon', 'fuat']) await no(set(at(uid, listPath('name')), 'X'));
+    for (const name of ['', 'a'.repeat(41), 5, null]) await no(set(at('ali', listPath('name')), name));
+  });
+});
+
+describe('ortak liste: davet ve üyelik', () => {
+  beforeEach(shared);
+  test('sahibi arkadaşını çağırır ve geri çeker', async () => { await ok(set(at('ali', invitePath('ivan')), invite())); await ok(set(at('ali', invitePath('ivan')), invite())); await ok(remove(at('ali', invitePath('ivan')))); });
+  for (const [why, uid, to, o] of [['üye', 'bora', 'hale', { from: 'bora', fromName: 'BORA' }], ['üye, sahibin adına', 'bora', 'ivan', {}], ['yabancı', 'cem', 'ivan', { from: 'cem', fromName: 'CEM' }], ['anonim', 'anon', 'ivan', {}]])
+    test(`davet edemez: ${why}`, () => no(set(at(uid, invitePath(to)), invite(o))));
+  for (const [why, to] of [['arkadaş olmayan', 'cem'], ['eski arkadaş', 'dila'], ['engellenen', 'ece'], ['özelliği kapalı', 'gul'], ['kendisi', 'ali'], ['zaten üye', 'bora']]) test(`davet edilemez: ${why}`, () => no(set(at('ali', invitePath(to)), invite())));
+  test('karşılıksız arkadaşlıkta ve engelde davet yok', async () => {
+    await seed((put) => put('friends/ivan/ali', null)); await no(set(at('ali', invitePath('ivan')), invite()));
+    await seed(async (put) => { await put('friends/ivan/ali', 1); await put('blocks/ivan/ali', 1); }); await no(set(at('ali', invitePath('ivan')), invite()));
+  });
+  test('yasaklı veya özelliği kapalı sahip davet edemez', async () => {
+    await seed((put) => put('bans/ali', 1)); await no(set(at('ali', invitePath('ivan')), invite()));
+    await seed(async (put) => { await put('bans/ali', null); await put('users/ali/friends/settings/on', false); }); await no(set(at('ali', invitePath('ivan')), invite()));
+  });
+  for (const o of [{ from: 'bora' }, { fromName: 'Sahte' }, { listName: 'Başka' }, { at: 5 }, { note: 'x' }, { listName: null }]) test(`geçersiz davet: ${JSON.stringify(o)}`, () => no(set(at('ali', invitePath('ivan')), invite(o))));
+  test('olmayan listeye davet yok', () => no(set(at('ali', invitePath('ivan', LIST2)), invite())));
+  test('çağrılan reddeder, başkası silemez', async () => { await invited(); await no(remove(at('bora', invitePath('ivan')))); await no(remove(at('anon', invitePath('ivan')))); await ok(remove(at('ivan', invitePath('ivan')))); });
+
+  test('davetli kabul edince üye olur ve okur', async () => { await invited(); await ok(join('ivan')); await ok(get(at('ivan', listPath()))); });
+  test('davetsiz üye olunamaz', async () => { await no(join('ivan')); await no(join('cem')); await no(set(at('ivan', listPath('members/ivan')), { name: 'IVAN', at: NOW })); });
+  test('davet silinmeden üye olunamaz', async () => { await invited(); await no(set(at('ivan', listPath('members/ivan')), { name: 'IVAN', at: NOW })); });
+  test('kimse başkasını üye yapamaz', async () => {
+    await invited(); for (const uid of ['ali', 'bora', 'cem']) { await no(set(at(uid, listPath('members/ivan')), { name: 'IVAN', at: NOW })); await no(update(at(uid, '/'), { [listPath('members/ivan')]: { name: 'IVAN', at: NOW }, [invitePath('ivan')]: null })); }
+  });
+  test('üye adı görünen adla aynı olmalı', async () => { await invited(); await no(join('ivan', { [listPath('members/ivan')]: { name: 'Ali', at: NOW } })); await no(join('ivan', { [listPath('members/ivan')]: { name: 'IVAN', at: NOW, x: 1 } })); await no(join('ivan', { [listPath('members/ivan')]: { name: 'IVAN', at: 5 } })); });
+  for (const [why, path, value] of [['yasaklı', 'bans/ivan', 1], ['özelliği kapalı', 'users/ivan/friends/settings/on', false], ['arkadaşlığı bitmiş', 'friends/ali/ivan', null], ['listesi kalkmış', listPath(), null]])
+    test(`katılamaz: ${why}`, async () => { await invited(); await seed((put) => put(path, value)); await no(join('ivan')); });
+  test('sahte davetle katılınamaz', async () => { await seed((put) => put(invitePath('ivan'), invite({ from: 'bora', at: 1 }))); await no(join('ivan')); });
+  test('üyelik kaydı sonradan değişmez', async () => { await no(set(at('bora', listPath('members/bora/name')), 'X')); await no(set(at('bora', listPath('members/bora')), { name: 'BORA', at: NOW })); });
+  test('üye ayrılır, sahibi çıkarır, sahibi ayrılamaz', async () => {
+    await ok(remove(at('bora', listPath('members/bora')))); await no(remove(at('hale', listPath('members/ali')))); await no(remove(at('ali', listPath('members/ali'))));
+    await ok(remove(at('ali', listPath('members/hale')))); await ok(remove(at('ali', listPath('members/hale'))));
+  });
+  test('üye başka üyeyi çıkaramaz', async () => { await no(remove(at('bora', listPath('members/hale')))); await no(remove(at('cem', listPath('members/hale')))); });
+  test('ayrılırken adı ve uid aynı yazmada silinir', async () => {
+    await ok(update(at('bora', '/'), { [listPath('members/bora')]: null, [listPath('items/TV_2/by')]: null, [`users/bora/sharedLists/${LIST}`]: null }));
+    const list = JSON.stringify(await peek(listPath())); if (/bora/i.test(list) || !list.includes('TV_2')) throw new Error(list);
+  });
+  test('sahibi çıkarırken de silinir, o arada silinmiş yapım engel olmaz', () => ok(update(at('ali', '/'), { [listPath('members/bora')]: null, [listPath('items/TV_2/by')]: null, [listPath('items/TV_99/by')]: null })));
+  test('üyeliği duran kimsenin adı yapımdan kaldırılamaz, başkası yazılamaz', async () => {
+    for (const uid of ['ali', 'bora', 'hale', 'cem']) { await no(remove(at(uid, listPath('items/TV_2/by')))); await no(set(at(uid, listPath('items/TV_2/by')), uid)); }
+  });
+  test('kalan üye ayrılandan artan uid kaydını temizler, yabancı temizleyemez', async () => {
+    await seed((put) => put(listPath('members/bora'), null)); await no(remove(at('cem', listPath('items/TV_2/by')))); await ok(remove(at('hale', listPath('items/TV_2/by'))));
+  });
+  test('yasaklı üye ayrılabilir', async () => { await seed((put) => put('bans/bora', 1)); await ok(update(at('bora', '/'), { [listPath('members/bora')]: null, [listPath('items/TV_2/by')]: null })); });
+});
+
+describe('ortak liste: yapımlar', () => {
+  beforeEach(shared);
+  test('her üye ekler', async () => { for (const [i, uid] of ['ali', 'bora', 'hale'].entries()) await ok(edit(uid, { [`MOVIE_${i + 1}`]: entry(uid) })); });
+  test('başkasının adına eklenemez', async () => { await no(edit('bora', { MOVIE_1: entry('ali') })); await no(edit('ali', { MOVIE_1: entry('bora') })); });
+  test('ekleyen ve sahibi çıkarır, öbür üye çıkaramaz', async () => {
+    await no(edit('hale', { TV_2: null })); await no(edit('bora', { TV_1: null })); await ok(edit('bora', { TV_2: null })); await ok(edit('ali', { TV_3: null })); await ok(edit('hale', { TV_3: null }));
+  });
+  test('var olan yapımın üstüne yazılamaz', async () => { for (const uid of ['ali', 'bora', 'hale']) { await no(edit(uid, { TV_2: entry(uid) })); await no(set(at(uid, listPath('items/TV_2/title')), 'X')); await no(set(at(uid, listPath('items/TV_2/at')), 5)); } });
+  test('rev değişmeden eklenemez ve çıkarılamaz', async () => { await no(set(at('ali', listPath('items/MOVIE_1')), entry('ali'))); await no(remove(at('ali', listPath('items/TV_1')))); await no(edit('ali', { MOVIE_1: entry('ali') }, { [listPath('rev')]: rev(0) })); });
+  for (const [role, uid] of Object.entries(everyone)) if (!['ali', 'bora'].includes(uid) && uid) test(`${role} ekleyemez ve çıkaramaz`, async () => { await no(edit(uid, { MOVIE_1: entry(uid) })); await no(edit(uid, { TV_1: null })); });
+  test('davetli, kabul etmeden ekleyemez', async () => { await invited(); await no(edit('ivan', { MOVIE_1: entry('ivan') })); });
+  test('yasaklı ve özelliği kapalı üye yazamaz', async () => {
+    await seed((put) => put('bans/bora', 1)); await no(edit('bora', { MOVIE_1: entry('bora') })); await no(edit('bora', { TV_2: null }));
+    await seed((put) => put('users/hale/friends/settings/on', false)); await no(edit('hale', { MOVIE_1: entry('hale') }));
+  });
+  for (const o of [{ watched: true }, { title: '' }, { title: 'a'.repeat(201) }, { title: 5 }, { poster: 'x' }, { at: 'x' }, { at: 4102444800000 }, { at: null }, { title: null }]) test(`geçersiz yapım: ${JSON.stringify(o).slice(0, 40)}`, () => no(edit('ali', { MOVIE_1: entry('ali', o) })));
+  test('geçersiz rev ve zaman', async () => { for (const r of ['x', 5, rev(0) + '0']) await no(edit('ali', { MOVIE_1: entry('ali') }, { [listPath('rev')]: r })); await no(edit('ali', { MOVIE_1: entry('ali') }, { [listPath('updatedAt')]: 5 })); });
+});
+
+describe('ortak işler: engelleme, kapatma ve hesap silme', () => {
+  test('engelleme turu, davetleri ve sahibi olunan listedeki üyeliği aynı yazmada kaldırır', async () => {
+    await shared(); await running(); await seed((put) => put(`listInvites/bora/${LIST2}`, invite({ at: 1 })));
+    await ok(update(at('ali', '/'), { 'friends/ali/bora': null, 'friends/bora/ali': null, 'blocks/ali/bora': NOW, [PAIR]: null, [`listInvites/bora/${LIST2}`]: null, [listPath('members/bora')]: null, [listPath('items/TV_2/by')]: null }));
+  });
+  test('üye tarafı engellerse kendi üyeliği kalkar', async () => {
+    await shared(); await ok(update(at('bora', '/'), { 'friends/ali/bora': null, 'friends/bora/ali': null, 'blocks/bora/ali': NOW, [PAIR]: null, [listPath('members/bora')]: null, [listPath('items/TV_2/by')]: null, [`users/bora/sharedLists/${LIST}`]: null }));
+  });
+  test('hesap silme tek yazmada, yeniden denenince de geçer', async () => {
+    await shared(); await running(); await seed((put) => put(invitePath('ivan'), invite({ at: 1 })));
+    const wipe = { 'usernames/ali': null, 'profiles/ali': null, 'social/ali': null, 'likes/ali': null, 'blocks/ali': null, 'users/ali/friends': null, 'users/ali/sharedLists': null, 'listInvites/ivan': undefined, [invitePath('ivan')]: null, [PAIR]: null, [listPath()]: null };
+    for (const uid of ['bora', 'hale', 'ivan', 'fuat']) { wipe[`friends/ali/${uid}`] = null; wipe[`friends/${uid}/ali`] = null; }
+    delete wipe['listInvites/ivan'];
+    await ok(update(at('ali', '/'), wipe));
+    delete wipe[listPath()];
+    await ok(update(at('ali', '/'), wipe));
+  });
+});
