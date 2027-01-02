@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +88,11 @@ fun OwnListsScreen(navController: NavController, viewModel: MediaViewModel) {
     val newFocus = remember { FocusRequester() }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var naming by rememberSaveable { mutableStateOf(false) }
-    RequestTvFocus(if (lists.any { it.id == opened }) openedFocus else if (lists.isEmpty()) newFocus else backFocus)
+    val invites by viewModel.groups.invites.collectAsState()
+    val me by viewModel.accountId.collectAsState()
+    val inviteFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { viewModel.friends.refresh() }
+    RequestTvFocus(if (lists.any { it.id == opened }) openedFocus else if (invites.isNotEmpty()) inviteFocus else if (lists.isEmpty()) newFocus else backFocus)
 
     val limit = pluralStringResource(R.plurals.lists_limit, OwnListRules.MAX_LISTS, OwnListRules.MAX_LISTS)
     val create: () -> Unit = { if (lists.size >= OwnListRules.MAX_LISTS) viewModel.showMessage(limit) else naming = true }
@@ -103,8 +110,12 @@ fun OwnListsScreen(navController: NavController, viewModel: MediaViewModel) {
                 val scroll = rememberScrollState()
                 Column(
                     Modifier.weight(1f).fillMaxWidth().scrollWithDpad(scroll).verticalScroll(scroll).navigationBarsPadding().padding(horizontal = window.side, vertical = 24.dp),
-                    Arrangement.Center
+                    if (invites.isEmpty()) Arrangement.Center else Arrangement.Top
                 ) {
+                    invites.forEachIndexed { index, invite ->
+                        InviteRow(viewModel, invite, inviteFocus.takeIf { index == 0 }, open)
+                        Spacer(Modifier.height(if (index == invites.lastIndex) 32.dp else 12.dp))
+                    }
                     Column(Modifier.widthIn(max = 480.dp)) {
                         WlIcon(R.drawable.ic_wl_lists, tint = WarmAccent, size = 40.dp)
                         Spacer(Modifier.height(16.dp))
@@ -122,7 +133,10 @@ fun OwnListsScreen(navController: NavController, viewModel: MediaViewModel) {
                     contentPadding = PaddingValues(start = window.side - 6.dp, end = window.side - 6.dp, top = if (wide) 14.dp else 8.dp, bottom = 56.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (wide) 52.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(if (wide) 36.dp else 12.dp)
                 ) {
-                    items(lists, key = { it.id }) { list -> ListRow(list, window, openedFocus.takeIf { list.id == opened }) { open(list.id) } }
+                    itemsIndexed(invites, key = { _, invite -> "invite_${invite.id}" }, span = { _, _ -> GridItemSpan(maxLineSpan) }) { index, invite ->
+                        Box(Modifier.padding(horizontal = 6.dp)) { InviteRow(viewModel, invite, inviteFocus.takeIf { index == 0 }, open) }
+                    }
+                    items(lists, key = { it.id }) { list -> ListRow(list, me, window, openedFocus.takeIf { list.id == opened }) { open(list.id) } }
                 }
             }
         }
@@ -134,7 +148,7 @@ fun OwnListsScreen(navController: NavController, viewModel: MediaViewModel) {
 }
 
 @Composable
-private fun ListRow(list: OwnList, window: WindowSize, focus: FocusRequester?, onClick: () -> Unit) {
+private fun ListRow(list: OwnList, me: String?, window: WindowSize, focus: FocusRequester?, onClick: () -> Unit) {
     val large = window.isWide && window.width >= 1100.dp
     Row(
         Modifier.fillMaxWidth().tvFocusable(shape = RoundedCornerShape(16.dp), scaleOnFocus = 1.01f, focusRequester = focus, onClick = onClick)
@@ -151,6 +165,7 @@ private fun ListRow(list: OwnList, window: WindowSize, focus: FocusRequester?, o
             )
             Spacer(Modifier.height(4.dp))
             Text(pluralStringResource(R.plurals.lists_count, list.items.size, list.items.size), color = TextSecondary, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp))
+            list.group?.let { Text(sharedWith(it, me), color = TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)) }
         }
     }
 }

@@ -24,7 +24,11 @@ abstract class SyncedStore<K : Any, V : Any>(
     private val gson = Gson()
     private val db get() = FirebaseDatabase.getInstance()
     private var owner: String? = null
+    protected val openedFor: String? get() = owner
     private var listener: Pair<String, ValueEventListener>? = null
+    /** Sonucu belli olmayan büyük bir yazma sürerken gelen son hal; yazma reddedilirse cihaza hiç kaydedilmemiş olur. */
+    private var held: DataSnapshot? = null
+    private var isHeld = false
 
     protected abstract fun keyOf(name: String): K?
 
@@ -62,7 +66,7 @@ abstract class SyncedStore<K : Any, V : Any>(
         detach()
         val created = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) = synchronized(LOCK) {
-                if (owner == uid && !DeletionGuard.isBlocked(prefs, uid)) save(uid, receive(read(uid), cloud(snapshot)))
+                if (isHeld) held = snapshot else apply(uid, snapshot)
             }
 
             override fun onCancelled(error: DatabaseError) {
@@ -73,7 +77,21 @@ abstract class SyncedStore<K : Any, V : Any>(
         ref(uid).addValueEventListener(created)
     }
 
+    private fun apply(uid: String, snapshot: DataSnapshot) {
+        if (owner == uid && !DeletionGuard.isBlocked(prefs, uid)) save(uid, receive(read(uid), cloud(snapshot)))
+    }
+
+    fun hold() = synchronized(LOCK) { isHeld = true }
+
+    fun release() = synchronized(LOCK) {
+        isHeld = false
+        val uid = listener?.first
+        held?.let { if (uid != null) apply(uid, it) }
+        held = null
+    }
+
     fun detach() {
+        held = null
         listener?.let { (uid, old) -> ref(uid).removeEventListener(old) }
         listener = null
     }

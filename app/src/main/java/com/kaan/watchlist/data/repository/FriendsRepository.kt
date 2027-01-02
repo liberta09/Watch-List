@@ -13,6 +13,7 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.kaan.watchlist.domain.friends.*
 import com.kaan.watchlist.domain.model.MediaItem
+import com.kaan.watchlist.domain.model.TieRules
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -117,8 +118,14 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
     val counts: StateFlow<Map<String, Int>> = _counts.asStateFlow()
 
     private val connected = MutableStateFlow(false)
+    val online: StateFlow<Boolean> = connected.asStateFlow()
     private var clockOffset = 0L
     private val now: Long get() = System.currentTimeMillis() + clockOffset
+    /** Sunucunun saati. */
+    val serverNow: Long get() = now
+
+    /** Ortak listelere de dokunan yazmaların çevresi; sonuç belli olana kadar listelerin ara hali gösterilmez ([GroupListRepository]). */
+    var aroundLists: suspend (suspend () -> ActionResult) -> ActionResult = { it() }
 
     /** Hesabın bağlantısı; hesap değişince iptal edilir ve her şey sıfırlanır. */
     private var session: Job? = null
@@ -424,7 +431,7 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
     suspend fun disable(): ActionResult = writing.withLock {
         val current = uid ?: return ActionResult.DENIED
         if (!connected.value) return ActionResult.NETWORK
-        FriendsRemote.wipe(current, keepBlocks = true).toResult()
+        aroundLists { FriendsRemote.wipe(current, keepBlocks = true).toResult() }
     }
 
     /** Seçeneği değiştirir. Kapatılan seçenek kopyadan aynı yazmada silinir. */
@@ -542,9 +549,9 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
         return result
     }
 
-    suspend fun removeFriend(person: Person): ActionResult = act { unlink(it, person.uid) }.also { if (it == ActionResult.OK) forgetPerson(person.uid) }
+    suspend fun removeFriend(person: Person): ActionResult = part(person) { unlink(it, person.uid) }.also { if (it == ActionResult.OK) forgetPerson(person.uid) }
 
-    suspend fun block(person: Person): ActionResult = act {
+    suspend fun block(person: Person): ActionResult = part(person) {
         unlink(it, person.uid) + mapOf(
             "requests/$it/${person.uid}" to null, "requests/${person.uid}/$it" to null, "users/$it/friends/sent/${person.uid}" to null,
             "blocks/$it/${person.uid}" to ServerValue.TIMESTAMP, "users/$it/friends/blocks/${person.uid}" to record(person)
@@ -567,6 +574,23 @@ class FriendsRepository(private val context: Context, private val media: MediaRe
     }
 
     suspend fun setMuted(person: Person, muted: Boolean): ActionResult = act { mapOf("users/$it/friends/mutedPeople/${person.uid}" to if (muted) true else null) }
+
+    /** Arkadaşlığı bitiren yazma; aradaki tur, davetler ve birinin sahibi olduğu listede öbürünün üyeliği de aynı anda kalkar. */
+    private suspend fun part(person: Person, updates: (String) -> Map<String, Any?>): ActionResult {
+        val current = uid ?: return ActionResult.DENIED
+        if (!connected.value) return ActionResult.NETWORK
+        return aroundLists {
+            repeat(FriendsRemote.ATTEMPTS) {
+                val read = FriendsRemote.ties(current)
+                if (read.error == FriendsError.NETWORK) return@aroundLists ActionResult.NETWORK
+                val ties = read.ties ?: return@aroundLists act(updates)
+                val result = FriendsRemote.write(TieRules.withoutNested(updates(current) + TieRules.between(current, person.uid, ties)), cancel = true).toResult()
+                if (result != ActionResult.DENIED) return@aroundLists result
+            }
+            // Ortak düğümlerdeki bir engel, birini engellemeyi hiçbir zaman önlemesin; arkadaşlık bitince onlara erişim de kapanır.
+            act(updates)
+        }
+    }
 
     /** Arkadaşlığın iki yönü ve iki tarafın birbirine verdiği beğeniler. */
     private fun unlink(me: String, other: String): Map<String, Any?> = buildMap {

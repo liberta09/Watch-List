@@ -9,7 +9,12 @@ import com.kaan.watchlist.data.repository.BackupError
 import com.kaan.watchlist.data.repository.BackupReadResult
 import com.kaan.watchlist.data.repository.BackupRules
 import com.kaan.watchlist.data.repository.BackupSummary
+import com.kaan.watchlist.data.repository.ActionResult
 import com.kaan.watchlist.data.repository.DeletionResult
+import com.kaan.watchlist.data.repository.GroupListBlock
+import com.kaan.watchlist.data.repository.GroupListRepository
+import com.kaan.watchlist.domain.model.GroupListRules
+import com.kaan.watchlist.domain.model.OwnList
 import com.kaan.watchlist.data.repository.MediaRepository
 import com.kaan.watchlist.data.repository.OwnerData
 import com.kaan.watchlist.data.api.TvSeasonResponseDto
@@ -49,7 +54,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,7 +68,8 @@ import com.kaan.watchlist.data.repository.UpdateStatus
 class MediaViewModel(
     private val repository: MediaRepository,
     private val traktRepository: com.kaan.watchlist.data.repository.TraktRepository,
-    val friends: com.kaan.watchlist.data.repository.FriendsRepository
+    val friends: com.kaan.watchlist.data.repository.FriendsRepository,
+    val groups: com.kaan.watchlist.data.repository.GroupListRepository
 ) : ViewModel() {
 
     private val updateRepository by lazy { UpdateRepository(repository.context) }
@@ -269,14 +277,61 @@ class MediaViewModel(
     }
 
     // --- Kendi listeleri ---
-    val ownLists = repository.ownLists
+    /** Kullanıcının kendi listeleri ve üyesi olduğu ortak listeler, son değişen önde. */
+    val ownLists: StateFlow<List<OwnList>> = combine(repository.ownLists, groups.lists, repository.activeAccount) { own, shared, account -> GroupListRules.merge(own, shared, account) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, GroupListRules.merge(repository.ownLists.value, groups.lists.value, repository.activeAccount.value))
+
+    val accountId = repository.activeAccount
+
+    private fun groupOf(id: String) = ownLists.value.find { it.id == id }?.group
+
     fun createList(name: String): String? = repository.createList(name)
-    fun renameList(id: String, name: String) = repository.renameList(id, name)
+    fun renameList(id: String, name: String) {
+        if (groupOf(id) == null) repository.renameList(id, name) else groupAction { rename(id, name) }
+    }
     fun deleteList(id: String) = repository.deleteList(id)
-    fun addToOwnList(id: String, items: List<OwnListItem>) = repository.addToOwnList(id, items)
+    fun addToOwnList(id: String, items: List<OwnListItem>) {
+        if (groupOf(id) == null) repository.addToOwnList(id, items) else groupAction { addItems(id, items) }
+    }
+
+    /** Ekran kapansa da başlamış işlem sürer. Başarılıysa [done] yazılır; başarısızsa nedeni [onFail]e, yoksa ekranın altına. */
+    fun groupAction(done: String? = null, onDone: () -> Unit = {}, onEnd: () -> Unit = {}, onFail: ((String) -> Unit)? = null, action: suspend GroupListRepository.() -> ActionResult) {
+        viewModelScope.launch {
+            val result = groups.action()
+            onEnd()
+            if (result == ActionResult.OK) {
+                done?.let { showMessage(it) }
+                onDone()
+            } else {
+                groupProblem(result).let { onFail?.invoke(it) ?: showMessage(it) }
+            }
+        }
+    }
+
+    private fun groupProblem(result: ActionResult): String = repository.context.resources.let { text ->
+        when {
+            result == ActionResult.LIMIT -> text.getString(R.string.group_limit)
+            result == ActionResult.NETWORK -> text.getString(R.string.group_offline)
+            groups.block.value == GroupListBlock.UNAVAILABLE -> text.getString(R.string.feature_unavailable)
+            else -> text.getString(R.string.group_failed)
+        }
+    }
+
+    /** "Kendime kopyala": ortak listenin bugünkü hali, kullanıcının kendi listesi olur. */
+    fun copyList(list: OwnList): String? = repository.createList(list.name)?.also { repository.addToOwnList(it, list.items) }
 
     fun removeFromOwnList(id: String, item: OwnListItem, undo: Boolean) {
         val session = repository.ownerSession.value
+        val group = groupOf(id)
+        if (group != null) {
+            // Başkasının eklediği yapım geri alınınca kullanıcının adına eklenmiş olurdu; geri al yalnızca kendi eklediğinde çıkar.
+            val mine = group.items[item.key]?.by == repository.activeAccount.value
+            return groupAction(onDone = {
+                if (undo) showMessage(repository.context.getString(R.string.lists_removed, item.title), onUndo = if (!mine) null else ({
+                    if (session == repository.ownerSession.value) addToOwnList(id, listOf(item))
+                }))
+            }) { removeItem(id, item.key) }
+        }
         repository.removeFromOwnList(id, item.key)
         if (undo) showMessage(repository.context.getString(R.string.lists_removed, item.title)) {
             if (session == repository.ownerSession.value) repository.addToOwnList(id, listOf(item))
@@ -295,7 +350,7 @@ class MediaViewModel(
     suspend fun findTitles(query: String): List<MediaItem> = repository.search(query).also { list -> list.forEach(::cacheMedia) }
 
     // --- Ne izlesem? ---
-    val pick = PickSession(repository, viewModelScope) { id, season -> seasonDetails(id, season) }
+    val pick = PickSession(repository, viewModelScope, { ownLists.value }) { id, season -> seasonDetails(id, season) }
 
     // --- Yedek ---
     private val _restore = MutableStateFlow<RestorePreview?>(null)
@@ -587,6 +642,7 @@ class MediaViewModel(
 
     override fun onCleared() {
         // Önce bu kapanır: liste deposunun kapanması hesap değişimi sanılmasın.
+        groups.close()
         friends.close()
         repository.close()
     }
@@ -1089,7 +1145,8 @@ class MediaViewModelFactory(private val context: android.content.Context) : View
             val repository = MediaRepository(context)
             val traktRepository = com.kaan.watchlist.data.repository.TraktRepository(context, repository)
             @Suppress("UNCHECKED_CAST")
-            return MediaViewModel(repository, traktRepository, com.kaan.watchlist.data.repository.FriendsRepository(context, repository)) as T
+            val friends = com.kaan.watchlist.data.repository.FriendsRepository(context, repository)
+            return MediaViewModel(repository, traktRepository, friends, GroupListRepository(context, repository, friends)) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

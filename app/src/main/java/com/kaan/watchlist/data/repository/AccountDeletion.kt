@@ -171,13 +171,15 @@ object DeletionGuard {
 
 /** Bir hesabın `watchlist_prefs` içindeki kayıtları. Misafirin ve başka hesapların anahtarları buraya girmez. */
 object AccountKeys {
+    const val SHARED_LISTS = "shared_lists_"
+
     fun of(uid: String): Set<String> =
         LocalOwnerRules.EMPTY_VALUES.keys.map { LocalOwnerRules.backupKey(it, uid) }.toSet() +
             SyncNode.entries.map { cloudSeen(uid, it) } +
             setOf(
                 LocalOwnerRules.cloudSyncedKey(uid), pendingSync(uid), "${pendingSync(uid)}_unreadable",
                 guestDeclined(uid), yearCard(uid), alarmMemory(uid), alarmIntro(uid), DeletionGuard.key(uid),
-                friendSettings(uid), friendChanges(uid), friendLikesSeen(uid), goals(uid), people(uid), knownTitles(uid), lists(uid)
+                friendSettings(uid), friendChanges(uid), friendLikesSeen(uid), goals(uid), people(uid), knownTitles(uid), lists(uid), sharedLists(uid), listLeftovers(uid), roundMatches(uid)
             )
 
     fun cloudSeen(uid: String, node: SyncNode) = "cloud_seen_${node.path}_$uid"
@@ -199,5 +201,11 @@ object AccountKeys {
     fun knownTitles(owner: String) = "people_known_$owner"
     /** Kullanıcının kendi listeleri ve buluta gönderilmeyi bekleyen değişiklikleri. */
     fun lists(owner: String) = "own_lists_$owner"
+    /** Ortak listelerin son görülen hali; internetsiz açılınca gösterilir, çıkış yapınca silinir. */
+    fun sharedLists(uid: String) = "$SHARED_LISTS$uid"
+    /** Liste başka cihazda ortak yapılınca bu cihazda bekleyen yapımlar. */
+    fun listLeftovers(uid: String) = "own_lists_leftover_$uid"
+    /** Kendiliğinden açılmış eşleşmeler: "arkadaş|tur|yapım". */
+    fun roundMatches(uid: String) = "together_seen_$uid"
     fun guestDeclined(uid: String) = "guest_merge_declined_$uid"
 }

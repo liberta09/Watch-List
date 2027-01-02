@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kaan.watchlist.R
+import com.kaan.watchlist.domain.model.GroupListRules
 import com.kaan.watchlist.domain.model.MediaItem
 import com.kaan.watchlist.domain.model.OwnList
 import com.kaan.watchlist.domain.model.OwnListItem
@@ -264,6 +265,8 @@ private fun Heading(text: Int) {
 @Composable
 internal fun ChooseListsDialog(viewModel: MediaViewModel, media: MediaItem, onDismiss: () -> Unit) {
     val lists by viewModel.ownLists.collectAsState()
+    val me by viewModel.accountId.collectAsState()
+    val block by viewModel.groups.block.collectAsState()
     val item = remember(media) { OwnListItem(media.id, media.type, media.title, media.posterPath) }
     val before = remember(lists) { lists.filter { list -> list.items.any { it.key == item.key } }.map { it.id } }
     // Yalnızca bu pencerede değiştirilenler; gerisi listelerin güncel halini izler.
@@ -301,7 +304,9 @@ internal fun ChooseListsDialog(viewModel: MediaViewModel, media: MediaItem, onDi
         if (lists.isEmpty()) DialogText(stringResource(R.string.lists_choose_empty))
         lists.forEachIndexed { index, list ->
             val checked = (list.id in before) != (list.id in changed)
-            val enabled = checked || list.id in before || list.items.size < OwnListRules.MAX_ITEMS
+            // Ortak listede başkasının eklediği çıkarılamaz; internetsizken hiçbir şey değişmez.
+            val closed = block?.takeIf { list.group != null }?.let(::blockText) ?: R.string.group_not_yours.takeIf { list.id in before && list.group != null && !GroupListRules.canRemove(list.group, item.key, me) }
+            val enabled = closed == null && (checked || list.id in before || list.items.size < OwnListRules.MAX_ITEMS)
             Row(
                 Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.55f)
                     .tvFocusable(
@@ -314,7 +319,11 @@ internal fun ChooseListsDialog(viewModel: MediaViewModel, media: MediaItem, onDi
                 Column(Modifier.weight(1f)) {
                     Text(list.name, color = TextPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
                     Text(
-                        if (enabled) pluralStringResource(R.plurals.lists_count, list.items.size, list.items.size) else stringResource(R.string.lists_full),
+                        when {
+                            closed != null -> stringResource(closed)
+                            !enabled -> stringResource(R.string.lists_full)
+                            else -> listOfNotNull(pluralStringResource(R.plurals.lists_count, list.items.size, list.items.size), list.group?.let { sharedWith(it, me) }).joinToString(", ")
+                        },
                         color = TextSecondary, style = MaterialTheme.typography.bodySmall
                     )
                 }

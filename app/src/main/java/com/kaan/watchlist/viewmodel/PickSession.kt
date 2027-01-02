@@ -9,6 +9,7 @@ import com.kaan.watchlist.domain.model.MediaKey
 import com.kaan.watchlist.domain.model.MediaType
 import com.kaan.watchlist.domain.model.NextEpisode
 import com.kaan.watchlist.domain.model.NextEpisodeRules
+import com.kaan.watchlist.domain.model.OwnList
 import com.kaan.watchlist.domain.model.OwnListItem
 import com.kaan.watchlist.domain.model.PickChoices
 import com.kaan.watchlist.domain.model.PickData
@@ -41,6 +42,7 @@ sealed class PickState {
 class PickSession(
     private val repository: MediaRepository,
     private val scope: CoroutineScope,
+    private val lists: () -> List<OwnList>,
     private val seasonDetails: suspend (Int, Int) -> TvSeasonResponseDto?
 ) {
     private val prefs = repository.context.getSharedPreferences("watchlist_prefs", Context.MODE_PRIVATE)
@@ -92,7 +94,7 @@ class PickSession(
             val favorites = repository.favorites.value
             val own = ownList
             val list = if (own == null) myList
-            else repository.ownLists.value.find { it.id == own }?.items.orEmpty().map { mediaOf(it, myList, favorites) ?: stubOf(it) }
+            else lists().find { it.id == own }?.items.orEmpty().map { mediaOf(it, myList, favorites) ?: stubOf(it) }
             val found = when (val result = current.next(list, myList + favorites)) {
                 is PickResult.Found -> result
                 else -> {
@@ -134,7 +136,7 @@ class PickSession(
         return order.firstOrNull { it.tmdbId != null && it.tmdbId in ids }
     }
 
-    private val source = object : PickData {
+    val source = object : PickData {
         override suspend fun details(item: MediaItem): MediaItem? = repository.fetchMediaDetails(item, persist = false).takeIf { it !== item }
 
         override suspend fun episodeMinutes(item: MediaItem): Int? {

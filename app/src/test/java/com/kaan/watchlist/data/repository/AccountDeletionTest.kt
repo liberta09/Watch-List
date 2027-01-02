@@ -156,7 +156,7 @@ class AccountDeletionTest {
         val keys = AccountKeys.of("u1")
         assertTrue(
             keys.containsAll(
-                listOf("my_list_u1", "favorites_u1", "notes_u1", "pending_sync_u1", "cloud_seen_myList_u1", "cloud_seen_favorites_u1", "cloud_seen_notes_u1", "cloud_synced_u1", "friends_likes_seen_u1", "goals_u1", "people_u1", "people_known_u1", "own_lists_u1")
+                listOf("my_list_u1", "favorites_u1", "notes_u1", "pending_sync_u1", "cloud_seen_myList_u1", "cloud_seen_favorites_u1", "cloud_seen_notes_u1", "cloud_synced_u1", "friends_likes_seen_u1", "goals_u1", "people_u1", "people_known_u1", "own_lists_u1", "shared_lists_u1", "own_lists_leftover_u1", "together_seen_u1")
             )
         )
         assertTrue(keys.all { it.endsWith("_u1") || it == "pending_sync_u1_unreadable" })

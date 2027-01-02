@@ -548,7 +548,7 @@
     <!-- 1.2.2 -->
     <string name="delete_account">Hesabımı sil</string>
     <string name="delete_account_title">Hesabını sil</string>
-    <string name="delete_account_what">Listen, favorilerin, puanların, notların, alarmların, izleme geçmişin, paylaştığın kodlar, arkadaşların ve hesabın silinir.</string>
+    <string name="delete_account_what">Listen, favorilerin, puanların, notların, alarmların, izleme geçmişin, paylaştığın kodlar, sahibi olduğun ortak listeler, arkadaşların ve hesabın silinir.</string>
     <string name="delete_account_irreversible">Bu işlem geri alınamaz.</string>
     <string name="delete_account_password">Şifren</string>
     <string name="delete_account_running">Siliniyor</string>
@@ -880,7 +880,7 @@
     <string name="friends_muted">%1$s artık akışında görünmeyecek</string>
     <string name="friends_unmuted">%1$s yeniden akışında</string>
     <string name="friends_remove">Arkadaşlıktan çıkar</string>
-    <string name="friends_remove_ask">%1$s arkadaşlıktan çıkarılsın mı? Birbirinizin izlediklerini artık göremezsiniz.</string>
+    <string name="friends_remove_ask">%1$s arkadaşlıktan çıkarılsın mı? Birbirinizin izlediklerini artık göremezsiniz; aranızdaki tur, davetler ve birbirinizin ortak listelerindeki üyeliğiniz de kalkar.</string>
     <string name="friends_removed">%1$s arkadaşlıktan çıkarıldı</string>
     <string name="friends_report">Şikâyet et</string>
     <string name="friends_report_ask">Neden şikâyet ediyorsun?</string>
@@ -890,7 +890,7 @@
     <string name="friends_report_other">Başka bir neden</string>
     <string name="friends_reported">Şikâyetin iletildi</string>
     <string name="friends_block">Engelle</string>
-    <string name="friends_block_ask">%1$s engellensin mi? Arkadaşlığınız biter, seni bulamaz ve istek gönderemez.</string>
+    <string name="friends_block_ask">%1$s engellensin mi? Arkadaşlığınız biter, seni bulamaz ve istek gönderemez. Birbirinizin ortak listelerinden çıkarsınız; başka birinin listesindeyseniz ikiniz de orada kalırsınız.</string>
     <string name="friends_blocked">%1$s engellendi</string>
     <string name="friends_cancel">Vazgeç</string>
     <string name="friends_hide_title">Arkadaşlardan gizle</string>
@@ -906,7 +906,7 @@
     <string name="friends_unblocked">%1$s artık engelli değil</string>
     <string name="friends_turn_off">Arkadaşları kapat</string>
     <string name="friends_turn_off_desc">Arkadaşların ve paylaştıkların silinir. Listen sende kalır.</string>
-    <string name="friends_turn_off_ask">Arkadaşlıkların, isteklerin, beğenilerin, paylaştığın bilgiler ve kullanıcı adın silinir. Bu geri alınamaz. Listen olduğu gibi kalır.</string>
+    <string name="friends_turn_off_ask">Arkadaşlıkların, isteklerin, beğenilerin, paylaştığın bilgiler ve kullanıcı adın silinir; üyesi olduğun ortak listelerden çıkarsın. Bu geri alınamaz. Listen olduğu gibi, sahibi olduğun ortak listeler de kendi listen olarak kalır.</string>
     <string name="friends_turned_off">Arkadaşlar kapatıldı</string>
     <string name="friends_off_text">Aynı dizide kim nerede, kim ne kadar beğendi, tek bakışta gör. Açmadan hiçbir bilgin paylaşılmaz.</string>
     <string name="friends_change_name">Kullanıcı adını değiştir</string>
@@ -1253,4 +1253,56 @@
     <string name="lists_pick_seen">Bu listedeki izlenmemiş yapımların hepsini gösterdim. Baştan başlayabilirsin.</string>
     <string name="lists_pick_offline">Bu listedeki yapımların bilgisi cihazda yok. Bağlantın gelince yeniden dene.</string>
     <string name="lists_pick_back">Listeye dön</string>
+
+    <string name="feature_unavailable">Şu anda açılamıyor</string>
+    <string name="feature_unavailable_text">Bu özellik şu an kullanılamıyor. Biraz sonra yeniden dene.</string>
+
+    <!-- Ortak listeler -->
+    <string name="group_share_list">Listeyi paylaş</string>
+    <string name="group_invite_title">Listeye çağır</string>
+    <string name="group_share_note">Listeyi paylaşırsan içindekileri, adını ve kimin ne eklediğini listedeki herkes görür.</string>
+    <string name="group_share">Paylaş</string>
+    <string name="group_invite">Davet et</string>
+    <string name="group_invite_waiting">Davet gönderildi</string>
+    <string name="group_invites_sent">Davet gönderildi. Kabul edince listeye katılır.</string>
+    <string name="group_sending">Gönderiliyor…</string>
+    <string name="group_no_friends">Listeni paylaşmak için önce Arkadaşlar sayfasından birini eklemen gerekiyor.</string>
+    <string name="group_open_friends">Arkadaşları aç</string>
+    <string name="group_all_in">Bütün arkadaşların zaten bu listede.</string>
+    <string name="group_limit_people">Bir listede en çok %1$d kişi olabilir.</string>
+    <string name="group_invited">%1$s seni “%2$s” listesine çağırıyor</string>
+    <string name="group_join">Katıl</string>
+    <string name="group_decline">İstemiyorum</string>
+    <string name="group_with">%1$s ile ortak</string>
+    <plurals name="group_with_more">
+        <item quantity="one">%1$s, %2$s ve %3$d kişi ile ortak</item>
+        <item quantity="other">%1$s, %2$s ve %3$d kişi ile ortak</item>
+    </plurals>
+    <string name="group_nobody">Ortak liste, henüz katılan yok</string>
+    <string name="group_added">%1$s ekledi</string>
+    <string name="group_added_you">Sen ekledin</string>
+    <string name="group_added_left">Ayrılan üye ekledi</string>
+    <string name="group_members">Üyeler</string>
+    <string name="group_owner">Listenin sahibi</string>
+    <string name="group_remove">Çıkar</string>
+    <string name="group_remove_title">%1$s listeden çıkarılsın mı?</string>
+    <string name="group_remove_text">Listeyi artık göremez. Eklediği yapımlar listede kalır, adı silinir.</string>
+    <string name="group_removed">%1$s listeden çıkarıldı</string>
+    <string name="group_withdraw">Geri çek</string>
+    <string name="group_end">Paylaşımı bitir</string>
+    <string name="group_end_title">“%1$s” artık paylaşılmasın mı?</string>
+    <string name="group_end_text">Liste, içindekilerle birlikte sende kendi listen olarak kalır. Öbür üyelerden kalkar ve bekleyen davetler silinir.</string>
+    <string name="group_ended">“%1$s” artık yalnızca senin listen</string>
+    <string name="group_copy">Kendime kopyala</string>
+    <string name="group_copied">Kendi listelerine kopyalandı</string>
+    <string name="group_leave">Listeden ayrıl</string>
+    <string name="group_leave_short">Ayrıl</string>
+    <string name="group_leave_title">“%1$s” listesinden ayrılıyor musun?</string>
+    <string name="group_leave_text">Listeyi artık göremezsin. Eklediğin yapımlar listede kalır, adın silinir.</string>
+    <string name="group_left">“%1$s” listesinden ayrıldın</string>
+    <string name="group_offline">Ortak listeler için internet gerekiyor.</string>
+    <string name="group_offline_note">İnternet yok. Son görülen hali, değişiklik yapılamaz.</string>
+    <string name="group_not_yours">Başkası ekledi, yalnızca o veya listenin sahibi çıkarabilir</string>
+    <string name="group_failed">İşlem yapılamadı. Biraz sonra yeniden dene.</string>
+    <string name="group_limit">Sınır doldu: en çok 50 liste, bir listede 10 kişi ve 300 yapım olabilir.</string>
 </resources>

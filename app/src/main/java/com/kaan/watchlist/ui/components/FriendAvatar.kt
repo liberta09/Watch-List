@@ -49,9 +49,9 @@ fun FriendAvatar(letter: String, color: Color?, size: Dp, modifier: Modifier = M
 
 /** Üst üste binen daireler; her biri arkasındakinden [border] ile ayrılır. Renk null: kullanıcının kendisi. */
 @Composable
-fun AvatarStack(people: List<Pair<String, Color?>>, size: Dp, overlap: Dp, border: Color, modifier: Modifier = Modifier, extra: Int = 0) {
+fun AvatarStack(people: List<Pair<String, Color?>>, size: Dp, overlap: Dp, border: Color, modifier: Modifier = Modifier, extra: Int = 0, borderWidth: Dp = 3.dp) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(-overlap)) {
-        people.forEach { (letter, color) -> FriendAvatar(letter, color, size, border = border) }
+        people.forEach { (letter, color) -> FriendAvatar(letter, color, size, border = border, borderWidth = borderWidth) }
         if (extra > 0) FriendAvatar("+$extra", SelectedSurface, size, border = border, textColor = TextPrimary)
     }
 }

@@ -555,7 +555,7 @@
     <!-- 1.2.2 -->
     <string name="delete_account">Delete my account</string>
     <string name="delete_account_title">Delete your account</string>
-    <string name="delete_account_what">Your list, favorites, ratings, notes, alarms, watch history, shared codes, friends and account will be deleted.</string>
+    <string name="delete_account_what">Your list, favorites, ratings, notes, alarms, watch history, shared codes, the shared lists you own, friends and account will be deleted.</string>
     <string name="delete_account_irreversible">This cannot be undone.</string>
     <string name="delete_account_password">Your password</string>
     <string name="delete_account_running">Deleting</string>
@@ -895,7 +895,7 @@
     <string name="friends_muted">%1$s will no longer appear in your feed</string>
     <string name="friends_unmuted">%1$s is back in your feed</string>
     <string name="friends_remove">Remove friend</string>
-    <string name="friends_remove_ask">Remove %1$s from friends? You will no longer see what each other watches.</string>
+    <string name="friends_remove_ask">Remove %1$s from friends? You will no longer see what each other watches; the round and invitations between you and your membership in each other\'s shared lists end too.</string>
     <string name="friends_removed">%1$s was removed from friends</string>
     <string name="friends_report">Report</string>
     <string name="friends_report_ask">Why are you reporting?</string>
@@ -905,7 +905,7 @@
     <string name="friends_report_other">Something else</string>
     <string name="friends_reported">Your report was sent</string>
     <string name="friends_block">Block</string>
-    <string name="friends_block_ask">Block %1$s? You will no longer be friends, and they cannot find you or send requests.</string>
+    <string name="friends_block_ask">Block %1$s? You will no longer be friends, and they cannot find you or send requests. You leave each other\'s shared lists; if you are both in someone else\'s list, you both stay there.</string>
     <string name="friends_blocked">%1$s was blocked</string>
     <string name="friends_cancel">Cancel</string>
     <string name="friends_hide_title">Hide from friends</string>
@@ -921,7 +921,7 @@
     <string name="friends_unblocked">%1$s is no longer blocked</string>
     <string name="friends_turn_off">Turn off Friends</string>
     <string name="friends_turn_off_desc">Your friends and what you shared are deleted. You keep your list.</string>
-    <string name="friends_turn_off_ask">Your friendships, requests, likes, shared information and username are deleted. This cannot be undone. Your list stays as it is.</string>
+    <string name="friends_turn_off_ask">Your friendships, requests, likes, shared information and username are deleted, and you leave the shared lists you are a member of. This cannot be undone. Your list stays as it is, and shared lists you own stay as your own lists.</string>
     <string name="friends_turned_off">Friends is turned off</string>
     <string name="friends_off_text">See who is where in a show and how much they liked it. Nothing is shared until you turn it on.</string>
     <string name="friends_change_name">Change username</string>
@@ -1268,4 +1268,56 @@
     <string name="lists_pick_seen">I have shown you every unwatched title in this list. You can start over.</string>
     <string name="lists_pick_offline">Details for the titles in this list are not on this device. Try again when you are back online.</string>
     <string name="lists_pick_back">Back to the list</string>
+
+    <string name="feature_unavailable">Not available right now</string>
+    <string name="feature_unavailable_text">This feature cannot be used at the moment. Try again in a little while.</string>
+
+    <!-- Shared lists -->
+    <string name="group_share_list">Share list</string>
+    <string name="group_invite_title">Invite to the list</string>
+    <string name="group_share_note">If you share this list, everyone in it can see its titles, your name and who added what.</string>
+    <string name="group_share">Share</string>
+    <string name="group_invite">Invite</string>
+    <string name="group_invite_waiting">Invitation sent</string>
+    <string name="group_invites_sent">Invitation sent. They join the list once they accept.</string>
+    <string name="group_sending">Sending…</string>
+    <string name="group_no_friends">To share your list, first add someone on the Friends page.</string>
+    <string name="group_open_friends">Open Friends</string>
+    <string name="group_all_in">All your friends are already in this list.</string>
+    <string name="group_limit_people">A list can have up to %1$d people.</string>
+    <string name="group_invited">%1$s is inviting you to the list “%2$s”</string>
+    <string name="group_join">Join</string>
+    <string name="group_decline">No, thanks</string>
+    <string name="group_with">Shared with %1$s</string>
+    <plurals name="group_with_more">
+        <item quantity="one">Shared with %1$s, %2$s and %3$d more</item>
+        <item quantity="other">Shared with %1$s, %2$s and %3$d more</item>
+    </plurals>
+    <string name="group_nobody">Shared list, nobody has joined yet</string>
+    <string name="group_added">Added by %1$s</string>
+    <string name="group_added_you">Added by you</string>
+    <string name="group_added_left">Added by a former member</string>
+    <string name="group_members">Members</string>
+    <string name="group_owner">List owner</string>
+    <string name="group_remove">Remove</string>
+    <string name="group_remove_title">Remove %1$s from the list?</string>
+    <string name="group_remove_text">They will no longer see the list. The titles they added stay, their name is deleted.</string>
+    <string name="group_removed">%1$s was removed from the list</string>
+    <string name="group_withdraw">Withdraw</string>
+    <string name="group_end">Stop sharing</string>
+    <string name="group_end_title">Stop sharing “%1$s”?</string>
+    <string name="group_end_text">The list stays with you as your own list, with all its titles. It disappears for the other members and pending invitations are deleted.</string>
+    <string name="group_ended">“%1$s” is now only your list</string>
+    <string name="group_copy">Copy to my lists</string>
+    <string name="group_copied">Copied to your own lists</string>
+    <string name="group_leave">Leave list</string>
+    <string name="group_leave_short">Leave</string>
+    <string name="group_leave_title">Leave “%1$s”?</string>
+    <string name="group_leave_text">You will no longer see the list. The titles you added stay, your name is deleted.</string>
+    <string name="group_left">You left “%1$s”</string>
+    <string name="group_offline">Shared lists need an internet connection.</string>
+    <string name="group_offline_note">No internet. This is the last version seen, it cannot be changed.</string>
+    <string name="group_not_yours">Added by someone else, only they or the list owner can remove it</string>
+    <string name="group_failed">Could not complete this. Try again in a little while.</string>
+    <string name="group_limit">Limit reached: up to 50 lists, 10 people per list and 300 titles per list.</string>
 </resources>

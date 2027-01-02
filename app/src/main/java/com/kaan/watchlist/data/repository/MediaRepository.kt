@@ -227,6 +227,32 @@ class MediaRepository(val context: Context) {
     fun addToOwnList(id: String, items: List<OwnListItem>) = listStore.addItems(id, items)
     fun removeFromOwnList(id: String, key: String) = listStore.removeItem(id, key)
 
+    /** Ortak listeler için: sınıra birlikte girenlerin sayısı. */
+    fun countSharedLists(count: () -> Int) {
+        listStore.otherCount = count
+    }
+
+    /** Listenin buluttaki hali; okunmadan önce bu cihazdaki değişiklikler gönderilmiş olmalıdır ([settleOwnList]). */
+    fun ownListRecord(value: Any?) = listStore.recordOf(value)
+
+    /** Listede bekleyen değişiklik varsa gönderir; süre içinde gönderilemezse false. */
+    suspend fun settleOwnList(uid: String, id: String): Boolean {
+        if (!listStore.isWaiting(uid, id)) return true
+        listStore.flush(uid)
+        return kotlinx.coroutines.withTimeoutOrNull(10_000) { while (listStore.isWaiting(uid, id)) kotlinx.coroutines.delay(150) } != null
+    }
+
+    /** Kendi listesi ortak olurken veya geri dönerken: sonuç belli olana kadar listelerin ara hali cihaza yazılmaz. */
+    fun holdOwnLists() = listStore.hold()
+
+    /** İptal edilen yazma, sıradaki başka gönderimleri de düşürmüş olabilir; hepsi yeniden denenir. */
+    fun releaseOwnLists() {
+        listStore.release()
+        val uid = activeUid ?: return
+        flushPending(uid)
+        syncedStores.forEach { it.flush(uid) }
+    }
+
     /** Listeden ayrı eşitlenen bölümler; hesapla birlikte açılıp kapanırlar. */
     private val syncedStores = listOf(goalStore, peopleStore, listStore)
 

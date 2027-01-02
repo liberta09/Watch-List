@@ -2,6 +2,7 @@ package com.kaan.watchlist.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -52,7 +53,8 @@ fun PosterTile(
     modifier: Modifier = Modifier,
     subtitleColor: Color = TextSecondary,
     onLongClick: (() -> Unit)? = null,
-    focusRequester: FocusRequester? = null
+    focusRequester: FocusRequester? = null,
+    corner: @Composable BoxScope.() -> Unit = {}
 ) {
     Column(
         modifier.fillMaxWidth().tvFocusable(shape = Shapes.poster, focusRequester = focusRequester, onClick = onClick, onLongClick = onLongClick)
@@ -65,6 +67,7 @@ fun PosterTile(
                     WlIcon(R.drawable.ic_wl_check, tint = OnButtonLight, size = 17.dp, description = stringResource(R.string.my_list_tab_watched))
                 }
             }
+            corner()
         }
         Spacer(Modifier.height(8.dp))
         Text(title, style = MaterialTheme.typography.titleSmall, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
