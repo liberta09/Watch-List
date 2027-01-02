@@ -5,8 +5,16 @@ data class OwnListItem(val id: Int, val type: MediaType, val title: String, val 
     val key: String get() = MediaAlarm.keyOf(type, id)
 }
 
-/** Kullanıcının kendi listesi; yapımlar ekleniş sırasındadır. */
-data class OwnList(val id: String, val name: String, val createdAt: Long, val changedAt: Long, val items: List<OwnListItem>)
+/** Kullanıcının kendi listesi; yapımlar ekleniş sırasındadır. [group]: ortak listeyse paylaşılan hali, [isMine]: sahibi kullanıcı. */
+data class OwnList(
+    val id: String,
+    val name: String,
+    val createdAt: Long,
+    val changedAt: Long,
+    val items: List<OwnListItem>,
+    val group: GroupList? = null,
+    val isMine: Boolean = true
+)
 
 /** Listedeki yapımın kaydı. [title] null ise yapım listeden çıkarılmıştır. */
 data class ListItemRecord(val title: String?, val poster: String?, override val at: Long, override val pending: Boolean = false) : Stamped
@@ -43,11 +51,12 @@ object OwnListRules {
         OwnList(id, name, record.createdAt, maxOf(record.updatedAt, record.items.values.maxOfOrNull { it.at } ?: 0), items)
     }.sortedWith(compareByDescending<OwnList> { it.changedAt }.thenBy { it.id })
 
-    fun canCreate(records: Map<String, OwnListRecord>): Boolean = records.values.count { it.name != null } < MAX_LISTS
+    /** [others]: sınıra birlikte giren ortak listelerin sayısı. */
+    fun canCreate(records: Map<String, OwnListRecord>, others: Int = 0): Boolean = records.values.count { it.name != null } + others < MAX_LISTS
 
-    fun create(records: Map<String, OwnListRecord>, id: String, name: String, now: Long, createdAt: Long = 0): Map<String, OwnListRecord> {
+    fun create(records: Map<String, OwnListRecord>, id: String, name: String, now: Long, createdAt: Long = 0, others: Int = 0): Map<String, OwnListRecord> {
         val clean = cleanName(name)
-        return if (clean == null || id in records || !canCreate(records)) records else records + (id to OwnListRecord(clean, createdAt.takeIf { it > 0 } ?: now, now, pending = true))
+        return if (clean == null || id in records || !canCreate(records, others)) records else records + (id to OwnListRecord(clean, createdAt.takeIf { it > 0 } ?: now, now, pending = true))
     }
 
     fun rename(records: Map<String, OwnListRecord>, id: String, name: String, now: Long): Map<String, OwnListRecord> {
@@ -88,6 +97,15 @@ object OwnListRules {
         val items = StampSync.receive(mine.items, cloud.items)
         return if (mine.pending && mine.updatedAt > cloud.updatedAt) mine.copy(items = items) else cloud.copy(items = items)
     }
+
+    /**
+     * Liste başka cihazda ortak yapıldıysa (kendi kaydı silinmiş görünür) bu cihazda bekleyen yeni yapımlar. Liste gerçekten silindiyse
+     * bunlar da atılır; hangisi olduğu ortak listeler okununca anlaşılır.
+     */
+    fun leftovers(records: Map<String, OwnListRecord>, cloud: Map<String, OwnListRecord>): Map<String, Map<String, ListItemRecord>> = records.mapNotNull { (id, mine) ->
+        if (mine.name == null || cloud[id] == null || cloud.getValue(id).name != null) return@mapNotNull null
+        mine.items.filterValues { it.pending && it.title != null }.ifEmpty { null }?.let { id to it }
+    }.toMap()
 
     fun receive(records: Map<String, OwnListRecord>, cloud: Map<String, OwnListRecord>): Map<String, OwnListRecord> =
         (cloud.keys + records.keys).mapNotNull { id -> merge(records[id], cloud[id])?.let { id to it } }.toMap()

@@ -3,7 +3,7 @@ package com.kaan.watchlist.domain.model
 import java.util.Calendar
 import java.util.TimeZone
 
-enum class BadgeKind(val target: Int) { FIRST_MOVIES(10), EPISODES(100), NIGHT_OWL(5), MARATHON(6), CRITIC(50), HOURS(1000), COLLECTOR(5) }
+enum class BadgeKind(val target: Int) { FIRST_MOVIES(10), EPISODES(100), NIGHT_OWL(5), MARATHON(6), CRITIC(50), HOURS(1000), COLLECTOR(5), CREW(3) }
 
 data class Badge(val kind: BadgeKind, val value: Int) {
     val isEarned: Boolean get() = value >= kind.target
@@ -14,7 +14,7 @@ object BadgeRules {
     private const val GAP_MS = 5 * 60 * 1000L
     private const val NIGHT_END = 5
 
-    /** [ownLists]: kullanıcının kendi listeleri; boş olanlar sayılmaz. */
+    /** [ownLists]: kullanıcının kendi listeleri; boş olanlar ve başkasının ortak listesi "yaptığı liste" sayılmaz. */
     fun of(list: List<MediaItem>, favorites: List<MediaItem>, ownLists: List<OwnList> = emptyList(), zone: TimeZone = TimeZone.getDefault()): List<Badge> {
         val stats = WatchStats.of(list)
         val times = spaced(list.flatMap { it.watchedEpisodes.values })
@@ -33,7 +33,8 @@ object BadgeRules {
                     BadgeKind.MARATHON -> busiest
                     BadgeKind.CRITIC -> rated
                     BadgeKind.HOURS -> stats.hours
-                    BadgeKind.COLLECTOR -> ownLists.count { it.items.isNotEmpty() }
+                    BadgeKind.COLLECTOR -> ownLists.count { it.isMine && it.items.isNotEmpty() }
+                    BadgeKind.CREW -> ownLists.maxOfOrNull { it.group?.members?.size ?: 0 } ?: 0
                 }
             )
         }

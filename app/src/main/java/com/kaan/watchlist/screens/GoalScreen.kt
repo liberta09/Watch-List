@@ -212,6 +212,7 @@ private fun badgeIcon(kind: BadgeKind): Int = when (kind) {
     BadgeKind.CRITIC -> R.drawable.ic_wl_heart
     BadgeKind.HOURS -> R.drawable.ic_wl_hourglass
     BadgeKind.COLLECTOR -> R.drawable.ic_wl_lists
+    BadgeKind.CREW -> R.drawable.ic_wl_users
 }
 
 @Composable
@@ -224,6 +225,7 @@ private fun badgeName(kind: BadgeKind): String = stringResource(
         BadgeKind.CRITIC -> R.string.badge_critic
         BadgeKind.HOURS -> R.string.badge_hours
         BadgeKind.COLLECTOR -> R.string.badge_collector
+        BadgeKind.CREW -> R.string.badge_crew
     }
 )
 
@@ -236,6 +238,7 @@ private fun badgeText(badge: Badge): String = when (badge.kind) {
     BadgeKind.CRITIC -> R.string.badge_critic_done to R.string.badge_critic_left
     BadgeKind.HOURS -> R.string.badge_hours_done to R.string.badge_hours_left
     BadgeKind.COLLECTOR -> R.string.badge_collector_done to R.string.badge_collector_left
+    BadgeKind.CREW -> R.string.badge_crew_done to R.string.badge_crew_left
 }.let { (done, left) -> if (badge.isEarned) stringResource(done, badge.kind.target) else stringResource(left, badge.kind.target, badge.value) }
 
 @Composable

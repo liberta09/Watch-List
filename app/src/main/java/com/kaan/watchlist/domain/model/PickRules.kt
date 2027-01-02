@@ -102,6 +102,8 @@ class Picker(
     private val ready = ArrayDeque<PickResult.Found>()
     private val checked = mutableSetOf<MediaKey>()
     private val pages = mutableMapOf<MediaType, MutableList<Int>>()
+    /** Keşif sayfalarından öneri çıkınca bakılmadan kalanlar; sayfalar bitince onlara da bakılır. */
+    private val rest = mutableListOf<MediaItem>()
     private var block = PickBlock.LIST_EMPTY
     private var failed = false
 
@@ -114,6 +116,16 @@ class Picker(
         }
         failed = false
         return if (choices.source == PickSource.LIST) fromList(list) else fromDiscover(known)
+    }
+
+    /** Uyan yapımlardan en çok [limit] tanesi; her yapıma bir kez bakılır. */
+    suspend fun collect(items: List<MediaItem>, limit: Int): List<PickResult.Found> {
+        val found = mutableListOf<PickResult.Found>()
+        for (chunk in items.shuffled(random).chunked(CHUNK)) {
+            if (found.size >= limit) break
+            found += check(chunk).filterIsInstance<Check.Fits>().map { it.found }
+        }
+        return found.take(limit)
     }
 
     private suspend fun fromList(list: List<MediaItem>): PickResult {
@@ -148,9 +160,16 @@ class Picker(
             }
             if (left == null) pages[type] = (1..minOf(page.totalPages, MAX_PAGES)).filter { it != number }.shuffled(random).toMutableList()
             if (page.items.any { it.mediaKey in seen }) skippedSeen = true
-            search(page.items.filter { it.mediaKey !in seen && it.mediaKey !in checked && !known.hasMedia(it.id, it.type) })?.let { return it }
+            val fresh = page.items.filter { it.mediaKey !in seen && it.mediaKey !in checked && !known.hasMedia(it.id, it.type) }
+            search(fresh)?.let { found ->
+                rest += fresh.filter { it.mediaKey !in checked }
+                return found
+            }
             if (failed) return PickResult.Offline
         }
+        val left = rest.filter { it.mediaKey !in seen && it.mediaKey !in checked && !known.hasMedia(it.id, it.type) }.distinctBy { it.mediaKey }
+        search(left)?.let { return it }
+        if (failed) return PickResult.Offline
         return if (skippedSeen || seen.any { it in checked }) PickResult.AllSeen
         else PickResult.Nothing(if (choices.providerIds.isNotEmpty()) PickBlock.PLATFORM else PickBlock.TIME)
     }

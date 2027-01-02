@@ -1060,6 +1060,9 @@
     <string name="badge_collector">Collector</string>
     <string name="badge_collector_done">You made %1$d lists</string>
     <string name="badge_collector_left">Make %1$d lists with titles in them, %2$d so far</string>
+    <string name="badge_crew">Crew</string>
+    <string name="badge_crew_done">You are in a shared list of %1$d</string>
+    <string name="badge_crew_left">Be in a shared list of at least %1$d people, the most so far is %2$d</string>
     <plurals name="goal_count">
         <item quantity="one">%1$d / %2$d movie</item>
         <item quantity="other">%1$d / %2$d movies</item>

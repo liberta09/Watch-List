@@ -1045,6 +1045,9 @@
     <string name="badge_collector">Koleksiyoncu</string>
     <string name="badge_collector_done">%1$d liste yaptın</string>
     <string name="badge_collector_left">İçinde yapım olan %1$d liste yap, %2$d oldu</string>
+    <string name="badge_crew">Takım</string>
+    <string name="badge_crew_done">%1$d kişilik bir ortak listedesin</string>
+    <string name="badge_crew_left">En az %1$d kişilik bir ortak listede ol, en çok %2$d oldu</string>
     <plurals name="goal_count">
         <item quantity="one">%1$d / %2$d film</item>
         <item quantity="other">%1$d / %2$d film</item>
